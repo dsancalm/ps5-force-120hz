@@ -77,10 +77,12 @@ Mensajes que puede mostrar `ps5120hz.elf` (en castellano):
   sistema.
 - Al arrancar cada juego, una sola vez: `120Hz activado en este juego.`
 - `No se pudo activar 120Hz: el sistema no lo admite ahora en este juego (revisa
-  TV, cable y ajustes de vídeo).` — una sola vez por juego, solo si en el último
-  intento el sistema responde que esa salida de vídeo no admite 120 Hz. Si no
-  sale ninguno de los dos avisos, el sistema devolvió un error en vez de una
-  respuesta; la versión debug muestra el motivo.
+  TV, cable y ajustes de video).` — una sola vez por juego, cuando el juego
+  registra sus buffers de vídeo (`sceVideoOutRegisterBuffers`), los 120 Hz siguen
+  sin activarse y el sistema responde que esa salida de vídeo no los admite. Si
+  más tarde se activan, sale también `120Hz activado en este juego.` Si no sale
+  ninguno de los dos, no se pudo activar por otro motivo (un error del sistema al
+  consultarlo o al aplicarlo); la versión debug muestra el motivo.
 - Errores raros: `Sin respuesta, 120Hz no aplicado. Vuelve a cargar el payload.`,
   `El juego no se pudo reanudar y se ha cerrado.`, `Error interno, el payload se
   ha detenido.`
@@ -168,13 +170,15 @@ encontrado:
 | un proceso `patch-server.elf` **sin** la marca propia de ps5120hz (un hilo llamado `ps5120hz-srv`, que tiene nuestro servidor desde la v1.4) | `ps-patch-system (o ps5120hz <= v1.2) ya está activo (proceso patch-server.elf). No se aplica nada y se cierra.` |
 | algo escuchando en el puerto **23900** (el de la web de ps-patch-system) | `El puerto 23900 (el de la web de ps-patch-system) ya está en uso: puede ser ps-patch-system u otro programa. No se aplica nada y se cierra.` |
 | algo escuchando en el **23916** (su servidor) sin que haya un `patch-server.elf` | igual, con `El puerto 23916 (el del servidor de ps-patch-system)…` |
-| una de esas comprobaciones falla y no se puede saber | `No se pudo comprobar …. No se aplica nada y se cierra.` |
+| una de esas comprobaciones falla y no se puede saber | `No se pudo comprobar … No se aplica nada y se cierra.` |
 
 Los puertos se miran por si ps-patch-system corre con otro nombre, por ejemplo
 dentro de otro HEN que lo incluya; como cualquier programa podría usarlos, en
 ese caso el aviso solo dice que el puerto está ocupado.
 
-Si ves el aviso tienes dos opciones: usar el 120 Hz del propio
+Si el aviso habla de un puerto en uso o de que no se pudo comprobar, cierra el
+programa que lo use o reinicia la consola y carga solo `ps5120hz.elf`. Si habla
+de ps-patch-system, tienes dos opciones: usar el 120 Hz del propio
 ps-patch-system (la opción «Patch VideoOut for 120hz» de su web, que viene
 **desactivada** por defecto), o reiniciar la consola y cargar solo
 `ps5120hz.elf`. Ten en cuenta que las versiones de ps5120hz **hasta la v1.2**
@@ -188,6 +192,9 @@ la toma por ps-patch-system: reinicia también en ese caso.
 - Que un juego llegue realmente a 120 Hz depende del propio juego, del televisor
   y del firmware.
 - No incluye exploit: requiere una PS5 ya con jailbreak.
+- Si el sistema no deja hacer alguna de las comprobaciones de ps-patch-system
+  (leer los hilos de un proceso o probar un puerto), ps5120hz se cierra sin tocar
+  nada por precaución; la versión debug deja el código de error en su log.
 - La detección de ps-patch-system se basa en sus procesos y puertos. Si su
   servidor ya no está en marcha pero dejó `SceShellCore` parcheado, no se
   detecta; en ese caso reinicia antes de cargar ps5120hz.
@@ -287,11 +294,13 @@ The messages `ps5120hz.elf` can show are in Spanish:
   (unsupported firmware?)".
 - Once per game launch: `120Hz activado en este juego.` (120 Hz on).
 - `No se pudo activar 120Hz: el sistema no lo admite ahora en este juego (revisa
-  TV, cable y ajustes de vídeo).` — "Could not turn on 120 Hz: the system does
+  TV, cable y ajustes de video).` — "Could not turn on 120 Hz: the system does
   not support it in this game right now (check TV, cable and video settings)".
-  Once per game, only if on the last attempt the system answers that this video
-  output cannot do 120 Hz. If neither notice appears, the system returned an
-  error rather than an answer; the debug build shows why.
+  Once per game, when the game registers its video buffers
+  (`sceVideoOutRegisterBuffers`), 120 Hz is still off and the system answers that
+  this video output cannot do it. If it turns on later, `120Hz activado en este
+  juego.` is shown too. If neither notice appears, it failed for another reason
+  (a system error while checking or applying it); the debug build shows why.
 - Rare errors: `Sin respuesta, 120Hz no aplicado. Vuelve a cargar el payload.`
   (no answer, reload the payload), `El juego no se pudo reanudar y se ha
   cerrado.` (the game could not be resumed and was closed), `Error interno, el
@@ -387,7 +396,9 @@ The ports are checked in case ps-patch-system runs under another name, e.g.
 inside another HEN that bundles it; since any program could use them, the
 notice then only says the port is taken.
 
-If you see the notice you have two options: use ps-patch-system's own 120 Hz
+If the notice is about a port in use or a failed check, close the program using
+it or reboot the console and load only `ps5120hz.elf`. If it names
+ps-patch-system, you have two options: use ps-patch-system's own 120 Hz
 (the "Patch VideoOut for 120hz" option in its web UI, **off** by default), or
 reboot the console and load only `ps5120hz.elf`. Note that ps5120hz versions **up to v1.2** don't carry the
 mark, so if you loaded one of them in this session, v1.4 takes it for
@@ -400,6 +411,9 @@ ps-patch-system: reboot in that case too.
 - Whether a game actually reaches 120 Hz depends on the game itself, the TV and
   the firmware.
 - No exploit included: it requires an already-jailbroken PS5.
+- If the system refuses one of the ps-patch-system checks (reading a process's
+  threads or probing a port), ps5120hz exits touching nothing, to be safe; the
+  debug build writes the error code to its log.
 - ps-patch-system is detected through its processes and ports. If its server is
   no longer running but left `SceShellCore` patched, it is not detected; reboot
   before loading ps5120hz in that case.

@@ -28,6 +28,7 @@ extern "C"
 #include <elfldr.h>
 }
 
+#include "../shared/evlog.h"
 #include "../shared/notify.h"
 #include "../shared/proc.h"
 #include "../shared/server_data.h"
@@ -64,6 +65,7 @@ static check_result port_in_use(const int port)
     const int fd = socket(AF_INET, SOCK_STREAM, 0);
     if (fd < 0)
     {
+        evlog("port %d: socket failed, errno %d", port, errno);
         return CHECK_UNKNOWN;
     }
     int opt = 1;
@@ -79,7 +81,12 @@ static check_result port_in_use(const int port)
     {
         return CHECK_NO;
     }
-    return err == EADDRINUSE ? CHECK_YES : CHECK_UNKNOWN;
+    if (err != EADDRINUSE)
+    {
+        evlog("port %d: bind failed, errno %d", port, err);
+        return CHECK_UNKNOWN;
+    }
+    return CHECK_YES;
 }
 
 /**

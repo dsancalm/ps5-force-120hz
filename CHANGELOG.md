@@ -2,18 +2,22 @@
 
 # Changelog
 
-Las fechas son de 2026. Cada versión lista los commits que entraron en su tag.
-Dates are in 2026. Each version lists the commits included in its tag.
+Las fechas son de 2026. Cada versión lista los commits que entraron en su tag
+(o en el que se publicará, para la versión en curso).
+Dates are in 2026. Each version lists the commits included in its tag (or the
+one it will be published under, for the version in progress).
 
 ---
 
 ## Español
 
 ### v1.5.1 — 8 dic
+- Commits: `130f965` (CHANGELOG), `189d506` (aviso), `da96355` (lanzador),
+  `9e40268` (notas) y un último commit con los arreglos de la revisión.
 - `ps5120hz.elf` avisa una vez por juego si no se pudieron activar los 120 Hz
-  porque el sistema dice que esa salida de vídeo no los admite. Solo se mira en el
-  último intento (`sceVideoOutRegisterBuffers`) y un código de error no cuenta, así
-  que no vuelve el aviso falso que arregló la v1.4.1.
+  porque el sistema dice que esa salida de vídeo no los admite. Se mira cuando el
+  juego registra sus buffers (`sceVideoOutRegisterBuffers`) y un código de error no
+  cuenta, así que no vuelve el aviso falso que arregló la v1.4.1.
 - El lanzador es más robusto al buscar ps-patch-system: valida cada entrada del
   listado de hilos (`ki_structsize` > 0 y un `kinfo_proc` completo), trata
   cualquier fallo al comprobar un puerto como «no se puede saber» (y se cierra
@@ -32,7 +36,7 @@ Dates are in 2026. Each version lists the commits included in its tag.
   (arregla el aviso falso «Tu pantalla no admite 120Hz»).
 - `804409f`: **arreglos de revisión de la v1.4.0** que se hicieron después de
   publicarla y por eso entraron en el tag v1.4.1, no en el v1.4.0. Solo
-  documentación (README) y una comprobación en tiempo de compilación
+  documentación (README), comentarios y una comprobación en tiempo de compilación
   (`static_assert` de que `OWN_SERVER_MARK` cabe en `ki_tdname`). No cambian el
   comportamiento: el ELF de la v1.4.0 hace lo mismo. No se reescribió el historial
   para no mover tags ya publicados.
@@ -58,10 +62,12 @@ Dates are in 2026. Each version lists the commits included in its tag.
 ## English
 
 ### v1.5.1 — Dec 8
+- Commits: `130f965` (CHANGELOG), `189d506` (notice), `da96355` (launcher),
+  `9e40268` (notes) and a last commit with the review fixes.
 - `ps5120hz.elf` tells you once per game when 120Hz could not be turned on
-  because the system says this video output does not support it. Only the last
-  attempt (`sceVideoOutRegisterBuffers`) counts and an error code is not an
-  answer, so the false notice fixed in v1.4.1 does not come back.
+  because the system says this video output does not support it. It is checked
+  when the game registers its buffers (`sceVideoOutRegisterBuffers`) and an error
+  code is not an answer, so the false notice fixed in v1.4.1 does not come back.
 - The launcher looks for ps-patch-system more robustly: it validates each entry
   of the thread listing (`ki_structsize` > 0 and a whole `kinfo_proc`), treats
   any failure to check a port as "cannot tell" (and exits touching nothing), and
@@ -79,7 +85,7 @@ Dates are in 2026. Each version lists the commits included in its tag.
 - `81bced2`: the normal build only says so when 120Hz is really on (fixes the
   false "Tu pantalla no admite 120Hz" notice).
 - `804409f`: **v1.4.0 review fixes** made after v1.4.0 was published, so they
-  landed in the v1.4.1 tag rather than v1.4.0. Documentation (README) and a
+  landed in the v1.4.1 tag rather than v1.4.0. Documentation (README), comments and a
   compile-time check only (`static_assert` that `OWN_SERVER_MARK` fits in
   `ki_tdname`). No behaviour change: the v1.4.0 ELF does the same. History was not
   rewritten so that published tags stay where they are.

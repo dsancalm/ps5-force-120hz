@@ -89,15 +89,16 @@ int __export_sceVideoOutRegisterBuffers_hook(const uint32_t param_1, const uint3
     {
         notify(FILE_FUNC_LINE);
     }
-    // last try, on a handle the game really uses. The release build tells the
+    // try again once the game registers its buffers. The release build tells the
     // user once if 120Hz is still off and the system said this output cannot do
     // it; an error code is not an answer, so it stays silent (v1.4.1 false notice).
+    // If a later call turns 120Hz on, "120Hz activado" is still shown.
     bool not_supported = false;
     const bool on = set120hz(param_1, &not_supported);
     if (!on && !g_120hz_on && not_supported && !g_120hz_off_notified)
     {
         g_120hz_off_notified = true;
-        notify_release("ps5120hz.elf: No se pudo activar 120Hz: el sistema no lo admite ahora en este juego (revisa TV, cable y ajustes de vídeo).");
+        notify_release("ps5120hz.elf: No se pudo activar 120Hz: el sistema no lo admite ahora en este juego (revisa TV, cable y ajustes de video).");
     }
     return sceVideoOutRegisterBuffers(param_1, param_2, param_3, param_4, param_5);
 }

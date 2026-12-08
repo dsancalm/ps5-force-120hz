@@ -9,9 +9,10 @@ Descarga / Download: **`ps5120hz.elf`** (normal) · `ps5120hz-debug.elf` (debug)
 ### Novedades en v1.5.1
 - **Nuevo aviso** en `ps5120hz.elf`, una vez por juego, cuando no se pueden
   activar los 120 Hz: `No se pudo activar 120Hz: el sistema no lo admite ahora en
-  este juego (revisa TV, cable y ajustes de vídeo).` Solo sale si, en el último
-  intento, el sistema responde que esa salida de vídeo no admite 120 Hz; un error
-  no cuenta, así que no vuelve el aviso falso que arregló la v1.4.1.
+  este juego (revisa TV, cable y ajustes de video).` Sale cuando el juego registra sus
+  buffers de vídeo, si los 120 Hz siguen sin activarse y el sistema responde que
+  esa salida no los admite (si se activan después, sale también `120Hz activado
+  en este juego.`); un error no cuenta, así que no vuelve el aviso falso que arregló la v1.4.1.
 - **Comprobación de ps-patch-system más segura.** El lanzador valida el listado
   de hilos que lee del sistema y, si alguna comprobación falla, se cierra sin
   tocar nada en vez de seguir a ciegas. El aviso dice ahora qué encontró: si solo
@@ -75,10 +76,11 @@ Descarga / Download: **`ps5120hz.elf`** (normal) · `ps5120hz-debug.elf` (debug)
 ### What's new in v1.5.1
 - **New notice** in `ps5120hz.elf`, once per game, when 120 Hz cannot be turned
   on: `No se pudo activar 120Hz: el sistema no lo admite ahora en este juego
-  (revisa TV, cable y ajustes de vídeo).` ("could not turn on 120 Hz: the system
+  (revisa TV, cable y ajustes de video).` ("could not turn on 120 Hz: the system
   does not support it in this game right now; check TV, cable and video
-  settings"). It only shows if, on the last attempt, the system answers that this
-  video output cannot do 120 Hz; an error does not count, so the false notice
+  settings"). It shows when the game registers its video buffers, if 120 Hz is
+  still off and the system answers that this output cannot do it (if it turns on
+  later, `120Hz activado en este juego.` is shown too); an error does not count, so the false notice
   fixed in v1.4.1 does not come back.
 - **Safer ps-patch-system check.** The launcher validates the thread listing it
   reads from the system and, if any check fails, exits touching nothing instead
