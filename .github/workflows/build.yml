@@ -17,7 +17,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # PC tests of the v1.6 ps-patch-system logic (tests/run.sh), no PS5 SDK.
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout payload
+        uses: actions/checkout@main
+        with:
+          submodules: recursive
+
+      - name: Run PC tests
+        run: sh tests/run.sh
+
   build:
+    needs: host-tests
     runs-on: ubuntu-latest
     permissions:
       contents: write

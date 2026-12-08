@@ -1,0 +1,115 @@
+// PC tests for ps5120hz/pps_watch.cpp (v1.6). Built and run by the CI job
+// "host-tests": g++ with pugixml from extern/, no PS5 SDK.
+
+#include "../ps5120hz/pps_watch.hpp"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+static int failures = 0;
+
+#define EXPECT(cond, why)                                          \
+    do                                                             \
+    {                                                              \
+        if (!(cond))                                               \
+        {                                                          \
+            fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, why); \
+            failures++;                                            \
+        }                                                          \
+    } while (0)
+
+static char dir[] = "/tmp/pps_watch_testXXXXXX";
+
+static const char* settings_with(const char* content)
+{
+    static char path[256];
+    snprintf(path, sizeof(path), "%s/!_settings.xml", dir);
+    FILE* f = fopen(path, "w");
+    fputs(content, f);
+    fclose(f);
+    return path;
+}
+
+static void test_read_setting(void)
+{
+    char missing[256];
+    snprintf(missing, sizeof(missing), "%s/missing.xml", dir);
+    EXPECT(pps_read_120hz(missing) == PPS_120HZ_OFF,
+           "no settings file is OFF: ps-patch-system's default, its server reads it the same");
+
+    EXPECT(pps_read_120hz(settings_with("<Settings")) == PPS_120HZ_OFF,
+           "a broken file is OFF, like its server (load_file fails -> default)");
+    EXPECT(pps_read_120hz(settings_with("<Other apply_120hz_videoout=\"1\"/>")) == PPS_120HZ_OFF,
+           "the attribute only counts on the <Settings> node");
+    EXPECT(pps_read_120hz(settings_with("<Settings apply_patch_diagnostic=\"1\"/>")) == PPS_120HZ_OFF,
+           "another setting turned on must not read as the 120Hz one");
+
+    // the web writes "1"/"0"; pugixml as_bool looks at the first character only
+    const char* on[] = {"1", "true", "True", "yes", "Y"};
+    for (const char* v : on)
+    {
+        char xml[256];
+        snprintf(xml, sizeof(xml), "<?xml version=\"1.0\"?>\n<Settings a=\"0\" apply_120hz_videoout=\"%s\" b=\"x\"/>", v);
+        EXPECT(pps_read_120hz(settings_with(xml)) == PPS_120HZ_ON, "values its server takes as on must read ON");
+    }
+    const char* off[] = {"0", "", "no", "false", "2"};
+    for (const char* v : off)
+    {
+        char xml[256];
+        snprintf(xml, sizeof(xml), "<Settings apply_120hz_videoout=\"%s\"/>", v);
+        EXPECT(pps_read_120hz(settings_with(xml)) == PPS_120HZ_OFF, "values its server takes as off must read OFF");
+    }
+}
+
+static void test_notice(void)
+{
+    const char* off = pps_notice(PPS_120HZ_OFF);
+    const char* on = pps_notice(PPS_120HZ_ON);
+    EXPECT(strcmp(off, on) != 0, "the user asked for a different notice when its 120Hz setting is on");
+    EXPECT(strstr(off, "Patch VideoOut for 120hz") != 0,
+           "with the setting off, the notice must name the setting to turn on");
+    EXPECT(strstr(off, "por seguridad") != 0, "with the setting off, ps5120hz says it turns off for safety");
+    EXPECT(strstr(on, "ya fuerza los 120 Hz") != 0, "with the setting on, the notice says ps-patch-system already does it");
+    // shared/notify.c prefixes PAYLOAD_NAME ": " into a 1024-byte message
+    EXPECT(strlen(off) < 900 && strlen(on) < 900, "notices must fit a PS5 notification");
+}
+
+static void test_own_server_action(void)
+{
+    EXPECT(pps_own_server_action(1234, CHECK_YES) == OWN_SERVER_KILL,
+           "our server still alive after ps-patch-system started holds its port: kill it");
+    EXPECT(pps_own_server_action(1234, CHECK_NO) == OWN_SERVER_LEAVE,
+           "a server without our mark is ps-patch-system's own: never kill it");
+    EXPECT(pps_own_server_action(1234, CHECK_UNKNOWN) == OWN_SERVER_LEAVE,
+           "when we can't tell whose server it is, leave it: it may be theirs");
+    EXPECT(pps_own_server_action(-3, CHECK_YES) == OWN_SERVER_LEAVE,
+           "findpid errors are negative: no process, nothing to kill");
+    EXPECT(pps_own_server_action(0, CHECK_YES) == OWN_SERVER_LEAVE, "pid 0 would signal our own process group");
+}
+
+int main(void)
+{
+    if (!mkdtemp(dir))
+    {
+        perror("mkdtemp");
+        return 2;
+    }
+    test_read_setting();
+    test_notice();
+    test_own_server_action();
+    char cmd[300];
+    snprintf(cmd, sizeof(cmd), "rm -rf '%s'", dir);
+    if (system(cmd) != 0)
+    {
+        fprintf(stderr, "could not remove %s\n", dir);
+    }
+    if (failures)
+    {
+        fprintf(stderr, "%d failure(s)\n", failures);
+        return 1;
+    }
+    puts("pps_watch tests passed");
+    return 0;
+}

@@ -39,6 +39,7 @@ if(NOT DEFINED PROSPERO)
 endif()
 
 add_subdirectory(extern/loader/prospero-elfldr)
+add_subdirectory(extern/reader/pugixml)
 add_subdirectory(shared)
 add_subdirectory(patch)
 add_subdirectory(patch-server)

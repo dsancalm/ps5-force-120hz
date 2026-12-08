@@ -8,6 +8,7 @@ include(embed)
 add_compile_definitions(ELF_NAME="${PROJECT_NAME}.elf")
 add_executable(${PROJECT_NAME}
         main.cpp
+        pps_watch.cpp
 )
 
 add_dependencies(${PROJECT_NAME}
@@ -17,6 +18,7 @@ add_dependencies(${PROJECT_NAME}
 
 include_directories(
         ${CMAKE_CURRENT_SOURCE_DIR}/../extern/loader/prospero-elfldr/prospero-elfldr
+        ${CMAKE_CURRENT_SOURCE_DIR}/../extern/reader/pugixml/pugixml/src
 )
 
 embed_files(${PROJECT_NAME}
@@ -29,6 +31,7 @@ include(optimization-settings)
 target_link_libraries(${PROJECT_NAME}
         PRIVATE
         prospero-elfldr
+        pugixml
         shared
 )
 
