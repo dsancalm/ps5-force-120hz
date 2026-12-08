@@ -134,6 +134,16 @@ export PS4_PAYLOAD_SDK=/ruta/a/ps4-payload-sdk
 #         build_ps5_debug/ps5120hz/ps5120hz-debug.elf  (debug)
 ```
 
+O deja que `setup-local.sh` compile todo eso dentro de `.local/` (ignorado por
+git, sin instalar nada fuera del repositorio) con versiones fijas. Necesita git,
+curl, make, python3 y clang. Probado en macOS arm64; en Linux x86_64 no está
+probado.
+
+```bash
+bash setup-local.sh
+source .local/env.sh && bash build.sh
+```
+
 La variante se elige al configurar CMake: por defecto se compila la normal, y
 con `-DPS5120HZ_DEBUG=ON` la de debug (usa un directorio de compilación para
 cada una). `host/shellcode_build.sh` genera el *shellcode* de ambas en
