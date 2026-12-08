@@ -226,9 +226,11 @@ static pid_t read_watch_pid(void)
 
 /**
  * The sub-payloads are our children (elfldr_spawn forks them), and now that
- * this process stays alive a child that exits stays a zombie until it is
+ * this process stays alive a child that exits may stay a zombie until it is
  * reaped: patch.elf right away, patch-server.elf once killed. A zombie still
  * shows up in the process list under its name, so reap them before any lookup.
+ * If SIGCHLD is ignored (elfldr's socket server sets that), there are no
+ * zombies and waitpid() just fails with ECHILD.
  **/
 static void reap_children(void)
 {

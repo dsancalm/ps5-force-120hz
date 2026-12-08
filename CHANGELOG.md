@@ -75,7 +75,7 @@ one it will be published under, for the version in progress).
 ## English
 
 ### v1.6.0 — Dec 8
-- Commits: `baae095` (setting reader and PC tests), `e2ec851` (watcher) and the
+- Commits: `baae095` (setting reader and PC tests), `e2ec851` (watcher),
   `ba238a2` (documentation) and a last commit with the review fixes (the watcher
   reaps its exited child processes and checks every `patch-server.elf`, and
   pugixml's license is in `NOTICE`, now shipped with the release).

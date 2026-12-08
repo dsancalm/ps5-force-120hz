@@ -210,7 +210,8 @@ Después comprueba que nuestro servidor ya no está; si siguiera vivo y lleva
 nuestra marca, lo cierra para que ps-patch-system pueda usar su puerto. No
 toca nada de ps-patch-system ni de los juegos abiertos. Si cargas ps5120hz otra
 vez, el vigilante nuevo sustituye al anterior (se apunta en
-`/data/user/patch_backup/ps5120hz-watch.pid`).
+`/data/user/patch_backup/ps5120hz-watch.pid`; si ese fichero no se puede
+escribir, siguen los dos y el aviso podría salir dos veces).
 
 ### Limitaciones
 
@@ -462,7 +463,8 @@ It then checks that our server is gone; if it were still running and carries
 our mark, it closes it so ps-patch-system can use its port. Nothing of
 ps-patch-system and no running game is touched. If you load ps5120hz again,
 the new watcher replaces the old one (tracked in
-`/data/user/patch_backup/ps5120hz-watch.pid`).
+`/data/user/patch_backup/ps5120hz-watch.pid`; if that file can't be written,
+both keep running and the notice may show twice).
 
 ### Limitations
 
