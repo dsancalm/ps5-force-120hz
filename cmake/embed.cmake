@@ -98,35 +98,3 @@ function(embed_files TARGET)
     )
     _embed_add_files(${TARGET} bin2c_tool _EMBED_BIN2C_EXECUTABLE ${ARGN})
 endfunction()
-
-function(embed_filesc TARGET)
-    set(_lzma_inc "${CMAKE_SOURCE_DIR}/extern/compressor/fast-lzma2/fast-lzma2")
-    set(_lzma_sources
-        "${CMAKE_SOURCE_DIR}/host/lzma.c"
-        "${_lzma_inc}/dict_buffer.c"
-        "${_lzma_inc}/fl2_common.c"
-        "${_lzma_inc}/fl2_compress.c"
-        "${_lzma_inc}/fl2_decompress.c"
-        "${_lzma_inc}/fl2_pool.c"
-        "${_lzma_inc}/fl2_threading.c"
-        "${_lzma_inc}/lzma2_dec.c"
-        "${_lzma_inc}/lzma2_enc.c"
-        "${_lzma_inc}/radix_bitpack.c"
-        "${_lzma_inc}/radix_mf.c"
-        "${_lzma_inc}/radix_struct.c"
-        "${_lzma_inc}/range_enc.c"
-        "${_lzma_inc}/util.c"
-        "${_lzma_inc}/xxhash.c"
-    )
-    set(_lzma_exe "${CMAKE_SOURCE_DIR}/host/bin2c_lzma.elf")
-
-    _embed_ensure_tool(
-        PROPERTY_PREFIX _EMBED_BIN2C_LZMA
-        TARGET_NAME     bin2c_lzma_tool
-        EXECUTABLE      "${_lzma_exe}"
-        SOURCES         ${_lzma_sources}
-        INCLUDE_DIR     "${_lzma_inc}"
-    )
-
-    _embed_add_files(${TARGET} bin2c_lzma_tool _EMBED_BIN2C_LZMA_EXECUTABLE ${ARGN})
-endfunction()
