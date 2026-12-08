@@ -72,6 +72,8 @@ static bool port_in_use(const int port)
  * True if one of pid's threads is named name. The listing is the
  * KERN_PROC_PID | KERN_PROC_INC_THREAD sysctl: one kinfo_proc per thread.
  **/
+static_assert(sizeof(OWN_SERVER_MARK) <= TDNAMLEN + 1, "OWN_SERVER_MARK must fit in ki_tdname");
+
 static bool has_thread_named(const pid_t pid, const char* name)
 {
     int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID | KERN_PROC_INC_THREAD, pid};
@@ -136,7 +138,7 @@ int main()
     signal(SIGPIPE, SIG_IGN);
     if (const char* found = detect_ps_patch_system())
     {
-        // touch nothing: ps-patch-system already forces 120Hz, and both would hook the same functions
+        // touch nothing: both would hook the same functions
         // shown in both variants: the user must know why nothing happened
         notify_(true, 0, "ps-patch-system (o ps5120hz <= v1.2) ya está activo (%s). No se aplica nada y se cierra.", found);
         return 0;

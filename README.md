@@ -64,6 +64,8 @@ Mensajes que puede mostrar `ps5120hz.elf` (en castellano):
 - Errores raros: `Sin respuesta, 120Hz no aplicado. Vuelve a cargar el payload.`,
   `El juego no se pudo reanudar y se ha cerrado.`, `Error interno, el payload se
   ha detenido.`
+- `ps-patch-system (o ps5120hz <= v1.2) ya está activo (…). No se aplica nada y
+  se cierra.` — ver [Si ps-patch-system ya está en marcha](#si-ps-patch-system-ya-está-en-marcha).
 
 Si algo no funciona, carga `ps5120hz-debug.elf` en su lugar (no los dos a la
 vez) y adjunta el log al abrir un *issue*.
@@ -134,14 +136,13 @@ proyecto original) para acelerar relanzamientos; no es un log.
 
 `ps5120hz.elf` no convive con
 [ps-patch-system](https://github.com/illusionyy/ps-patch-system): los dos
-enganchan las mismas funciones de `SceShellCore` y de los juegos, y
-ps-patch-system ya fuerza los 120 Hz por su cuenta. Por eso, al arrancar,
+enganchan las mismas funciones de `SceShellCore` y de los juegos. Por eso, al arrancar,
 `ps5120hz.elf` comprueba si está activo y, si lo está, muestra una notificación
 y se cierra **sin tocar nada**:
 
 > `ps5120hz.elf: ps-patch-system (o ps5120hz <= v1.2) ya está activo (…). No se aplica nada y se cierra.`
 
-Se muestra tanto en la variante release como en la debug, y entre paréntesis
+(En la versión debug empieza por `ps5120hz-debug.elf:`.) Se muestra tanto en la variante release como en la debug, y entre paréntesis
 indica qué lo ha delatado. Lo da por activo si encuentra
 cualquiera de estas señales:
 
@@ -152,7 +153,9 @@ cualquiera de estas señales:
   **23916** (su servidor) sin que haya un `patch-server.elf`, por si corre con
   otro nombre, por ejemplo dentro de otro HEN que lo incluya.
 
-Si ves el aviso y quieres usar ps5120hz, reinicia la consola y carga solo
+Si ves el aviso tienes dos opciones: usar el 120 Hz del propio
+ps-patch-system (la opción «Patch VideoOut for 120hz» de su web, que viene
+**desactivada** por defecto), o reiniciar la consola y cargar solo
 `ps5120hz.elf`. Ten en cuenta que las versiones de ps5120hz **hasta la v1.2**
 no llevan la marca, así que si cargaste una de ellas en esta sesión, la v1.4
 la toma por ps-patch-system: reinicia también en ese caso.
@@ -164,6 +167,9 @@ la toma por ps-patch-system: reinicia también en ese caso.
 - Que un juego llegue realmente a 120 Hz depende del propio juego, del televisor
   y del firmware.
 - No incluye exploit: requiere una PS5 ya con jailbreak.
+- La detección de ps-patch-system se basa en sus procesos y puertos. Si su
+  servidor ya no está en marcha pero dejó `SceShellCore` parcheado, no se
+  detecta; en ese caso reinicia antes de cargar ps5120hz.
 
 ### Créditos
 
@@ -245,6 +251,8 @@ The messages `ps5120hz.elf` can show are in Spanish:
   (no answer, reload the payload), `El juego no se pudo reanudar y se ha
   cerrado.` (the game could not be resumed and was closed), `Error interno, el
   payload se ha detenido.` (internal error, the payload stopped).
+- `ps-patch-system (o ps5120hz <= v1.2) ya está activo (…). No se aplica nada y
+  se cierra.` — see [If ps-patch-system is already running](#if-ps-patch-system-is-already-running).
 
 If something does not work, load `ps5120hz-debug.elf` instead (not both) and
 attach its log when you open an issue.
@@ -315,15 +323,15 @@ relaunches; it is not a log.
 
 `ps5120hz.elf` does not run alongside
 [ps-patch-system](https://github.com/illusionyy/ps-patch-system): both hook the
-same functions in `SceShellCore` and in games, and ps-patch-system already
-forces 120 Hz on its own. So on start-up `ps5120hz.elf` checks whether it is
+same functions in `SceShellCore` and in games. So on start-up `ps5120hz.elf` checks whether it is
 running and, if it is, shows a notification and exits **without touching
 anything**:
 
 > `ps5120hz.elf: ps-patch-system (o ps5120hz <= v1.2) ya está activo (…). No se aplica nada y se cierra.`
 
 (In English: "ps-patch-system (or ps5120hz <= v1.2) is already running (…).
-Nothing applied, exiting.") It is shown in both the release and the debug
+Nothing applied, exiting."; the debug build prefixes it with
+`ps5120hz-debug.elf:`.) It is shown in both the release and the debug
 build, and the brackets name what gave it away. It counts as running if any of these is found:
 
 - the `patch-web.elf` process (ps-patch-system's web UI; ps5120hz doesn't use it);
@@ -333,8 +341,9 @@ build, and the brackets name what gave it away. It counts as running if any of t
   **23916** (its server) with no `patch-server.elf` around, in case it runs
   under another name, e.g. inside another HEN that bundles it.
 
-If you see the notice and want to use ps5120hz, reboot the console and load
-only `ps5120hz.elf`. Note that ps5120hz versions **up to v1.2** don't carry the
+If you see the notice you have two options: use ps-patch-system's own 120 Hz
+(the "Patch VideoOut for 120hz" option in its web UI, **off** by default), or
+reboot the console and load only `ps5120hz.elf`. Note that ps5120hz versions **up to v1.2** don't carry the
 mark, so if you loaded one of them in this session, v1.4 takes it for
 ps-patch-system: reboot in that case too.
 
@@ -345,6 +354,9 @@ ps-patch-system: reboot in that case too.
 - Whether a game actually reaches 120 Hz depends on the game itself, the TV and
   the firmware.
 - No exploit included: it requires an already-jailbroken PS5.
+- ps-patch-system is detected through its processes and ports. If its server is
+  no longer running but left `SceShellCore` patched, it is not detected; reboot
+  before loading ps5120hz in that case.
 
 ### Credits
 
