@@ -1,0 +1,68 @@
+# bins
+**/*.elf
+**/*.o
+**/*~
+**/build*
+**/build*/
+**/cmake-build-*/
+# debug
+gdb.log
+lldb.log
+**/test.txt
+**/*.inc*
+**/*.log
+**/*.gen.txt
+
+patch-server/usermode_prx_load.h
+patch-server/videoout_120hz.h
+patch/shellcore_onNewProcess.h
+
+**/*.elf.*
+
+# archives
+**/*.7z
+**/*.zip
+# ew
+**/*.rar
+
+# Prerequisites
+*.d
+
+# Compiled Object files
+*.slo
+*.lo
+*.o
+*.obj
+
+# Precompiled Headers
+*.gch
+*.pch
+
+# Linker files
+*.ilk
+
+# Debugger Files
+*.pdb
+
+# Compiled Dynamic libraries
+*.so
+*.dylib
+*.dll
+
+# Fortran module files
+*.mod
+*.smod
+
+# Compiled Static libraries
+*.lai
+*.la
+*.a
+*.lib
+
+# Executables
+*.exe
+*.out
+*.app
+
+# debug information files
+*.dwo

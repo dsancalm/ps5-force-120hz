@@ -1,0 +1,23 @@
+ps5-force-120hz
+Copyright 2026 the ps5-force-120hz contributors
+
+This product is a reduced fork of ps-patch-system, keeping only its
+"force 120Hz" functionality. It is licensed under the Apache License,
+Version 2.0 (see LICENSE).
+
+Portions of this software were derived from:
+
+  ps-patch-system
+  https://github.com/illusionyy/ps-patch-system
+  Licensed under the Apache License, Version 2.0.
+
+Acknowledgements (from the upstream project):
+
+  - John Törnblom (https://github.com/john-tornblom)
+      PS4/PS5 Payload SDK; elfldr; the sigqueue implementation and the
+      inter-process signaling idea.
+  - idlesauce (https://github.com/idlesauce)
+      The proc_rw memory-write technique used on PS5 firmware 8.20+.
+
+The "Forced 120Hz" feature in onionHEN (https://github.com/aydencharles/onionHEN)
+credits ps-patch-system for this technique.
