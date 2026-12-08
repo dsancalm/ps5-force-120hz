@@ -1,6 +1,6 @@
 **🌐 [Español](#español) · [English](#english)**
 
-Descarga / Download: **`ps5120hz.elf`** (normal) · `ps5120hz-debug.elf` (debug) — abajo / below.
+Descarga / Download: **`ps5120hz.elf`** (normal) · `ps5120hz-debug.elf` (debug) — abajo / below. `NOTICE`: atribuciones y licencias de terceros / third-party attributions and licenses.
 
 ---
 
@@ -15,8 +15,9 @@ Descarga / Download: **`ps5120hz.elf`** (normal) · `ps5120hz-debug.elf` (debug)
     VideoOut for 120hz»).`
   - activada: `ps-patch-system se ha activado y ya fuerza los 120 Hz. ps5120hz se
     desactiva para no interferir.`
-- La opción se lee de `/data/user/patches/!_settings.xml` (solo lectura; si no
-  existe cuenta como desactivada). No se toca nada de ps-patch-system.
+- La opción se lee de `/data/user/patches/!_settings.xml` (solo lectura; si el
+  fichero falta, está roto o no tiene la opción, cuenta como desactivada, igual
+  que para ps-patch-system). No se toca nada de ps-patch-system.
 - Si cargas ps5120hz con ps-patch-system ya activo, sale el mismo aviso.
 - El parche de 120 Hz no cambia.
 
@@ -40,12 +41,16 @@ Descarga / Download: **`ps5120hz.elf`** (normal) · `ps5120hz-debug.elf` (debug)
   you. It now stays as a watcher after loading and, when ps-patch-system shows
   up, shows one of these notices (in Spanish) depending on its "Patch VideoOut
   for 120hz" option:
-  - off: "ps-patch-system has started. ps5120hz turns off for safety. If you
-    want 120 Hz, turn them on in ps-patch-system («Patch VideoOut for 120hz»)."
-  - on: "ps-patch-system has started and already forces 120 Hz. ps5120hz turns
-    off so as not to interfere."
-- The option is read from `/data/user/patches/!_settings.xml` (read only; missing
-  counts as off). Nothing of ps-patch-system is touched.
+  - off: `ps-patch-system se ha activado. ps5120hz se desactiva por seguridad. Si
+    quieres 120 Hz, actívalos en ps-patch-system (ajuste «Patch VideoOut for
+    120hz»).` — "ps-patch-system has started. ps5120hz turns off for safety. If
+    you want 120 Hz, turn them on in ps-patch-system."
+  - on: `ps-patch-system se ha activado y ya fuerza los 120 Hz. ps5120hz se
+    desactiva para no interferir.` — "ps-patch-system has started and already
+    forces 120 Hz. ps5120hz turns off so as not to interfere."
+- The option is read from `/data/user/patches/!_settings.xml` (read only; a
+  missing or broken file, or one without the option, counts as off, as it does
+  for ps-patch-system). Nothing of ps-patch-system is touched.
 - Loading ps5120hz while ps-patch-system is already running shows the same notice.
 - The 120 Hz patch is unchanged.
 

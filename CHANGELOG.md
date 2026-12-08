@@ -13,7 +13,10 @@ one it will be published under, for the version in progress).
 
 ### v1.6.0 — 8 dic
 - Commits: `baae095` (lectura del ajuste y tests en el PC), `e2ec851`
-  (vigilante) y el commit de documentación de la v1.6.
+  (vigilante), `ba238a2` (documentación) y un último commit con los arreglos de
+  la verificación (el vigilante recoge sus procesos hijos terminados, revisa
+  todos los `patch-server.elf`, y la licencia de pugixml va en `NOTICE`, que se
+  publica con la release).
 - Si ps-patch-system arranca con ps5120hz activo, `ps5120hz.elf` avisa y se
   desactiva. El aviso cambia según su opción «Patch VideoOut for 120hz», que se
   lee de su `!_settings.xml` con pugixml (solo lectura).
@@ -73,7 +76,9 @@ one it will be published under, for the version in progress).
 
 ### v1.6.0 — Dec 8
 - Commits: `baae095` (setting reader and PC tests), `e2ec851` (watcher) and the
-  v1.6 documentation commit.
+  `ba238a2` (documentation) and a last commit with the review fixes (the watcher
+  reaps its exited child processes and checks every `patch-server.elf`, and
+  pugixml's license is in `NOTICE`, now shipped with the release).
 - If ps-patch-system starts while ps5120hz is running, `ps5120hz.elf` tells you
   and turns itself off. The notice depends on its "Patch VideoOut for 120hz"
   option, read from its `!_settings.xml` with pugixml (read only).

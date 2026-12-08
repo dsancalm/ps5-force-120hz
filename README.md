@@ -198,8 +198,8 @@ ps-patch-system con ps5120hz activo, ps-patch-system cierra nuestro servidor
 (se llama igual que el suyo) y vuelve a parchear `SceShellCore`, así que
 ps5120hz **se desactiva** y te avisa. El aviso depende de la opción «Patch
 VideoOut for 120hz» de su web, que se lee de `/data/user/patches/!_settings.xml`
-(solo lectura; si falta o no se puede leer, cuenta como desactivada, igual que
-para ps-patch-system):
+(solo lectura; si el fichero falta, está roto o no tiene la opción, cuenta como
+desactivada, igual que para ps-patch-system):
 
 | Su opción de 120 Hz | Aviso (tras `ps5120hz.elf: `) |
 |---|---|
@@ -225,6 +225,10 @@ vez, el vigilante nuevo sustituye al anterior (se apunta en
 - La detección de ps-patch-system se basa en sus procesos y puertos. Si su
   servidor ya no está en marcha pero dejó `SceShellCore` parcheado, no se
   detecta; en ese caso reinicia antes de cargar ps5120hz.
+- (v1.6) Si ps-patch-system no consiguiera cerrar nuestro servidor, ps5120hz lo
+  cierra. Si eso coincide con el momento en que el servidor está parcheando un
+  juego que arranca, ese juego podría quedarse parado: ciérralo y vuelve a
+  abrirlo. ps-patch-system tiene el mismo riesgo al cerrarlo.
 
 ### Cambios por versión
 
@@ -446,7 +450,8 @@ ps-patch-system while ps5120hz is running, ps-patch-system closes our server (it
 has the same name as theirs) and patches `SceShellCore` again, so ps5120hz
 **turns itself off** and tells you. The notice depends on the "Patch VideoOut
 for 120hz" option of its web UI, read from `/data/user/patches/!_settings.xml`
-(read only; missing or unreadable counts as off, as it does for ps-patch-system):
+(read only; a missing or broken file, or one without the option, counts as off,
+as it does for ps-patch-system):
 
 | Its 120 Hz option | Notice (in Spanish) |
 |---|---|
@@ -472,6 +477,10 @@ the new watcher replaces the old one (tracked in
 - ps-patch-system is detected through its processes and ports. If its server is
   no longer running but left `SceShellCore` patched, it is not detected; reboot
   before loading ps5120hz in that case.
+- (v1.6) If ps-patch-system failed to close our server, ps5120hz closes it. If
+  that happens while the server is patching a game that is starting, that game
+  may stay frozen: close it and open it again. ps-patch-system's own kill has
+  the same risk.
 
 ### Changes per version
 

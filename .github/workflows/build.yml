@@ -172,6 +172,7 @@ jobs:
           gh release create "$TAG" \
             build_ps5/ps5120hz/ps5120hz.elf \
             build_ps5_debug/ps5120hz/ps5120hz-debug.elf \
+            NOTICE \
             --target "$GITHUB_SHA" \
             --title "$TAG — ps5120hz (PS5 120Hz)" \
             --notes-file RELEASE_NOTES.md \

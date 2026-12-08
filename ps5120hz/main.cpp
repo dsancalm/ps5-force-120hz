@@ -18,6 +18,7 @@
 #include <sys/syscall.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <netinet/in.h>
 #include <errno.h>
 #include <signal.h>
@@ -205,20 +206,97 @@ static const char* detect_ps_patch_system(void)
 #define OWN_SERVER_GRACE_S 3
 
 /**
- * True if the pid file names another watcher (ps5120hz was loaded again).
- * A file that can't be read doesn't count: better two watchers than none.
+ * The pid in the watcher's pid file, or 0 if it can't be read.
  **/
-static bool watch_superseded(const pid_t me)
+static pid_t read_watch_pid(void)
 {
     FILE* f = fopen(WATCH_PID_FILE, "r");
     if (!f)
     {
-        return false;
+        return 0;
     }
     int pid = 0;
-    const bool read_ok = fscanf(f, "%d", &pid) == 1;
+    if (fscanf(f, "%d", &pid) != 1 || pid < 0)
+    {
+        pid = 0;
+    }
     fclose(f);
-    return read_ok && pid > 0 && pid != me;
+    return pid;
+}
+
+/**
+ * The sub-payloads are our children (elfldr_spawn forks them), and now that
+ * this process stays alive a child that exits stays a zombie until it is
+ * reaped: patch.elf right away, patch-server.elf once killed. A zombie still
+ * shows up in the process list under its name, so reap them before any lookup.
+ **/
+static void reap_children(void)
+{
+    while (waitpid(-1, 0, WNOHANG) > 0)
+    {
+    }
+}
+
+/**
+ * Kills every "patch-server.elf" that is surely ours (has the OWN_SERVER_MARK
+ * thread); one without the mark, or that can't be checked, may be
+ * ps-patch-system's and is left alone. Walks the whole process list, since
+ * findpid() only gives the lowest pid of a name.
+ **/
+static void kill_own_servers(void)
+{
+    int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0};
+    size_t buf_size = 0;
+    if (sysctl(mib, 4, 0, &buf_size, 0, 0) || buf_size == 0)
+    {
+        evlog("watcher: could not list processes (errno %d), not checking our server", errno);
+        return;
+    }
+    buf_size *= 2;  // processes may appear between the two calls
+    uint8_t* buf = (uint8_t*)malloc(buf_size);
+    if (!buf)
+    {
+        return;
+    }
+    if (sysctl(mib, 4, buf, &buf_size, 0, 0) == 0)
+    {
+        const uint8_t* const end = buf + buf_size;
+        for (const uint8_t* ptr = buf; ptr < end;)
+        {
+            if ((size_t)(end - ptr) < sizeof(struct kinfo_proc))
+            {
+                break;
+            }
+            const struct kinfo_proc* ki = (const struct kinfo_proc*)ptr;
+            if (ki->ki_structsize <= 0)
+            {
+                break;
+            }
+            ptr += ki->ki_structsize;
+            if (strncmp(ki->ki_comm, "patch-server.elf", sizeof(ki->ki_comm)) != 0)
+            {
+                continue;
+            }
+            const pid_t server = ki->ki_pid;
+            const check_result mark = has_thread_named(server, OWN_SERVER_MARK);
+            if (pps_own_server_action(server, mark) == OWN_SERVER_KILL)
+            {
+                // its kill failed: free the port, its server retries the bind every second
+                const int r = kill(server, SIGKILL);
+                evlog("watcher: our server pid %d was still running, SIGKILL %s (errno %d)", server, r == 0 ? "sent" : "failed", r == 0 ? 0 : errno);
+            }
+            else if (mark == CHECK_UNKNOWN)
+            {
+                evlog("watcher: could not tell whose patch-server.elf pid %d is, leaving it", server);
+            }
+        }
+    }
+    else
+    {
+        evlog("watcher: could not list processes (errno %d), not checking our server", errno);
+    }
+    free(buf);
+    reap_children();
 }
 
 /**
@@ -232,19 +310,29 @@ static void watch_ps_patch_system(void)
 {
     const pid_t me = getpid();
     mkdir(BACKUP_DATA_PATCH_PATH, 0777);  // may already exist
+    // a newer load takes over by writing its own pid. Only if ours was written
+    // and read back: a stale file of another session must not stop us, better
+    // two watchers than none.
+    bool tracked = false;
     if (FILE* f = fopen(WATCH_PID_FILE, "w"))
     {
         fprintf(f, "%d\n", me);
         fclose(f);
+        tracked = read_watch_pid() == me;
     }
-    evlog("watcher: pid %d, waiting for ps-patch-system", me);
+    evlog("watcher: pid %d, waiting for ps-patch-system (pid file %s)", me, tracked ? "ok" : "not usable");
     while (1)
     {
         sleep(WATCH_PERIOD_S);
-        if (watch_superseded(me))
+        reap_children();
+        if (tracked)
         {
-            evlog("watcher: a newer ps5120hz watcher took over, exiting");
-            return;
+            const pid_t owner = read_watch_pid();
+            if (owner > 0 && owner != me)
+            {
+                evlog("watcher: a newer ps5120hz watcher (pid %d) took over, exiting", owner);
+                return;
+            }
         }
         if (findpid("patch-web.elf") > 0)
         {
@@ -256,17 +344,11 @@ static void watch_ps_patch_system(void)
     // shown in both variants: the user must know why 120Hz is no longer ours
     notify_(true, 0, "%s", pps_notice(setting));
     sleep(OWN_SERVER_GRACE_S);
-    const pid_t server = findpid("patch-server.elf");
-    const check_result mark = server > 0 ? has_thread_named(server, OWN_SERVER_MARK) : CHECK_NO;
-    if (pps_own_server_action(server, mark) == OWN_SERVER_KILL)
+    reap_children();
+    kill_own_servers();
+    if (tracked && read_watch_pid() == me)
     {
-        // its kill failed: free the port, its server retries the bind every second
-        const int r = kill(server, SIGKILL);
-        evlog("watcher: our server pid %d was still running, SIGKILL %s (errno %d)", server, r == 0 ? "sent" : "failed", r == 0 ? 0 : errno);
-    }
-    else if (server > 0 && mark == CHECK_UNKNOWN)
-    {
-        evlog("watcher: could not tell whose patch-server.elf pid %d is, leaving it", server);
+        unlink(WATCH_PID_FILE);
     }
     evlog("watcher: exiting");
 }
