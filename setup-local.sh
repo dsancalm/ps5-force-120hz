@@ -7,15 +7,18 @@
 #
 # Needs on the host: bash, git, curl, tar, xz, make, python3 (with venv) and a
 # C/C++ compiler reachable as clang/clang++ (host/shellcode_build.sh calls clang++).
-# Tested on macOS arm64. Linux x86_64 is untested.
+# Hosts: macOS arm64 and Linux x86_64.
 #
 # Versions are pinned so two machines get the same toolchain. The CI
-# (.github/workflows/build.yml) still takes the latest SDKs, keystone and zydis.
+# (.github/workflows/build.yml) runs this same script, so its cache key is the
+# hash of this file: changing a version here is what updates the CI toolchain.
 # shortcut: downloads are pinned by tag/commit only, no checksums; add sha256
 # checks if a release asset is ever replaced upstream.
 set -euo pipefail
 
-LLVM_VER=18.1.8          # the SDK READMEs ask for LLVM 18
+# LLVM 20+ takes another path in prospero-clang++ (SCE_PROSPERO_SDK_DIR); the
+# releases tested on a PS5 were built with clang 21, so stay on 21.
+LLVM_VER=21.1.8
 CMAKE_VER=3.31.10        # cmake 4 rejects keystone's CMakeLists
 NINJA_VER=1.13.2
 PYELFTOOLS_VER=0.33
@@ -33,8 +36,8 @@ mkdir -p "$L/bin" "$L/dl" "$L/src"
 jobs="$(getconf _NPROCESSORS_ONLN)"
 
 case "$(uname -s)-$(uname -m)" in
-    Darwin-arm64) llvm_pkg="clang+llvm-$LLVM_VER-arm64-apple-macos11" ;;
-    Linux-x86_64) llvm_pkg="clang+llvm-$LLVM_VER-x86_64-linux-gnu-ubuntu-18.04" ;;
+    Darwin-arm64) llvm_pkg="LLVM-$LLVM_VER-macOS-ARM64" ;;
+    Linux-x86_64) llvm_pkg="LLVM-$LLVM_VER-Linux-X64" ;;
     *)
         echo "unsupported host $(uname -s)-$(uname -m)" >&2
         exit 1
@@ -62,14 +65,15 @@ download() {
 }
 
 export PATH="$L/bin:$L/venv/bin:$PATH"
-export LLVM_CONFIG="$L/llvm18/bin/llvm-config"
+export LLVM_CONFIG="$L/llvm/bin/llvm-config"
 
-if ! done_ "llvm-$LLVM_VER"; then
+# also when llvm/ is missing: the CI cache leaves it out (8 GB unpacked)
+if ! done_ "llvm-$LLVM_VER" || [ ! -x "$LLVM_CONFIG" ]; then
     echo ">> LLVM $LLVM_VER"
     f="$(download "https://github.com/llvm/llvm-project/releases/download/llvmorg-$LLVM_VER/$llvm_pkg.tar.xz" "$L/dl/llvm")"
-    rm -rf "$L/llvm18" "$L/$llvm_pkg"
-    tar xJf "$f" -C "$L"
-    mv "$L/$llvm_pkg" "$L/llvm18"
+    rm -rf "$L/llvm"
+    mkdir -p "$L/llvm"
+    tar xJf "$f" -C "$L/llvm" --strip-components 1
     mark "llvm-$LLVM_VER"
 fi
 
@@ -133,14 +137,15 @@ sdk() {
     make -C "$L/src/$1-sdk" DESTDIR="$dest" clean install -j"$jobs" >/dev/null
 }
 
-if ! done_ "ps4-sdk-$PS4_PACBREW_TAG-$PS4_SDK_SHA"; then
+# the SDK libs are compiled with LLVM, so a new LLVM rebuilds them too
+if ! done_ "ps4-sdk-$PS4_PACBREW_TAG-$PS4_SDK_SHA-llvm-$LLVM_VER"; then
     sdk ps4 ps4-payload-dev/pacbrew "$PS4_PACBREW_TAG" "$PS4_SDK_SHA"
-    mark "ps4-sdk-$PS4_PACBREW_TAG-$PS4_SDK_SHA"
+    mark "ps4-sdk-$PS4_PACBREW_TAG-$PS4_SDK_SHA-llvm-$LLVM_VER"
 fi
 
-if ! done_ "ps5-sdk-$PS5_PACBREW_TAG-$PS5_SDK_SHA"; then
+if ! done_ "ps5-sdk-$PS5_PACBREW_TAG-$PS5_SDK_SHA-llvm-$LLVM_VER"; then
     sdk ps5 ps5-payload-dev/pacbrew-repo "$PS5_PACBREW_TAG" "$PS5_SDK_SHA"
-    mark "ps5-sdk-$PS5_PACBREW_TAG-$PS5_SDK_SHA"
+    mark "ps5-sdk-$PS5_PACBREW_TAG-$PS5_SDK_SHA-llvm-$LLVM_VER"
 fi
 
 cat >"$L/env.sh" <<'EOF'
@@ -149,7 +154,7 @@ cat >"$L/env.sh" <<'EOF'
 L="$(git rev-parse --show-toplevel)/.local"
 # bin/ first: gawk as awk and the nproc shim, when the host lacks them
 export PATH="$L/bin:$L/venv/bin:$PATH"
-export LLVM_CONFIG="$L/llvm18/bin/llvm-config"
+export LLVM_CONFIG="$L/llvm/bin/llvm-config"
 export PS4_PAYLOAD_SDK="$L/opt/ps4-payload-sdk"
 export PS5_PAYLOAD_SDK="$L/opt/ps5-payload-sdk"
 # keystone + zydis for host/shellcode_gen.cpp

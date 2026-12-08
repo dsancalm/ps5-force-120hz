@@ -19,7 +19,7 @@ concurrency:
 jobs:
   # PC tests of the v1.6 ps-patch-system logic (tests/run.sh), no PS5 SDK.
   host-tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - name: Checkout payload
         uses: actions/checkout@main
@@ -31,131 +31,58 @@ jobs:
 
   build:
     needs: host-tests
-    runs-on: ubuntu-latest
+    # pinned, not ubuntu-latest: the image must not change under a release
+    runs-on: ubuntu-26.04
     permissions:
       contents: write
     steps:
-      - name: Tool versions
-        run: |
-          clang -v
-          cmake --version
-
-      # The shellcode generator compiles the SceShellCore hook with the PS4
-      # toolchain and the sceVideoOut hook with the PS5 toolchain, so both SDKs
-      # are required even though the payload itself is PS5-only.
-      - name: Set SDK environment variables
-        run: |
-          echo "PS4_PAYLOAD_SDK=${{ runner.tool_cache }}/opt/ps4-payload-sdk" >> "$GITHUB_ENV"
-          echo "PS5_PAYLOAD_SDK=${{ runner.tool_cache }}/opt/ps5-payload-sdk" >> "$GITHUB_ENV"
-
-      - name: Install PS4 SDK
-        run: |
-          p="${{ env.PS4_PAYLOAD_SDK }}"
-          mkdir -p "$p"
-          curl -sL https://github.com/ps4-payload-dev/pacbrew/releases/latest/download/ps4-payload-dev.tar.gz | tar xz -C "$(realpath "$p/../../")"
-
-      - name: Install PS5 SDK
-        run: |
-          p="${{ env.PS5_PAYLOAD_SDK }}"
-          mkdir -p "$p"
-          curl -sL https://github.com/ps5-payload-dev/pacbrew-repo/releases/latest/download/ps5-payload-dev.tar.gz | tar xz -C "$(realpath "$p/../../")"
-
-      - name: Checkout and install latest PS4 SDK headers/libs
-        uses: actions/checkout@main
-        with:
-          repository: ps4-payload-dev/sdk
-          path: ps4-sdk-src
-      - run: make -C ps4-sdk-src "DESTDIR=${{ env.PS4_PAYLOAD_SDK }}" clean install -j "$(nproc)"
-
-      - name: Checkout and install latest PS5 SDK headers/libs
-        uses: actions/checkout@main
-        with:
-          repository: ps5-payload-dev/sdk
-          path: ps5-sdk-src
-      - run: make -C ps5-sdk-src "DESTDIR=${{ env.PS5_PAYLOAD_SDK }}" clean install -j "$(nproc)"
-
       - name: Checkout payload
         uses: actions/checkout@main
         with:
           submodules: recursive
-          path: payload
 
-      - name: Fix /usr/local permissions
-        run: sudo chown "$USER:$USER" /usr/local/lib /usr/local/include
-
-      - name: Cache Keystone
-        id: cache-keystone
+      # setup-local.sh pins every tool version (LLVM, cmake, keystone, zydis and
+      # both payload SDKs), so its hash is the cache key: a version change there
+      # builds a new toolchain. Left out of the cache: downloads, sources and
+      # LLVM (8 GB unpacked), which setup-local.sh downloads again on every run.
+      - name: Cache toolchain
         uses: actions/cache@main
         with:
           path: |
-            /usr/local/lib/libkeystone*
-            /usr/local/include/keystone
-          key: keystone-${{ runner.os }}
+            .local
+            !.local/dl
+            !.local/src
+            !.local/llvm
+          key: toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('setup-local.sh') }}
 
-      - name: Cache Zydis
-        id: cache-zydis
-        uses: actions/cache@main
-        with:
-          path: |
-            /usr/local/lib/libZydis*
-            /usr/local/lib/libZycore*
-            /usr/local/include/Zydis
-            /usr/local/include/Zycore
-          key: zydis-${{ runner.os }}
+      # The shellcode generator compiles the SceShellCore hook with the PS4
+      # toolchain and the sceVideoOut hook with the PS5 toolchain, so both SDKs
+      # are required even though the payload itself is PS5-only.
+      - name: Build toolchain (setup-local.sh, skipped steps on a cache hit)
+        run: bash setup-local.sh
 
-      - name: Build Keystone and Zydis (shellcode assembler/disassembler)
-        if: steps.cache-keystone.outputs.cache-hit != 'true' || steps.cache-zydis.outputs.cache-hit != 'true'
+      - name: Tool versions
         run: |
-          o="$PWD"
-          b="build"
-          if [ "${{ steps.cache-keystone.outputs.cache-hit }}" != "true" ]; then
-            cd "$o"
-            git clone https://github.com/imheresamir/keystone --depth 1
-            cd "$o/keystone"
-            cmake -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DLLVM_TARGETS_TO_BUILD="X86" -B $b
-            cmake --build $b -j "$(nproc)"
-            sudo make -C $b install
-          fi
-          if [ "${{ steps.cache-zydis.outputs.cache-hit }}" != "true" ]; then
-            cd "$o"
-            git clone https://github.com/zyantific/zydis.git --depth 1 --recursive
-            cd "$o/zydis"
-            cmake -B $b
-            cmake --build $b -j "$(nproc)"
-            sudo make -C $b install
-            cd "$o/zydis/dependencies/zycore"
-            cmake -B $b
-            cmake --build $b -j "$(nproc)"
-            sudo make -C $b install
-          fi
+          source .local/env.sh
+          echo "LLVM $("$LLVM_CONFIG" --version)"
+          cmake --version | head -1
+          clang++ --version | head -1
 
-      - name: Build shellcode
-        working-directory: payload
-        run: bash host/shellcode_build.sh
-
-      # Two variants: release (ps5120hz.elf, short user messages, no log file)
-      # and debug (ps5120hz-debug.elf, technical notifications + ps5120hz.log).
-      - name: Build PS5 payload (release)
-        working-directory: payload
+      # Shellcode and both variants: release (ps5120hz.elf, short user messages,
+      # no log file) and debug (ps5120hz-debug.elf, technical notifications +
+      # ps5120hz.log).
+      - name: Build PS5 payload (release and debug)
         run: |
-          b="$PWD/build_ps5"
-          "$PS5_PAYLOAD_SDK/bin/prospero-cmake" -B "$b" -DCMAKE_VERBOSE_MAKEFILE=OFF --fresh
-          "$PS5_PAYLOAD_SDK/bin/prospero-cmake" --build "$b" -j "$(nproc)"
-
-      - name: Build PS5 payload (debug)
-        working-directory: payload
-        run: |
-          b="$PWD/build_ps5_debug"
-          "$PS5_PAYLOAD_SDK/bin/prospero-cmake" -B "$b" -DPS5120HZ_DEBUG=ON -DCMAKE_VERBOSE_MAKEFILE=OFF --fresh
-          "$PS5_PAYLOAD_SDK/bin/prospero-cmake" --build "$b" -j "$(nproc)"
+          source .local/env.sh
+          bash build.sh
 
       - name: Upload payload
         uses: actions/upload-artifact@main
         with:
           name: ps5120hz
           path: |
-            payload/build_ps5/ps5120hz/ps5120hz.elf
-            payload/build_ps5_debug/ps5120hz/ps5120hz-debug.elf
+            build_ps5/ps5120hz/ps5120hz.elf
+            build_ps5_debug/ps5120hz/ps5120hz-debug.elf
           if-no-files-found: error
 
       # Versioned releases: either push a tag v* , or run the workflow manually
@@ -167,7 +94,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.version }}
-        working-directory: payload
         run: |
           gh release create "$TAG" \
             build_ps5/ps5120hz/ps5120hz.elf \

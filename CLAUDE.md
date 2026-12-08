@@ -39,17 +39,18 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
 
 ## Compilar y probar
 
-- El ELF lo compila GitHub Actions (`.github/workflows/build.yml`): instala los SDK
-  de PS4 y PS5, keystone y zydis, genera el shellcode y compila las dos variantes.
-  Por defecto no instales los SDK ni compiles el ELF completo en local: lo hace
-  el CI.
+- El ELF lo compila GitHub Actions (`.github/workflows/build.yml`) en
+  `ubuntu-26.04`: ejecuta `setup-local.sh` y después `build.sh`, igual que en
+  local. Por defecto no compiles el ELF completo en local: lo hace el CI.
 - Si el usuario lo pide, sí se puede compilar en local. Todo va dentro de `.local/`
   (ignorado por git), nunca con instalaciones globales. `bash setup-local.sh`
   monta la toolchain con versiones fijas y escribe `.local/env.sh`. Después,
-  `source .local/env.sh && bash build.sh`. Si cambias una versión, cámbiala en
-  `setup-local.sh`.
-- `build.sh` reproduce el CI si alguien tiene `PS5_PAYLOAD_SDK`, `PS4_PAYLOAD_SDK`,
-  keystone y zydis.
+  `source .local/env.sh && bash build.sh`.
+- `setup-local.sh` es la única lista de versiones (LLVM, cmake, keystone, zydis y
+  los dos SDK), para el CI y para local. Una versión se cambia solo ahí. El hash
+  del script es la clave de caché del CI, así que cambiarlo monta una toolchain
+  nueva. LLVM se queda en 21: con 20 o más, `prospero-clang++` toma otro camino,
+  y las releases probadas en una PS5 salieron de ese camino.
 - Lo único que se compila sin SDK son los tests: `sh tests/run.sh` (g++). El CI
   los corre en el job `host-tests` antes del build.
 - No se puede probar en una PS5 desde aquí: cualquier cambio de comportamiento

@@ -136,8 +136,9 @@ export PS4_PAYLOAD_SDK=/ruta/a/ps4-payload-sdk
 
 O deja que `setup-local.sh` compile todo eso dentro de `.local/` (ignorado por
 git, sin instalar nada fuera del repositorio) con versiones fijas. Necesita git,
-curl, make, python3 y clang. Probado en macOS arm64; en Linux x86_64 no está
-probado.
+curl, make, python3 y clang. Sistemas admitidos: macOS arm64 y Linux x86_64. El CI
+ejecuta el mismo script en Ubuntu 26.04, así que local y CI usan las mismas
+versiones.
 
 ```bash
 bash setup-local.sh
