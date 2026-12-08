@@ -6,6 +6,11 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Version tag to publish as a release, e.g. v1.0.0 (leave empty for a plain build)."
+        required: false
+        default: ""
 
 concurrency:
   group: ${{ github.ref }}-${{ github.event_name }}
@@ -129,18 +134,20 @@ jobs:
           path: payload/build_ps5/force120/force120-prospero.elf
           if-no-files-found: error
 
-      # Versioned releases are cut by pushing a tag like v1.0.0; the release
-      # body comes from RELEASE_NOTES.md. Plain pushes to main only upload the
-      # artifact above, so the Releases page stays clean.
-      - name: Publish tagged release
-        if: startsWith(github.ref, 'refs/tags/v')
+      # Versioned releases: either push a tag v* , or run the workflow manually
+      # with a "version" input (e.g. v1.0.0). The release body is RELEASE_NOTES.md
+      # and the tag is created server-side by gh. Plain pushes to main only upload
+      # the artifact above, so the Releases page stays to real versions.
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.version != ''
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.version }}
         working-directory: payload
         run: |
           gh release create "$TAG" \
             build_ps5/force120/force120-prospero.elf \
+            --target "$GITHUB_SHA" \
             --title "$TAG — force120 (PS5 120Hz)" \
             --notes-file RELEASE_NOTES.md \
             --latest
