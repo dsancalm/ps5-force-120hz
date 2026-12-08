@@ -67,7 +67,7 @@ int main(void)
         ELF_NAME);
     kill_last_pid(ELF_NAME);
     g_pid = getpid();
-    printf("this elf pid %d\n", g_pid);
+    printf("[" PAYLOAD_NAME "] this elf pid %d\n", g_pid);
     evlog(PAYLOAD_NAME " server (" ELF_NAME ") start, pid %d, built " DATE_TIME, g_pid);
     app_info inf = {};
     if (sceKernelGetAppInfo(g_pid, &inf) == 0)

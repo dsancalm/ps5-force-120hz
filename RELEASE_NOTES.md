@@ -8,8 +8,8 @@ Descarga / Download: **`ps5120hz.elf`** (abajo / below).
 
 ### Novedades en v1.1.0
 - **Renombrado**: el payload ahora se llama **`ps5120hz.elf`** (antes `force120-prospero.elf`).
-- **Logs con el nuevo nombre**: las notificaciones del payload empiezan por `ps5120hz.elf:` y el registro de eventos pasa a `/data/user/patch_backup/ps5120hz.log` (antes `patch-server.log`).
-- **Probado en hardware real**: Pragmata en firmware **13.60** funciona a 120 Hz.
+- **Logs con el nuevo nombre**: las notificaciones del payload residente empiezan por `ps5120hz.elf:` y el registro de eventos pasa a `/data/user/patch_backup/ps5120hz.log` (antes `patch-server.log`, que puedes borrar). Las notificaciones dentro del juego (`sceVideoOut…`) siguen sin prefijo porque vienen del código inyectado, que no cambia.
+- **Probado en hardware real**: Pragmata en firmware **13.60** funciona a 120 Hz (probado con v1.0.0; el parche de 120 Hz no cambia en v1.1.0).
 - **Tabla de compatibilidad** en el README para ir recogiendo resultados (juego, firmware, resultado, probado por).
 - El parche de 120 Hz no cambia respecto a v1.0.0.
 
@@ -32,8 +32,8 @@ Payload ELF independiente para **PS5 con jailbreak** que **solo fuerza la salida
 
 ### What's new in v1.1.0
 - **Renamed**: the payload is now called **`ps5120hz.elf`** (was `force120-prospero.elf`).
-- **Logs use the new name**: the payload's notifications start with `ps5120hz.elf:` and the event log moves to `/data/user/patch_backup/ps5120hz.log` (was `patch-server.log`).
-- **Tested on real hardware**: Pragmata on firmware **13.60** runs at 120 Hz.
+- **Logs use the new name**: notifications from the resident payload start with `ps5120hz.elf:` and the event log moves to `/data/user/patch_backup/ps5120hz.log` (was `patch-server.log`, which you can delete). In-game notifications (`sceVideoOut…`) still have no prefix because they come from the injected code, which is unchanged.
+- **Tested on real hardware**: Pragmata on firmware **13.60** runs at 120 Hz (tested with v1.0.0; the 120 Hz patch is unchanged in v1.1.0).
 - **Compatibility table** in the README to collect results (game, firmware, result, tested by).
 - The 120 Hz patch itself is unchanged from v1.0.0.
 

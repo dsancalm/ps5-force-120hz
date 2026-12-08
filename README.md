@@ -90,8 +90,9 @@ export PS4_PAYLOAD_SDK=/ruta/a/ps4-payload-sdk
 3. Envía `ps5120hz.elf` al loader.
 4. Lanza un juego: debería salir a 120 Hz si tu televisor y el juego lo permiten.
 
-Las notificaciones del payload empiezan por `ps5120hz.elf:` y el registro
-de eventos se guarda en `/data/user/patch_backup/ps5120hz.log`. En esa misma
+Las notificaciones del payload residente empiezan por `ps5120hz.elf:`; las que
+aparecen dentro del juego (`sceVideoOut…`) salen sin prefijo porque proceden del
+código inyectado, que no se ha modificado. El registro de eventos se guarda en `/data/user/patch_backup/ps5120hz.log`. En esa misma
 carpeta el payload guarda una pequeña caché de offsets parcheados (heredado del
 proyecto original) para acelerar relanzamientos.
 
@@ -207,8 +208,9 @@ export PS4_PAYLOAD_SDK=/path/to/ps4-payload-sdk
 3. Send `ps5120hz.elf` to the loader.
 4. Launch a game: it should output at 120 Hz if your TV and the game allow it.
 
-The payload's notifications start with `ps5120hz.elf:` and the event log is
-written to `/data/user/patch_backup/ps5120hz.log`. The same folder holds a small
+Notifications from the resident payload start with `ps5120hz.elf:`; the in-game
+ones (`sceVideoOut…`) have no prefix because they come from the injected code,
+which is unchanged. The event log is written to `/data/user/patch_backup/ps5120hz.log`. The same folder holds a small
 cache of patched offsets (inherited from the original project) to speed up
 relaunches.
 
