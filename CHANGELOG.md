@@ -13,8 +13,8 @@ one it will be published under, for the version in progress).
 
 ### v1.6.0 — 8 dic
 - Commits: `baae095` (lectura del ajuste y tests en el PC), `e2ec851`
-  (vigilante), `ba238a2` (documentación) y un último commit con los arreglos de
-  la verificación (el vigilante recoge sus procesos hijos terminados, revisa
+  (vigilante), `ba238a2` (documentación), y `39664f7` y `b7b44bb` con los
+  arreglos de las dos verificaciones (el vigilante recoge sus procesos hijos terminados, revisa
   todos los `patch-server.elf`, y la licencia de pugixml va en `NOTICE`, que se
   publica con la release).
 - Si ps-patch-system arranca con ps5120hz activo, `ps5120hz.elf` avisa y se
@@ -76,7 +76,8 @@ one it will be published under, for the version in progress).
 
 ### v1.6.0 — Dec 8
 - Commits: `baae095` (setting reader and PC tests), `e2ec851` (watcher),
-  `ba238a2` (documentation) and a last commit with the review fixes (the watcher
+  `ba238a2` (documentation), and `39664f7` and `b7b44bb` with the fixes from the
+  two reviews (the watcher
   reaps its exited child processes and checks every `patch-server.elf`, and
   pugixml's license is in `NOTICE`, now shipped with the release).
 - If ps-patch-system starts while ps5120hz is running, `ps5120hz.elf` tells you
