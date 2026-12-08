@@ -1,0 +1,83 @@
+**🌐 [Español](#español) · [English](#english)**
+
+# Changelog
+
+Las fechas son de 2026. Cada versión lista los commits que entraron en su tag.
+Dates are in 2026. Each version lists the commits included in its tag.
+
+---
+
+## Español
+
+### v1.5.1 — 8 dic
+- Este CHANGELOG.
+- Incluye también `6536ef9` (arreglos de revisión de la v1.5, publicados en `main`
+  sin release propia): el salto de juegos de PS4 queda en el log de la debug y el
+  README explica los title ID no estándar.
+
+### v1.5.0 — 8 dic
+- `e742b77`: los juegos de PS4 no se tocan.
+
+### v1.4.1 — 8 dic
+- `81bced2`: la versión normal solo avisa cuando los 120 Hz están activos de verdad
+  (arregla el aviso falso «Tu pantalla no admite 120Hz»).
+- `804409f`: **arreglos de revisión de la v1.4.0** que se hicieron después de
+  publicarla y por eso entraron en el tag v1.4.1, no en el v1.4.0. Solo
+  documentación (README) y una comprobación en tiempo de compilación
+  (`static_assert` de que `OWN_SERVER_MARK` cabe en `ki_tdname`). No cambian el
+  comportamiento: el ELF de la v1.4.0 hace lo mismo. No se reescribió el historial
+  para no mover tags ya publicados.
+
+### v1.4.0 — 8 dic
+- `0e06284`: se cierra sin tocar nada si ps-patch-system ya está activo.
+
+### v1.3
+- No existe (descartada).
+
+### v1.2.0 — 8 dic
+- `c4117eb`: dos ELFs, `ps5120hz.elf` (normal) y `ps5120hz-debug.elf` (debug).
+
+### v1.1.0 — 8 dic
+- `b492b7c`, `ce102c3`: el payload pasa a llamarse `ps5120hz.elf`; tabla de
+  compatibilidad (Pragmata, firmware 13.60).
+
+### v1.0.0 — 8 dic
+- `9507164` … `1d0dc7b`: primera versión (`force120-prospero.elf`), CI y releases.
+
+---
+
+## English
+
+### v1.5.1 — Dec 8
+- This CHANGELOG.
+- Also ships `6536ef9` (v1.5 review fixes, pushed to `main` without a release of
+  their own): PS4 skips are logged in the debug build and the README explains
+  non-standard title IDs.
+
+### v1.5.0 — Dec 8
+- `e742b77`: PS4 games are left alone.
+
+### v1.4.1 — Dec 8
+- `81bced2`: the normal build only says so when 120Hz is really on (fixes the
+  false "Tu pantalla no admite 120Hz" notice).
+- `804409f`: **v1.4.0 review fixes** made after v1.4.0 was published, so they
+  landed in the v1.4.1 tag rather than v1.4.0. Documentation (README) and a
+  compile-time check only (`static_assert` that `OWN_SERVER_MARK` fits in
+  `ki_tdname`). No behaviour change: the v1.4.0 ELF does the same. History was not
+  rewritten so that published tags stay where they are.
+
+### v1.4.0 — Dec 8
+- `0e06284`: exits without touching anything if ps-patch-system is running.
+
+### v1.3
+- Does not exist (dropped).
+
+### v1.2.0 — Dec 8
+- `c4117eb`: two ELFs, `ps5120hz.elf` (normal) and `ps5120hz-debug.elf` (debug).
+
+### v1.1.0 — Dec 8
+- `b492b7c`, `ce102c3`: payload renamed to `ps5120hz.elf`; compatibility table
+  (Pragmata, firmware 13.60).
+
+### v1.0.0 — Dec 8
+- `9507164` … `1d0dc7b`: first version (`force120-prospero.elf`), CI and releases.
