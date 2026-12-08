@@ -6,6 +6,7 @@
 //     SceShellCore hook and injects the sceVideoOut 120Hz patch into each game.
 //   * patch.elf        — one-shot; patches SceShellCore to (a) unlock the
 //     kHFR/kVRR app attributes and (b) notify patch-server on each game launch.
+// It then stays resident as a watcher (v1.6, watch_ps_patch_system below).
 //
 // Derived from illusionyy/ps-patch-system (Apache-2.0); see NOTICE.
 
@@ -16,8 +17,10 @@
 #include <sys/user.h>
 #include <sys/syscall.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <netinet/in.h>
 #include <errno.h>
+#include <signal.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -31,7 +34,9 @@ extern "C"
 #include "../shared/evlog.h"
 #include "../shared/notify.h"
 #include "../shared/proc.h"
+#include "../shared/path.h"
 #include "../shared/server_data.h"
+#include "pps_watch.hpp"
 #include "utils.hpp"
 
 #include <generated/patch_elf.inc.h>
@@ -46,14 +51,6 @@ static void __attribute__((constructor)) set_thread_name(void)
     syscall(SYS_thr_set_name, -1, ELF_NAME);
     puts("set thread name to " ELF_NAME);
 }
-
-// Result of a check that can fail: "can't tell" is kept apart from "no".
-enum check_result
-{
-    CHECK_NO = 0,
-    CHECK_YES = 1,
-    CHECK_UNKNOWN = -1,
-};
 
 /**
  * CHECK_YES if something already listens on 0.0.0.0:port (bind fails with
@@ -141,6 +138,9 @@ static check_result has_thread_named(const pid_t pid, const char* name)
     return result;
 }
 
+// ps-patch-system's settings file, see pps_watch.hpp
+#define PPS_SETTINGS_PATH USER_PATCH_PATH "/" XML_SETTINGS_FILE
+
 #define NOT_APPLIED " No se aplica nada y se cierra."
 
 /**
@@ -155,7 +155,7 @@ static const char* detect_ps_patch_system(void)
     // ps-patch-system's web UI; ps5120hz never runs it
     if (findpid("patch-web.elf") > 0)
     {
-        return "ps-patch-system ya está activo (proceso patch-web.elf)." NOT_APPLIED;
+        return pps_notice(pps_read_120hz(PPS_SETTINGS_PATH));
     }
     // a server without our mark: ps-patch-system, a payload that bundles it,
     // or ps5120hz v1.2 or older (those had no mark)
@@ -198,6 +198,79 @@ static const char* detect_ps_patch_system(void)
     return 0;
 }
 
+// pid of the running watcher; a newer ps5120hz load takes over by writing its own
+#define WATCH_PID_FILE BACKUP_DATA_PATCH_PATH "/ps5120hz-watch.pid"
+#define WATCH_PERIOD_S 2
+// ps-patch-system's server kills ours as it starts, give it this long first
+#define OWN_SERVER_GRACE_S 3
+
+/**
+ * True if the pid file names another watcher (ps5120hz was loaded again).
+ * A file that can't be read doesn't count: better two watchers than none.
+ **/
+static bool watch_superseded(const pid_t me)
+{
+    FILE* f = fopen(WATCH_PID_FILE, "r");
+    if (!f)
+    {
+        return false;
+    }
+    int pid = 0;
+    const bool read_ok = fscanf(f, "%d", &pid) == 1;
+    fclose(f);
+    return read_ok && pid > 0 && pid != me;
+}
+
+/**
+ * v1.6: stays resident after the sub-payloads are spawned. When ps-patch-system
+ * starts (its patch-web.elf appears; ps5120hz never runs it), it takes over the
+ * process name and port of our server, so ps5120hz tells the user and turns
+ * itself off: our server must be gone, then the watcher ends. Nothing of
+ * ps-patch-system and no game is touched.
+ **/
+static void watch_ps_patch_system(void)
+{
+    const pid_t me = getpid();
+    mkdir(BACKUP_DATA_PATCH_PATH, 0777);  // may already exist
+    if (FILE* f = fopen(WATCH_PID_FILE, "w"))
+    {
+        fprintf(f, "%d\n", me);
+        fclose(f);
+    }
+    evlog("watcher: pid %d, waiting for ps-patch-system", me);
+    while (1)
+    {
+        sleep(WATCH_PERIOD_S);
+        if (watch_superseded(me))
+        {
+            evlog("watcher: a newer ps5120hz watcher took over, exiting");
+            return;
+        }
+        if (findpid("patch-web.elf") > 0)
+        {
+            break;
+        }
+    }
+    const pps_120hz setting = pps_read_120hz(PPS_SETTINGS_PATH);
+    evlog("watcher: ps-patch-system started, its 120Hz setting is %s", setting == PPS_120HZ_ON ? "on" : "off");
+    // shown in both variants: the user must know why 120Hz is no longer ours
+    notify_(true, 0, "%s", pps_notice(setting));
+    sleep(OWN_SERVER_GRACE_S);
+    const pid_t server = findpid("patch-server.elf");
+    const check_result mark = server > 0 ? has_thread_named(server, OWN_SERVER_MARK) : CHECK_NO;
+    if (pps_own_server_action(server, mark) == OWN_SERVER_KILL)
+    {
+        // its kill failed: free the port, its server retries the bind every second
+        const int r = kill(server, SIGKILL);
+        evlog("watcher: our server pid %d was still running, SIGKILL %s (errno %d)", server, r == 0 ? "sent" : "failed", r == 0 ? 0 : errno);
+    }
+    else if (server > 0 && mark == CHECK_UNKNOWN)
+    {
+        evlog("watcher: could not tell whose patch-server.elf pid %d is, leaving it", server);
+    }
+    evlog("watcher: exiting");
+}
+
 int main()
 {
     signal(SIGPIPE, SIG_IGN);
@@ -221,5 +294,6 @@ int main()
     argv[0] = basename(patch_elf_path);
     func_ret(pid = elfldr_spawn(console_fd, (char* const*)argv, (uint8_t*)patch_elf_data, sizeof(patch_elf_data)));
     print_load_constexpr(printf, argv[0], pid, sizeof(patch_elf_data));
+    watch_ps_patch_system();
     return 0;
 }
