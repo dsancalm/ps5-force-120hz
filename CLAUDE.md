@@ -1,0 +1,91 @@
+# CLAUDE.md
+
+Guía para trabajar en este repositorio con Claude Code.
+
+## Qué es
+
+`ps5-force-120hz` genera un payload ELF para PS5 con jailbreak que solo fuerza la
+salida a 120 Hz en los juegos de PS5. Es un fork mínimo de
+[illusionyy/ps-patch-system](https://github.com/illusionyy/ps-patch-system)
+(Apache-2.0): se quitó todo lo que no es el camino de 120 Hz. Mantener la licencia
+Apache-2.0 y los créditos de `LICENSE` y `NOTICE`.
+
+El 120 Hz son dos parches que trabajan juntos:
+
+1. Hook de `GetAppInfo` en `SceShellCore` que activa los bits HFR y VRR del
+   atributo de cada juego de PS5.
+2. Hook de `sceVideoOutOpen` / `sceVideoOutRegisterBuffers` dentro del proceso del
+   juego, que llama a `sceVideoOutConfigureOutput` con el modo de 120 Hz si la
+   salida lo admite.
+
+Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
+
+## Estructura
+
+- `ps5120hz/`: lanzador desplegable (`ps5120hz.elf`). Lanza `patch.elf` y
+  `patch-server.elf` con el elfldr de Prospero, detecta ps-patch-system y queda
+  vigilando (`pps_watch.*`).
+- `patch/`: instala el hook en `SceShellCore` (onNewProcess y GetAppInfo/HFR).
+- `patch-server/`: servidor residente que recibe los juegos nuevos e inyecta el
+  hook de VideoOut.
+- `host/`: generador de shellcode (`shellcode_gen.cpp`, `shellcode/*.cpp`) que se
+  ejecuta en el PC. Sus cabeceras salen en `host/generated/{release,debug}/` (no
+  versionado).
+- `shared/`: librería común (proc, memoria, notificaciones, log, símbolos).
+- `extern/`: submódulos `prospero-elfldr` (GPLv3, por eso submódulo y no copia) y
+  `pugixml`.
+- `tests/`: tests en el PC de la lógica de detección (`tests/run.sh`).
+- `cmake/`, `build.sh`, `.github/workflows/build.yml`.
+
+## Compilar y probar
+
+- El ELF lo compila GitHub Actions (`.github/workflows/build.yml`): instala los SDK
+  de PS4 y PS5, keystone y zydis, genera el shellcode y compila las dos variantes.
+  Los SDK no se instalan en local; no intentes compilar el ELF completo aquí.
+- `build.sh` reproduce el CI si alguien tiene `PS5_PAYLOAD_SDK`, `PS4_PAYLOAD_SDK`,
+  keystone y zydis.
+- Lo único que se compila sin SDK son los tests: `sh tests/run.sh` (g++). El CI
+  los corre en el job `host-tests` antes del build.
+- No se puede probar en una PS5 desde aquí: cualquier cambio de comportamiento
+  queda sin probar en hardware y hay que decirlo.
+
+## Variantes, logs y notificaciones
+
+- `ps5120hz.elf` (por defecto, define `PS5120HZ_RELEASE`): avisos cortos en
+  castellano con `notify_release()`, sin fichero de log.
+- `ps5120hz-debug.elf` (`-DPS5120HZ_DEBUG=ON`): avisos técnicos y log en
+  `patch_backup/ps5120hz.log` (`shared/evlog.h`). Un directorio de build por
+  variante.
+- `PAYLOAD_NAME` (CMake raíz) es el nombre del ELF; `shared/notify.c` prefija
+  `"<PAYLOAD_NAME>: "` solo cuando está definido. El shellcode no lo define, así que
+  sus avisos dentro del juego no llevan prefijo.
+- La versión normal solo avisa cuando los 120 Hz están activos de verdad. No
+  añadir avisos que puedan salir en falso.
+
+## Reglas de seguridad
+
+- No tocar el ajuste de ps-patch-system: `!_settings.xml` se lee y nunca se
+  escribe.
+- No renombrar `patch-server.elf` (ni `patch.elf`) sin revisar el shellcode: el
+  hook de `SceShellCore` busca el servidor por `ki_comm` `"patch-server.elf"`.
+- El servidor propio se distingue del de ps-patch-system por el nombre de su hilo,
+  `OWN_SERVER_MARK` (`"ps5120hz-srv"`, máximo 16 caracteres). Si se cambia, se
+  rompe la detección.
+- Si ps-patch-system está activo o arranca después, ps5120hz avisa y se
+  desactiva; no conviven, porque los dos inyectan en el mismo sitio.
+- El vigilante solo mata procesos `patch-server.elf` que tienen la marca propia.
+
+## Versiones y releases
+
+- Una versión por commit (o grupo de commits propio), sin mezclar cambios de
+  versiones distintas, en orden. Cada versión espera a que la anterior esté
+  publicada.
+- Tags `vX.Y.Z`. La release la crea el CI: con un tag `v*` o lanzando el workflow
+  a mano con el input `version`. Los pushes a `main` solo suben el artifact.
+- `RELEASE_NOTES.md` es el cuerpo de la release: su «Novedades / What's new» lista
+  solo los cambios de esa versión, nunca lo acumulado.
+- `CHANGELOG.md` lista por versión los commits que entraron en su tag.
+- `README.md`, `RELEASE_NOTES.md` y `CHANGELOG.md` son bilingües ES/EN con el
+  selector de idioma arriba. Mantener las dos partes iguales.
+- No reescribir historial ni mover tags publicados: los arreglos van en commits
+  nuevos.
