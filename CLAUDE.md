@@ -89,7 +89,10 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
 - `RELEASE_NOTES.md` es el cuerpo de la release: su «Novedades / What's new» lista
   solo los cambios de esa versión, nunca lo acumulado.
 - `CHANGELOG.md` lista por versión los commits que entraron en su tag.
-- `README.md`, `RELEASE_NOTES.md` y `CHANGELOG.md` son bilingües ES/EN con el
-  selector de idioma arriba. Mantener las dos partes iguales.
+- El README va en un fichero por idioma: `README.md` (inglés, el que muestra
+  GitHub) y `README.es.md` (castellano), cada uno con el enlace al otro arriba.
+  Mantener los dos iguales.
+- `RELEASE_NOTES.md` y `CHANGELOG.md` son bilingües ES/EN en un solo fichero, con
+  el selector de idioma arriba. Mantener las dos partes iguales.
 - No reescribir historial ni mover tags publicados: los arreglos van en commits
   nuevos.
