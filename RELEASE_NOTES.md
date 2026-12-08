@@ -6,6 +6,27 @@ Descarga / Download: **`ps5120hz.elf`** (normal) · `ps5120hz-debug.elf` (debug)
 
 ## Español
 
+### Novedades en v1.5.1
+- **Nuevo aviso** en `ps5120hz.elf`, una vez por juego, cuando no se pueden
+  activar los 120 Hz: `No se pudo activar 120Hz: el sistema no lo admite ahora en
+  este juego (revisa TV, cable y ajustes de vídeo).` Solo sale si, en el último
+  intento, el sistema responde que esa salida de vídeo no admite 120 Hz; un error
+  no cuenta, así que no vuelve el aviso falso que arregló la v1.4.1.
+- **Comprobación de ps-patch-system más segura.** El lanzador valida el listado
+  de hilos que lee del sistema y, si alguna comprobación falla, se cierra sin
+  tocar nada en vez de seguir a ciegas. El aviso dice ahora qué encontró: si solo
+  ve ocupado el puerto 23900 o 23916, dice que el puerto está en uso (puede ser
+  ps-patch-system u otro programa) en vez de afirmar que es ps-patch-system.
+- Nuevo [CHANGELOG.md](https://github.com/dsancalm/ps5-force-120hz/blob/main/CHANGELOG.md)
+  con los commits de cada versión. Nota: los arreglos de revisión de la v1.4.0
+  (`804409f`: README y una comprobación en compilación, sin cambio de
+  comportamiento) se subieron después de publicarla y quedaron dentro de la
+  v1.4.1. No se ha reescrito el historial para no mover tags ya publicados.
+- Incluye también los arreglos de revisión de la v1.5 (`6536ef9`): la debug deja
+  en el log cuándo salta un juego de PS4 y el README explica los title ID no
+  estándar.
+- El parche de 120 Hz no cambia.
+
 ### Novedades en v1.5.0
 - **Los juegos de PS4 no se tocan.** Si el juego que lanzas es de PS4 (title ID
   `CUSA`, `PCJS`, `PLJM`, `PLJS`, `PCAS`, `PLAS`, `PCKS` o `PLKS`), ps5120hz no
@@ -45,11 +66,33 @@ Descarga / Download: **`ps5120hz.elf`** (normal) · `ps5120hz-debug.elf` (debug)
 ### Avisos
 - Solo para PS5 **ya con jailbreak**; **no** incluye exploit.
 - Firmwares: 3.00 – 12.70 heredados de ps-patch-system; **13.60 probado** con Pragmata (en v1.0.0). Otros 13.xx sin confirmar.
-- La v1.5.0 no se ha probado aún en hardware real; si algo falla, carga `ps5120hz-debug.elf` y adjunta su log en un *issue*.
+- La v1.5.1 no se ha probado aún en hardware real; si algo falla, carga `ps5120hz-debug.elf` y adjunta su log en un *issue*.
 
 ---
 
 ## English
+
+### What's new in v1.5.1
+- **New notice** in `ps5120hz.elf`, once per game, when 120 Hz cannot be turned
+  on: `No se pudo activar 120Hz: el sistema no lo admite ahora en este juego
+  (revisa TV, cable y ajustes de vídeo).` ("could not turn on 120 Hz: the system
+  does not support it in this game right now; check TV, cable and video
+  settings"). It only shows if, on the last attempt, the system answers that this
+  video output cannot do 120 Hz; an error does not count, so the false notice
+  fixed in v1.4.1 does not come back.
+- **Safer ps-patch-system check.** The launcher validates the thread listing it
+  reads from the system and, if any check fails, exits touching nothing instead
+  of carrying on blindly. The notice now says what it found: if it only sees port
+  23900 or 23916 taken, it says the port is in use (ps-patch-system or another
+  program) rather than claiming it is ps-patch-system.
+- New [CHANGELOG.md](https://github.com/dsancalm/ps5-force-120hz/blob/main/CHANGELOG.md)
+  listing the commits of each version. Note: the v1.4.0 review fixes (`804409f`:
+  README and a compile-time check, no behaviour change) were pushed after v1.4.0
+  was published and ended up in v1.4.1. History was not rewritten so published
+  tags stay where they are.
+- Also ships the v1.5 review fixes (`6536ef9`): the debug build logs when a PS4
+  game is skipped and the README explains non-standard title IDs.
+- The 120 Hz patch is unchanged.
 
 ### What's new in v1.5.0
 - **PS4 games are left alone.** If the game you launch is a PS4 title (title ID
@@ -89,7 +132,7 @@ Descarga / Download: **`ps5120hz.elf`** (normal) · `ps5120hz-debug.elf` (debug)
 ### Notes
 - For **already jailbroken** PS5 only; it includes **no** exploit.
 - Firmwares: 3.00 – 12.70 inherited from ps-patch-system; **13.60 tested** with Pragmata (on v1.0.0). Other 13.xx unconfirmed.
-- v1.5.0 has not been tested on real hardware yet; if something fails, load `ps5120hz-debug.elf` and attach its log to an issue.
+- v1.5.1 has not been tested on real hardware yet; if something fails, load `ps5120hz-debug.elf` and attach its log to an issue.
 
 ---
 

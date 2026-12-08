@@ -192,6 +192,10 @@ la toma por ps-patch-system: reinicia también en ese caso.
   servidor ya no está en marcha pero dejó `SceShellCore` parcheado, no se
   detecta; en ese caso reinicia antes de cargar ps5120hz.
 
+### Cambios por versión
+
+Ver [CHANGELOG.md](CHANGELOG.md) y las [releases](https://github.com/dsancalm/ps5-force-120hz/releases).
+
 ### Créditos
 
 - [illusionyy / ps-patch-system](https://github.com/illusionyy/ps-patch-system) —
@@ -399,6 +403,10 @@ ps-patch-system: reboot in that case too.
 - ps-patch-system is detected through its processes and ports. If its server is
   no longer running but left `SceShellCore` patched, it is not detected; reboot
   before loading ps5120hz in that case.
+
+### Changes per version
+
+See [CHANGELOG.md](CHANGELOG.md) and the [releases](https://github.com/dsancalm/ps5-force-120hz/releases).
 
 ### Credits
 
