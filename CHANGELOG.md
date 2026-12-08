@@ -11,6 +11,16 @@ one it will be published under, for the version in progress).
 
 ## Español
 
+### v1.6.0 — 8 dic
+- Commits: `baae095` (lectura del ajuste y tests en el PC), `e2ec851`
+  (vigilante) y el commit de documentación de la v1.6.
+- Si ps-patch-system arranca con ps5120hz activo, `ps5120hz.elf` avisa y se
+  desactiva. El aviso cambia según su opción «Patch VideoOut for 120hz», que se
+  lee de su `!_settings.xml` con pugixml (solo lectura).
+- Al cargar ps5120hz con ps-patch-system ya activo (`patch-web.elf`), sale el
+  mismo aviso.
+- Tests en el PC (`tests/run.sh`) y un job `host-tests` en el CI.
+
 ### v1.5.1 — 8 dic
 - Commits: `130f965` (CHANGELOG), `189d506` (aviso), `da96355` (lanzador),
   `9e40268` (notas) y un último commit con los arreglos de la revisión.
@@ -60,6 +70,16 @@ one it will be published under, for the version in progress).
 ---
 
 ## English
+
+### v1.6.0 — Dec 8
+- Commits: `baae095` (setting reader and PC tests), `e2ec851` (watcher) and the
+  v1.6 documentation commit.
+- If ps-patch-system starts while ps5120hz is running, `ps5120hz.elf` tells you
+  and turns itself off. The notice depends on its "Patch VideoOut for 120hz"
+  option, read from its `!_settings.xml` with pugixml (read only).
+- Loading ps5120hz while ps-patch-system is already running (`patch-web.elf`)
+  shows the same notice.
+- PC tests (`tests/run.sh`) and a `host-tests` CI job.
 
 ### v1.5.1 — Dec 8
 - Commits: `130f965` (CHANGELOG), `189d506` (notice), `da96355` (launcher),

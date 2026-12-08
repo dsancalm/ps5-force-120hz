@@ -43,6 +43,9 @@ lanza mediante el elfldr de Prospero sus dos componentes internos:
 - `patch.elf` — se ejecuta una vez; parchea `SceShellCore` (hooks de atributo HFR
   y de aviso de nuevos procesos).
 
+Después, `ps5120hz.elf` se queda vigilando por si arranca ps-patch-system
+(desde la v1.6, ver [Si ps-patch-system arranca después](#si-ps-patch-system-arranca-después)).
+
 ### Juegos de PS4: no se tocan
 
 Desde la v1.5, si el juego que se lanza es de **PS4**, ps5120hz **no hace nada**
@@ -88,6 +91,8 @@ Mensajes que puede mostrar `ps5120hz.elf` (en castellano):
   ha detenido.`
 - Un aviso que acaba en `No se aplica nada y se cierra.` — ver
   [Si ps-patch-system ya está en marcha](#si-ps-patch-system-ya-está-en-marcha).
+- Un aviso que empieza por `ps-patch-system se ha activado` — ver
+  [Si ps-patch-system arranca después](#si-ps-patch-system-arranca-después).
 
 Si algo no funciona, carga `ps5120hz-debug.elf` en su lugar (no los dos a la
 vez) y adjunta el log al abrir un *issue*.
@@ -166,7 +171,7 @@ encontrado:
 
 | Qué encuentra | Aviso (tras `ps5120hz.elf: `) |
 |---|---|
-| el proceso `patch-web.elf` (la web de ps-patch-system; ps5120hz no la usa) | `ps-patch-system ya está activo (proceso patch-web.elf). No se aplica nada y se cierra.` |
+| el proceso `patch-web.elf` (la web de ps-patch-system; ps5120hz no la usa) | el mismo aviso que en [Si ps-patch-system arranca después](#si-ps-patch-system-arranca-después), según su ajuste de 120 Hz (desde la v1.6) |
 | un proceso `patch-server.elf` **sin** la marca propia de ps5120hz (un hilo llamado `ps5120hz-srv`, que tiene nuestro servidor desde la v1.4) | `ps-patch-system (o ps5120hz <= v1.2) ya está activo (proceso patch-server.elf). No se aplica nada y se cierra.` |
 | algo escuchando en el puerto **23900** (el de la web de ps-patch-system) | `El puerto 23900 (el de la web de ps-patch-system) ya está en uso: puede ser ps-patch-system u otro programa. No se aplica nada y se cierra.` |
 | algo escuchando en el **23916** (su servidor) sin que haya un `patch-server.elf` | igual, con `El puerto 23916 (el del servidor de ps-patch-system)…` |
@@ -184,6 +189,28 @@ ps-patch-system (la opción «Patch VideoOut for 120hz» de su web, que viene
 `ps5120hz.elf`. Ten en cuenta que las versiones de ps5120hz **hasta la v1.2**
 no llevan la marca, así que si cargaste una de ellas en esta sesión, la v1.4
 la toma por ps-patch-system: reinicia también en ese caso.
+
+### Si ps-patch-system arranca después
+
+Desde la v1.6, `ps5120hz.elf` no termina tras lanzar sus procesos: se queda
+vigilando y cada 2 segundos mira si ha aparecido `patch-web.elf`. Si cargas
+ps-patch-system con ps5120hz activo, ps-patch-system cierra nuestro servidor
+(se llama igual que el suyo) y vuelve a parchear `SceShellCore`, así que
+ps5120hz **se desactiva** y te avisa. El aviso depende de la opción «Patch
+VideoOut for 120hz» de su web, que se lee de `/data/user/patches/!_settings.xml`
+(solo lectura; si falta o no se puede leer, cuenta como desactivada, igual que
+para ps-patch-system):
+
+| Su opción de 120 Hz | Aviso (tras `ps5120hz.elf: `) |
+|---|---|
+| desactivada | `ps-patch-system se ha activado. ps5120hz se desactiva por seguridad. Si quieres 120 Hz, actívalos en ps-patch-system (ajuste «Patch VideoOut for 120hz»).` |
+| activada | `ps-patch-system se ha activado y ya fuerza los 120 Hz. ps5120hz se desactiva para no interferir.` |
+
+Después comprueba que nuestro servidor ya no está; si siguiera vivo y lleva
+nuestra marca, lo cierra para que ps-patch-system pueda usar su puerto. No
+toca nada de ps-patch-system ni de los juegos abiertos. Si cargas ps5120hz otra
+vez, el vigilante nuevo sustituye al anterior (se apunta en
+`/data/user/patch_backup/ps5120hz-watch.pid`).
 
 ### Limitaciones
 
@@ -213,6 +240,8 @@ Ver [CHANGELOG.md](CHANGELOG.md) y las [releases](https://github.com/dsancalm/ps
   implementación de `sigqueue`.
 - [idlesauce](https://github.com/idlesauce) — truco de escritura de memoria
   `proc_rw` en firmwares 8.20+.
+- [pugixml](https://github.com/zeux/pugixml) (MIT) — lectura del ajuste de
+  ps-patch-system (v1.6).
 
 ### Licencia
 
@@ -259,6 +288,9 @@ spawns its two internal components through the Prospero elfldr:
   patch.
 - `patch.elf` — runs once; patches `SceShellCore` (HFR attribute hook and
   new-process notification hook).
+
+`ps5120hz.elf` then stays as a watcher in case ps-patch-system starts (since
+v1.6, see [If ps-patch-system starts later](#if-ps-patch-system-starts-later)).
 
 ### PS4 games are left alone
 
@@ -307,6 +339,8 @@ The messages `ps5120hz.elf` can show are in Spanish:
   payload se ha detenido.` (internal error, the payload stopped).
 - A notice ending in `No se aplica nada y se cierra.` ("nothing applied,
   exiting") — see [If ps-patch-system is already running](#if-ps-patch-system-is-already-running).
+- A notice starting with `ps-patch-system se ha activado` ("ps-patch-system has
+  started") — see [If ps-patch-system starts later](#if-ps-patch-system-starts-later).
 
 If something does not work, load `ps5120hz-debug.elf` instead (not both) and
 attach its log when you open an issue.
@@ -381,12 +415,12 @@ same functions in `SceShellCore` and in games. So on start-up `ps5120hz.elf` che
 running and, if it is (or it cannot rule it out), shows a notification and
 exits **without touching anything**. It is shown in both builds (the debug one
 prefixes it with `ps5120hz-debug.elf:`) and says what was found. The notices are
-in Spanish and all end in "No se aplica nada y se cierra." (nothing applied,
-exiting):
+in Spanish and, except for the `patch-web.elf` one, end in "No se aplica nada y se
+cierra." (nothing applied, exiting):
 
 | What is found | Notice |
 |---|---|
-| the `patch-web.elf` process (ps-patch-system's web UI; ps5120hz doesn't use it) | `ps-patch-system ya está activo (proceso patch-web.elf)…` — ps-patch-system is running |
+| the `patch-web.elf` process (ps-patch-system's web UI; ps5120hz doesn't use it) | the same notice as in [If ps-patch-system starts later](#if-ps-patch-system-starts-later), depending on its 120 Hz setting (since v1.6) |
 | a `patch-server.elf` process **without** ps5120hz's own mark (a thread named `ps5120hz-srv`, which our server has since v1.4) | `ps-patch-system (o ps5120hz <= v1.2) ya está activo (proceso patch-server.elf)…` — ps-patch-system (or ps5120hz <= v1.2) is running |
 | something listening on port **23900** (ps-patch-system's web UI port) | `El puerto 23900 (el de la web de ps-patch-system) ya está en uso: puede ser ps-patch-system u otro programa…` — the port is taken, by ps-patch-system or another program |
 | something listening on **23916** (its server) with no `patch-server.elf` around | the same, for `El puerto 23916…` |
@@ -403,6 +437,27 @@ ps-patch-system, you have two options: use ps-patch-system's own 120 Hz
 reboot the console and load only `ps5120hz.elf`. Note that ps5120hz versions **up to v1.2** don't carry the
 mark, so if you loaded one of them in this session, v1.4 takes it for
 ps-patch-system: reboot in that case too.
+
+### If ps-patch-system starts later
+
+Since v1.6, `ps5120hz.elf` no longer exits after spawning its processes: it
+stays as a watcher and checks every 2 seconds for `patch-web.elf`. If you load
+ps-patch-system while ps5120hz is running, ps-patch-system closes our server (it
+has the same name as theirs) and patches `SceShellCore` again, so ps5120hz
+**turns itself off** and tells you. The notice depends on the "Patch VideoOut
+for 120hz" option of its web UI, read from `/data/user/patches/!_settings.xml`
+(read only; missing or unreadable counts as off, as it does for ps-patch-system):
+
+| Its 120 Hz option | Notice (in Spanish) |
+|---|---|
+| off | `ps-patch-system se ha activado. ps5120hz se desactiva por seguridad. Si quieres 120 Hz, actívalos en ps-patch-system (ajuste «Patch VideoOut for 120hz»).` — ps5120hz turns off for safety; turn that option on to get 120 Hz |
+| on | `ps-patch-system se ha activado y ya fuerza los 120 Hz. ps5120hz se desactiva para no interferir.` — ps-patch-system already forces 120 Hz; ps5120hz steps aside |
+
+It then checks that our server is gone; if it were still running and carries
+our mark, it closes it so ps-patch-system can use its port. Nothing of
+ps-patch-system and no running game is touched. If you load ps5120hz again,
+the new watcher replaces the old one (tracked in
+`/data/user/patch_backup/ps5120hz-watch.pid`).
 
 ### Limitations
 
@@ -432,6 +487,8 @@ See [CHANGELOG.md](CHANGELOG.md) and the [releases](https://github.com/dsancalm/
   the `sigqueue` implementation.
 - [idlesauce](https://github.com/idlesauce) — the `proc_rw` memory-write technique
   on firmware 8.20+.
+- [pugixml](https://github.com/zeux/pugixml) (MIT) — reads ps-patch-system's
+  setting (v1.6).
 
 ### License
 

@@ -19,5 +19,9 @@ Acknowledgements (from the upstream project):
   - idlesauce (https://github.com/idlesauce)
       The proc_rw memory-write technique used on PS5 firmware 8.20+.
 
+pugixml (https://github.com/zeux/pugixml), used as a git submodule to read
+ps-patch-system's settings file, is Copyright (c) 2006-2026 Arseny Kapoulkine
+and licensed under the MIT License (see its LICENSE.md).
+
 The "Forced 120Hz" feature in onionHEN (https://github.com/aydencharles/onionHEN)
 credits ps-patch-system for this technique.
