@@ -124,7 +124,7 @@ static void run_server(void)
 
 static void* server_thread(void* arg)
 {
-    pthread_set_name_np(pthread_self(), __FUNCSIG__);
+    pthread_set_name_np(pthread_self(), OWN_SERVER_MARK);  // lets ps5120hz.elf recognise this instance as ours
     (void)arg;
     run_server();
     pthread_exit(0);

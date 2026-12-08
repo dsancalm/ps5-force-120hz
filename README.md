@@ -130,6 +130,33 @@ de eventos en `/data/user/patch_backup/ps5120hz.log`. En esa carpeta ambas
 versiones guardan una pequeña caché de offsets parcheados (heredado del
 proyecto original) para acelerar relanzamientos; no es un log.
 
+### Si ps-patch-system ya está en marcha
+
+`ps5120hz.elf` no convive con
+[ps-patch-system](https://github.com/illusionyy/ps-patch-system): los dos
+enganchan las mismas funciones de `SceShellCore` y de los juegos, y
+ps-patch-system ya fuerza los 120 Hz por su cuenta. Por eso, al arrancar,
+`ps5120hz.elf` comprueba si está activo y, si lo está, muestra una notificación
+y se cierra **sin tocar nada**:
+
+> `ps5120hz.elf: ps-patch-system (o ps5120hz <= v1.2) ya está activo (…). No se aplica nada y se cierra.`
+
+Se muestra tanto en la variante release como en la debug, y entre paréntesis
+indica qué lo ha delatado. Lo da por activo si encuentra
+cualquiera de estas señales:
+
+- el proceso `patch-web.elf` (la web de ps-patch-system; ps5120hz no la usa);
+- un proceso `patch-server.elf` que **no** lleva la marca propia de ps5120hz
+  (un hilo llamado `ps5120hz-srv`, que tiene nuestro servidor desde la v1.4);
+- algo escuchando en el puerto **23900** (web de ps-patch-system), o en el
+  **23916** (su servidor) sin que haya un `patch-server.elf`, por si corre con
+  otro nombre, por ejemplo dentro de otro HEN que lo incluya.
+
+Si ves el aviso y quieres usar ps5120hz, reinicia la consola y carga solo
+`ps5120hz.elf`. Ten en cuenta que las versiones de ps5120hz **hasta la v1.2**
+no llevan la marca, así que si cargaste una de ellas en esta sesión, la v1.4
+la toma por ps-patch-system: reinicia también en ese caso.
+
 ### Limitaciones
 
 - Probado en hardware real solo en los casos de la *Tabla de compatibilidad*;
@@ -283,6 +310,33 @@ the injected code. Only the debug build writes the event log to
 `/data/user/patch_backup/ps5120hz.log`. Both keep a small cache of patched
 offsets in that folder (inherited from the original project) to speed up
 relaunches; it is not a log.
+
+### If ps-patch-system is already running
+
+`ps5120hz.elf` does not run alongside
+[ps-patch-system](https://github.com/illusionyy/ps-patch-system): both hook the
+same functions in `SceShellCore` and in games, and ps-patch-system already
+forces 120 Hz on its own. So on start-up `ps5120hz.elf` checks whether it is
+running and, if it is, shows a notification and exits **without touching
+anything**:
+
+> `ps5120hz.elf: ps-patch-system (o ps5120hz <= v1.2) ya está activo (…). No se aplica nada y se cierra.`
+
+(In English: "ps-patch-system (or ps5120hz <= v1.2) is already running (…).
+Nothing applied, exiting.") It is shown in both the release and the debug
+build, and the brackets name what gave it away. It counts as running if any of these is found:
+
+- the `patch-web.elf` process (ps-patch-system's web UI; ps5120hz doesn't use it);
+- a `patch-server.elf` process **without** ps5120hz's own mark (a thread named
+  `ps5120hz-srv`, which our server has since v1.4);
+- something listening on port **23900** (ps-patch-system's web UI), or on
+  **23916** (its server) with no `patch-server.elf` around, in case it runs
+  under another name, e.g. inside another HEN that bundles it.
+
+If you see the notice and want to use ps5120hz, reboot the console and load
+only `ps5120hz.elf`. Note that ps5120hz versions **up to v1.2** don't carry the
+mark, so if you loaded one of them in this session, v1.4 takes it for
+ps-patch-system: reboot in that case too.
 
 ### Limitations
 

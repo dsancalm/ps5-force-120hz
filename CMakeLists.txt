@@ -25,6 +25,12 @@ include_directories(${CMAKE_SOURCE_DIR}/host/generated/${PS5120HZ_VARIANT})
 # processes is tagged with it (see shared/notify.c, shared/evlog.h).
 add_compile_definitions(PAYLOAD_NAME="${PAYLOAD_ELF}")
 
+# Name of patch-server's listener thread. It is our own mark: ps-patch-system
+# runs a process with the same name ("patch-server.elf", which SceShellCore's
+# hook looks up), so the launcher tells ours apart by this thread name
+# (see ps5120hz/main.cpp). Keep it under 20 characters (MAXCOMLEN is 19).
+add_compile_definitions(OWN_SERVER_MARK="ps5120hz-srv")
+
 if(NOT DEFINED PROSPERO)
     message(FATAL_ERROR
         "ps5-force-120hz targets the PS5 (Prospero) only. "
