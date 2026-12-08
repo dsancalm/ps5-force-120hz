@@ -1,0 +1,154 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build.yml"
+      - "**/*.c*"
+      - "**/*.h*"
+      - "**/*.sh"
+      - "**/CMakeLists.txt"
+  pull_request:
+    paths:
+      - ".github/workflows/build.yml"
+      - "**/*.c*"
+      - "**/*.h*"
+      - "**/*.sh"
+      - "**/CMakeLists.txt"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Tool versions
+        run: |
+          clang -v
+          cmake --version
+
+      # The shellcode generator compiles the SceShellCore hook with the PS4
+      # toolchain and the sceVideoOut hook with the PS5 toolchain, so both SDKs
+      # are required even though the payload itself is PS5-only.
+      - name: Set SDK environment variables
+        run: |
+          echo "PS4_PAYLOAD_SDK=${{ runner.tool_cache }}/opt/ps4-payload-sdk" >> "${{ github.env }}"
+          echo "PS5_PAYLOAD_SDK=${{ runner.tool_cache }}/opt/ps5-payload-sdk" >> "${{ github.env }}"
+
+      - name: Install PS4 SDK
+        run: |
+          p="${{ env.PS4_PAYLOAD_SDK }}"
+          mkdir -p "$p"
+          curl -sL https://github.com/ps4-payload-dev/pacbrew/releases/latest/download/ps4-payload-dev.tar.gz | tar xz -C "$(realpath "$p/../../")"
+
+      - name: Install PS5 SDK
+        run: |
+          p="${{ env.PS5_PAYLOAD_SDK }}"
+          mkdir -p "$p"
+          curl -sL https://github.com/ps5-payload-dev/pacbrew-repo/releases/latest/download/ps5-payload-dev.tar.gz | tar xz -C "$(realpath "$p/../../")"
+
+      - name: Checkout and install latest PS4 SDK headers/libs
+        uses: actions/checkout@main
+        with:
+          repository: ps4-payload-dev/sdk
+          path: ps4-sdk-src
+      - run: make -C ps4-sdk-src "DESTDIR=${{ env.PS4_PAYLOAD_SDK }}" clean install -j "$(nproc)"
+
+      - name: Checkout and install latest PS5 SDK headers/libs
+        uses: actions/checkout@main
+        with:
+          repository: ps5-payload-dev/sdk
+          path: ps5-sdk-src
+      - run: make -C ps5-sdk-src "DESTDIR=${{ env.PS5_PAYLOAD_SDK }}" clean install -j "$(nproc)"
+
+      - name: Checkout payload
+        uses: actions/checkout@main
+        with:
+          submodules: recursive
+          path: payload
+
+      - name: Fix /usr/local permissions
+        run: sudo chown "$USER:$USER" /usr/local/lib /usr/local/include
+
+      - name: Cache Keystone
+        id: cache-keystone
+        uses: actions/cache@main
+        with:
+          path: |
+            /usr/local/lib/libkeystone*
+            /usr/local/include/keystone
+          key: keystone-${{ runner.os }}
+
+      - name: Cache Zydis
+        id: cache-zydis
+        uses: actions/cache@main
+        with:
+          path: |
+            /usr/local/lib/libZydis*
+            /usr/local/lib/libZycore*
+            /usr/local/include/Zydis
+            /usr/local/include/Zycore
+          key: zydis-${{ runner.os }}
+
+      - name: Build Keystone and Zydis (shellcode assembler/disassembler)
+        if: steps.cache-keystone.outputs.cache-hit != 'true' || steps.cache-zydis.outputs.cache-hit != 'true'
+        run: |
+          o="$PWD"
+          b="build"
+          if [ "${{ steps.cache-keystone.outputs.cache-hit }}" != "true" ]; then
+            cd "$o"
+            git clone https://github.com/imheresamir/keystone --depth 1
+            cd "$o/keystone"
+            cmake -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DLLVM_TARGETS_TO_BUILD="X86" -B $b
+            cmake --build $b -j "$(nproc)"
+            sudo make -C $b install
+          fi
+          if [ "${{ steps.cache-zydis.outputs.cache-hit }}" != "true" ]; then
+            cd "$o"
+            git clone https://github.com/zyantific/zydis.git --depth 1 --recursive
+            cd "$o/zydis"
+            cmake -B $b
+            cmake --build $b -j "$(nproc)"
+            sudo make -C $b install
+            cd "$o/zydis/dependencies/zycore"
+            cmake -B $b
+            cmake --build $b -j "$(nproc)"
+            sudo make -C $b install
+          fi
+
+      - name: Build shellcode
+        working-directory: payload
+        run: bash host/shellcode_build.sh
+
+      - name: Build PS5 payload
+        working-directory: payload
+        run: |
+          b="$PWD/build_ps5"
+          "$PS5_PAYLOAD_SDK/bin/prospero-cmake" -B "$b" -DCMAKE_VERBOSE_MAKEFILE=OFF --fresh
+          "$PS5_PAYLOAD_SDK/bin/prospero-cmake" --build "$b" -j "$(nproc)"
+
+      - name: Upload payload
+        uses: actions/upload-artifact@main
+        with:
+          name: force120-prospero
+          path: payload/build_ps5/force120/force120-prospero.elf
+          if-no-files-found: error
+
+      - name: Publish release
+        if: github.event_name != 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        working-directory: payload
+        run: |
+          gh release create "build-${{ github.run_number }}" \
+            build_ps5/force120/force120-prospero.elf \
+            --target "${{ github.sha }}" \
+            -t "force120 build ${{ github.run_number }}" \
+            -n "Automated build of force120-prospero.elf (commit ${{ github.sha }})." \
+            -p

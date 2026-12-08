@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Build force120-prospero.elf.
+#
+# Requirements:
+#   - PS5 payload SDK   (env PS5_PAYLOAD_SDK)   https://github.com/ps5-payload-dev/pacbrew-repo
+#   - PS4 payload SDK   (env PS4_PAYLOAD_SDK)   https://github.com/ps4-payload-dev/pacbrew
+#       (only needed by the shellcode step; the payload itself is PS5-only)
+#   - keystone + zydis installed so host/shellcode_gen.cpp can link -lkeystone -lZydis
+#
+# The build is reproduced automatically by .github/workflows/build.yml.
+set -e
+
+: "${PS5_PAYLOAD_SDK:?set PS5_PAYLOAD_SDK to your ps5-payload-sdk install}"
+: "${PS4_PAYLOAD_SDK:?set PS4_PAYLOAD_SDK (needed by the shellcode generator)}"
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$here"
+
+echo ">> generating shellcode"
+bash host/shellcode_build.sh
+
+echo ">> building PS5 payload"
+b="$here/build_ps5"
+"$PS5_PAYLOAD_SDK/bin/prospero-cmake" -B "$b" -DCMAKE_VERBOSE_MAKEFILE=OFF --fresh
+"$PS5_PAYLOAD_SDK/bin/prospero-cmake" --build "$b" -j "$(nproc)"
+
+echo ">> done: $b/force120/force120-prospero.elf"
