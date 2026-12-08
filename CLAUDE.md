@@ -41,7 +41,11 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
 
 - El ELF lo compila GitHub Actions (`.github/workflows/build.yml`): instala los SDK
   de PS4 y PS5, keystone y zydis, genera el shellcode y compila las dos variantes.
-  Los SDK no se instalan en local; no intentes compilar el ELF completo aquí.
+  Por defecto no instales los SDK ni compiles el ELF completo en local: lo hace
+  el CI.
+- Si el usuario lo pide, sí se puede compilar en local. Todo va dentro de `.local/`
+  (ignorado por git), nunca con instalaciones globales. `source .local/env.sh` y
+  después `bash build.sh`.
 - `build.sh` reproduce el CI si alguien tiene `PS5_PAYLOAD_SDK`, `PS4_PAYLOAD_SDK`,
   keystone y zydis.
 - Lo único que se compila sin SDK son los tests: `sh tests/run.sh` (g++). El CI

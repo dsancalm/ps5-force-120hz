@@ -66,3 +66,6 @@ host/generated/
 
 # debug information files
 *.dwo
+
+# local toolchain (LLVM, SDKs, keystone, zydis), see .local/env.sh
+.local/
