@@ -43,6 +43,20 @@ lanza mediante el elfldr de Prospero sus dos componentes internos:
 - `patch.elf` — se ejecuta una vez; parchea `SceShellCore` (hooks de atributo HFR
   y de aviso de nuevos procesos).
 
+### Juegos de PS4: no se tocan
+
+Desde la v1.5, si el juego que se lanza es de **PS4**, ps5120hz **no hace nada**
+con él: no activa `kHFR`/`kVRR` en sus atributos ni inyecta el parche de
+`sceVideoOut`. El juego arranca exactamente como sin el payload.
+
+Se distingue por el prefijo del *title ID*: `CUSA`, `PCJS`, `PLJM` y `PLJS`
+(según la [wiki de PS4](https://www.psdevwiki.com/ps4/Game_ID)), más `PCAS`,
+`PLAS`, `PCKS` y `PLKS` (prefijos de PS4 de Asia/Corea que esa página no
+recoge; no verificados). Ninguno coincide con los de PS5 (`PPSA`, `ECAS`,
+`ELAS`, `ELJM`, según la [wiki de PS5](https://playstationdev.wiki/ps5devwiki/index.php/Title_IDs)).
+Como consecuencia, el caso especial heredado para la colección de Uncharted de
+PS4 ya no se aplica.
+
 ### Versiones: normal y debug
 
 Cada versión publica **dos ELFs** con el mismo parche de 120 Hz; solo cambia lo
@@ -228,6 +242,20 @@ spawns its two internal components through the Prospero elfldr:
   patch.
 - `patch.elf` — runs once; patches `SceShellCore` (HFR attribute hook and
   new-process notification hook).
+
+### PS4 games are left alone
+
+Since v1.5, if the game being launched is a **PS4** title, ps5120hz **does
+nothing** to it: it neither sets `kHFR`/`kVRR` in its attributes nor injects the
+`sceVideoOut` patch. The game starts exactly as it would without the payload.
+
+PS4 titles are recognised by their *title ID* prefix: `CUSA`, `PCJS`, `PLJM` and
+`PLJS` (per the [PS4 dev wiki](https://www.psdevwiki.com/ps4/Game_ID)), plus
+`PCAS`, `PLAS`, `PCKS` and `PLKS` (PS4 Asia/Korea prefixes that page does not
+list; unverified). None of them is a PS5 prefix (`PPSA`, `ECAS`, `ELAS`, `ELJM`,
+per the [PS5 dev wiki](https://playstationdev.wiki/ps5devwiki/index.php/Title_IDs)).
+As a result, the special case inherited for the PS4 Uncharted collection no
+longer applies.
 
 ### Builds: normal and debug
 

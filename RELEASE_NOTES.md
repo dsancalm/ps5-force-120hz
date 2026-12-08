@@ -6,6 +6,14 @@ Descarga / Download: **`ps5120hz.elf`** (normal) · `ps5120hz-debug.elf` (debug)
 
 ## Español
 
+### Novedades en v1.5.0
+- **Los juegos de PS4 no se tocan.** Si el juego que lanzas es de PS4 (title ID
+  `CUSA`, `PCJS`, `PLJM`, `PLJS`, `PCAS`, `PLAS`, `PCKS` o `PLKS`), ps5120hz no
+  activa HFR/VRR en sus atributos ni inyecta el parche de vídeo: arranca como
+  sin el payload. Los juegos de PS5 siguen igual.
+- Por eso deja de aplicarse el caso especial heredado para la colección de
+  Uncharted de PS4.
+
 ### Novedades en v1.4.1
 - **Arreglado** un aviso que podía salir en falso en `ps5120hz.elf`: «Tu
   pantalla no admite 120Hz» aparecía a veces aunque los 120 Hz se activaran
@@ -37,11 +45,19 @@ Descarga / Download: **`ps5120hz.elf`** (normal) · `ps5120hz-debug.elf` (debug)
 ### Avisos
 - Solo para PS5 **ya con jailbreak**; **no** incluye exploit.
 - Firmwares: 3.00 – 12.70 heredados de ps-patch-system; **13.60 probado** con Pragmata (en v1.0.0). Otros 13.xx sin confirmar.
-- La v1.4.1 no se ha probado aún en hardware real; si algo falla, carga `ps5120hz-debug.elf` y adjunta su log en un *issue*.
+- La v1.5.0 no se ha probado aún en hardware real; si algo falla, carga `ps5120hz-debug.elf` y adjunta su log en un *issue*.
 
 ---
 
 ## English
+
+### What's new in v1.5.0
+- **PS4 games are left alone.** If the game you launch is a PS4 title (title ID
+  `CUSA`, `PCJS`, `PLJM`, `PLJS`, `PCAS`, `PLAS`, `PCKS` or `PLKS`), ps5120hz
+  neither sets HFR/VRR in its attributes nor injects the video patch: it starts
+  as it would without the payload. PS5 games are unchanged.
+- So the special case inherited for the PS4 Uncharted collection no longer
+  applies.
 
 ### What's new in v1.4.1
 - **Fixed** a message that could be wrong in `ps5120hz.elf`: "your display does
@@ -73,7 +89,7 @@ Descarga / Download: **`ps5120hz.elf`** (normal) · `ps5120hz-debug.elf` (debug)
 ### Notes
 - For **already jailbroken** PS5 only; it includes **no** exploit.
 - Firmwares: 3.00 – 12.70 inherited from ps-patch-system; **13.60 tested** with Pragmata (on v1.0.0). Other 13.xx unconfirmed.
-- v1.4.1 has not been tested on real hardware yet; if something fails, load `ps5120hz-debug.elf` and attach its log to an issue.
+- v1.5.0 has not been tested on real hardware yet; if something fails, load `ps5120hz-debug.elf` and attach its log to an issue.
 
 ---
 

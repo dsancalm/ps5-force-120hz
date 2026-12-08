@@ -9,6 +9,7 @@
 
 #include "../../shared/stringid.hpp"
 #include "../../shared/shellcore_attr.h"
+#include "../../shared/ps4_title.h"
 
 extern "C" int __export_GetAppInfoHook(const char* title_id, const void* param_2, const void* param_3, const void* param_4 = 0);
 
@@ -108,6 +109,12 @@ static void checkPS4Pro(const char* title_id, ATTRIBUTE& attr, const int v)
 
 static void enableHFR(const char* title_id, ATTRIBUTE3& a3)
 {
+    // v1.5: PS4 titles keep their attributes as they are
+    if (is_ps4_title_id(title_id))
+    {
+        dprintf("(%s) PS4 title, HFR/VRR left untouched\n", title_id);
+        return;
+    }
     dprintf("before (%s) pInfo->ps5.ATTRIBUTE3.all 0x%08x\n", title_id, a3.v);
     dprintf("before (%s) pInfo->ps5.ATTRIBUTE3.kHFR %d\n", title_id, a3.kHFR);
     dprintf("before (%s) pInfo->ps5.ATTRIBUTE3.kVRR %d\n", title_id, a3.kVRR);
