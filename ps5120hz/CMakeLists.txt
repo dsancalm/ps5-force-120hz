@@ -32,7 +32,7 @@ target_link_libraries(${PROJECT_NAME}
         shared
 )
 
-set(OUTPUT_ELF ${PROJECT_NAME}-${PLATFORM}.elf)
+set(OUTPUT_ELF ${PROJECT_NAME}.elf)
 set_target_properties(${PROJECT_NAME} PROPERTIES OUTPUT_NAME ${OUTPUT_ELF})
 
 add_custom_target(${PROJECT_NAME}_test

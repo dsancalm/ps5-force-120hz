@@ -4,7 +4,7 @@
 
 #include "path.h"
 
-#define EVLOG_PATH BACKUP_DATA_PATCH_PATH "/patch-server.log"
+#define EVLOG_PATH BACKUP_DATA_PATCH_PATH "/ps5120hz.log"
 
 __BEGIN_DECLS
 /**

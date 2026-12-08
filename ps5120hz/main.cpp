@@ -43,9 +43,8 @@ int main()
 {
     signal(SIGPIPE, SIG_IGN);
     notify(
-        "%s start\n"
-        "Built: " DATE_TIME "\n",
-        ELF_NAME);
+        "start\n"
+        "Built: " DATE_TIME "\n");
     const char* argv[] = {"payload.elf", 0};
     const int console_fd = open("/dev/console", O_WRONLY_);  // not enough permission yet, so open it for them
     int pid = 0;

@@ -68,7 +68,7 @@ static bool is_forbidden_app(const uint32_t name)
         // ours, oops!
         case sid("patch.elf"):
         case sid("patch-server.elf"):
-        case sid("force120-prospero.elf"):
+        case sid(PAYLOAD_NAME):
         {
             printf("forbidden title '#%08x\n", name);
             return true;

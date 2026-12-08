@@ -130,8 +130,8 @@ jobs:
       - name: Upload payload
         uses: actions/upload-artifact@main
         with:
-          name: force120-prospero
-          path: payload/build_ps5/force120/force120-prospero.elf
+          name: ps5120hz
+          path: payload/build_ps5/ps5120hz/ps5120hz.elf
           if-no-files-found: error
 
       # Versioned releases: either push a tag v* , or run the workflow manually
@@ -146,8 +146,8 @@ jobs:
         working-directory: payload
         run: |
           gh release create "$TAG" \
-            build_ps5/force120/force120-prospero.elf \
+            build_ps5/ps5120hz/ps5120hz.elf \
             --target "$GITHUB_SHA" \
-            --title "$TAG — force120 (PS5 120Hz)" \
+            --title "$TAG — ps5120hz (PS5 120Hz)" \
             --notes-file RELEASE_NOTES.md \
             --latest

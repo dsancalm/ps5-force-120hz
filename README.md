@@ -36,7 +36,7 @@ proyecto original:
    modo de 120 Hz cuando el televisor lo soporta
    (`sceVideoOutIsOutputSupported`).
 
-El payload desplegable (`force120-prospero.elf`) es un *bundle*: al ejecutarse,
+El payload desplegable (`ps5120hz.elf`) es un *bundle*: al ejecutarse,
 lanza mediante el elfldr de Prospero sus dos componentes internos:
 
 - `patch-server.elf` — residente; recibe los avisos e inyecta el parche de vídeo.
@@ -49,15 +49,24 @@ Heredados de ps-patch-system:
 
 - **PS5 3.00 – 12.70**: confirmados por el proyecto original.
 
-El código incluye además offsets para firmwares más nuevos (p. ej. 13.xx), pero
-**no están confirmados**. No se ha podido probar en hardware real en este
-repositorio (ver *Limitaciones*).
+El código incluye además offsets para firmwares más nuevos (13.xx). Se ha
+probado con éxito en **13.60** (ver la tabla de compatibilidad); el resto de
+firmwares 13.xx no están confirmados todavía.
+
+### Tabla de compatibilidad
+
+Resultados en consolas reales. Si lo pruebas, abre un *issue* o un *pull
+request* con tu resultado para añadirlo.
+
+| Juego | Firmware | Resultado | Probado por |
+|-------|----------|-----------|-------------|
+| Pragmata | 13.60 | ✅ Funciona | [@dsancalm](https://github.com/dsancalm) |
 
 ### Compilar
 
 El binario lo compila automáticamente **GitHub Actions**
-(`.github/workflows/build.yml`) en cada *push*; el ELF queda como *artifact* y,
-en `main`, como *release*.
+(`.github/workflows/build.yml`) en cada *push*; el ELF queda como *artifact*.
+Las versiones (`vX.Y.Z`) se publican como *release* con `ps5120hz.elf` adjunto.
 
 Para compilar en local necesitas:
 
@@ -70,7 +79,7 @@ Para compilar en local necesitas:
 export PS5_PAYLOAD_SDK=/ruta/a/ps5-payload-sdk
 export PS4_PAYLOAD_SDK=/ruta/a/ps4-payload-sdk
 ./build.sh
-# salida: build_ps5/force120/force120-prospero.elf
+# salida: build_ps5/ps5120hz/ps5120hz.elf
 ```
 
 ### Uso
@@ -78,17 +87,18 @@ export PS4_PAYLOAD_SDK=/ruta/a/ps4-payload-sdk
 1. Ejecuta tu exploit de kernel y arranca un `elfldr` escuchando en el puerto
    **9021** ([ps5-payload-dev/elfldr](https://github.com/ps5-payload-dev/elfldr)).
 2. Carga tu `kstuff` como de costumbre.
-3. Envía `force120-prospero.elf` al loader.
+3. Envía `ps5120hz.elf` al loader.
 4. Lanza un juego: debería salir a 120 Hz si tu televisor y el juego lo permiten.
 
-El payload guarda una pequeña caché de offsets parcheados en
-`/data/user/patch_backup` (heredado del proyecto original) para acelerar
-relanzamientos.
+Las notificaciones del payload empiezan por `ps5120hz.elf:` y el registro
+de eventos se guarda en `/data/user/patch_backup/ps5120hz.log`. En esa misma
+carpeta el payload guarda una pequeña caché de offsets parcheados (heredado del
+proyecto original) para acelerar relanzamientos.
 
 ### Limitaciones
 
-- **No probado en hardware real.** Este repositorio solo verifica que el proyecto
-  compila; el comportamiento en consola no se ha podido comprobar aquí.
+- Probado en hardware real solo en los casos de la *Tabla de compatibilidad*;
+  el resto de combinaciones de juego y firmware no están verificadas.
 - Que un juego llegue realmente a 120 Hz depende del propio juego, del televisor
   y del firmware.
 - No incluye exploit: requiere una PS5 ya con jailbreak.
@@ -142,7 +152,7 @@ project:
    `sceVideoOutRegisterBuffers` that calls `sceVideoOutConfigureOutput` with the
    120 Hz mode when the TV supports it (`sceVideoOutIsOutputSupported`).
 
-The deployable payload (`force120-prospero.elf`) is a *bundle*: when it runs it
+The deployable payload (`ps5120hz.elf`) is a *bundle*: when it runs it
 spawns its two internal components through the Prospero elfldr:
 
 - `patch-server.elf` — resident; receives the notifications and injects the video
@@ -156,15 +166,24 @@ Inherited from ps-patch-system:
 
 - **PS5 3.00 – 12.70**: confirmed by the original project.
 
-The code also includes offsets for newer firmwares (e.g. 13.xx), but they are
-**not confirmed**. It has not been possible to test on real hardware in this
-repository (see *Limitations*).
+The code also includes offsets for newer firmwares (13.xx). It has been
+tested successfully on **13.60** (see the compatibility table); other 13.xx
+firmwares are not confirmed yet.
+
+### Compatibility table
+
+Results on real consoles. If you try it, open an issue or a pull request with
+your result so it can be added.
+
+| Game | Firmware | Result | Tested by |
+|------|----------|--------|-----------|
+| Pragmata | 13.60 | ✅ Works | [@dsancalm](https://github.com/dsancalm) |
 
 ### Building
 
 The binary is built automatically by **GitHub Actions**
-(`.github/workflows/build.yml`) on every push; the ELF is uploaded as an artifact
-and, on `main`, as a release.
+(`.github/workflows/build.yml`) on every push; the ELF is uploaded as an artifact.
+Versions (`vX.Y.Z`) are published as a release with `ps5120hz.elf` attached.
 
 To build locally you need:
 
@@ -177,7 +196,7 @@ To build locally you need:
 export PS5_PAYLOAD_SDK=/path/to/ps5-payload-sdk
 export PS4_PAYLOAD_SDK=/path/to/ps4-payload-sdk
 ./build.sh
-# output: build_ps5/force120/force120-prospero.elf
+# output: build_ps5/ps5120hz/ps5120hz.elf
 ```
 
 ### Usage
@@ -185,16 +204,18 @@ export PS4_PAYLOAD_SDK=/path/to/ps4-payload-sdk
 1. Run your kernel exploit and start an `elfldr` listening on port **9021**
    ([ps5-payload-dev/elfldr](https://github.com/ps5-payload-dev/elfldr)).
 2. Load your `kstuff` as usual.
-3. Send `force120-prospero.elf` to the loader.
+3. Send `ps5120hz.elf` to the loader.
 4. Launch a game: it should output at 120 Hz if your TV and the game allow it.
 
-The payload keeps a small cache of patched offsets in `/data/user/patch_backup`
-(inherited from the original project) to speed up relaunches.
+The payload's notifications start with `ps5120hz.elf:` and the event log is
+written to `/data/user/patch_backup/ps5120hz.log`. The same folder holds a small
+cache of patched offsets (inherited from the original project) to speed up
+relaunches.
 
 ### Limitations
 
-- **Not tested on real hardware.** This repository only verifies that the project
-  compiles; on-console behavior could not be checked here.
+- Tested on real hardware only for the entries in the *Compatibility table*;
+  other game and firmware combinations are unverified.
 - Whether a game actually reaches 120 Hz depends on the game itself, the TV and
   the firmware.
 - No exploit included: it requires an already-jailbroken PS5.

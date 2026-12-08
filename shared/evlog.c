@@ -28,7 +28,7 @@ void evlog(const char* fmt, ...)
         strftime(stamp, sizeof(stamp), "%Y-%m-%d %H:%M:%S", &tm_now);
     }
 
-    printf("[evlog] %s %s\n", stamp, msg);
+    printf("[" PAYLOAD_NAME "] %s %s\n", stamp, msg);
 
     pthread_mutex_lock(&evlog_mtx);
     static bool dir_made = false;

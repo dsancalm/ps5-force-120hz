@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build force120-prospero.elf.
+# Build ps5120hz.elf.
 #
 # Requirements:
 #   - PS5 payload SDK   (env PS5_PAYLOAD_SDK)   https://github.com/ps5-payload-dev/pacbrew-repo
@@ -24,4 +24,4 @@ b="$here/build_ps5"
 "$PS5_PAYLOAD_SDK/bin/prospero-cmake" -B "$b" -DCMAKE_VERBOSE_MAKEFILE=OFF --fresh
 "$PS5_PAYLOAD_SDK/bin/prospero-cmake" --build "$b" -j "$(nproc)"
 
-echo ">> done: $b/force120/force120-prospero.elf"
+echo ">> done: $b/ps5120hz/ps5120hz.elf"

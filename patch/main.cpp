@@ -99,7 +99,7 @@ int main(void)
     puts("defined(__PROSPERO__)");
 #endif
     notify(
-        "%s start\n"
+        "shellcore patch (%s) start\n"
         "Built: " DATE_TIME "\n",
         ELF_NAME);
     func_ret(patch_apps());

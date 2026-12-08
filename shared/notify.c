@@ -13,7 +13,13 @@ void notify_fixed_(const bool display, const char* file_func_line, const char* m
     SceNotificationRequest req = {};
     req.Type = Message;
     req.TargetId = -1;
+#ifdef PAYLOAD_NAME
+    // payload processes tag every notification with the payload name; the
+    // shellcode builds (host/shellcode) don't define PAYLOAD_NAME and stay as-is.
+    snprintf(req.Message, _countof_1(req.Message), PAYLOAD_NAME ": %s", message);
+#else
     strncpy(req.Message, message, _countof_1(req.Message));
+#endif
     // memmove(req.Message, message, _countof_1(req.Message));
     const size_t len = strlen(req.Message);
     size_t len2 = len;

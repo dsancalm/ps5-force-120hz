@@ -54,7 +54,7 @@ static void setup_failed(const char* what, size_t& streak)
     if (streak == 0)
     {
         errno = err;
-        ui_perror(what, ELF_NAME ": retrying every second.");
+        ui_perror(what, "retrying every second.");
     }
     streak++;
     sleep(1);
@@ -95,7 +95,7 @@ static void run_server(void)
         }
         evlog("server: listening on port %d", SERVER_PORT);
         streak = 0;
-        notify(ELF_NAME ": waiting for connection from shellcore...\n");
+        notify("waiting for connection from shellcore...\n");
 
         while (1)
         {
@@ -107,7 +107,7 @@ static void run_server(void)
             }
             client_data client = {};
             recv(cfd, &client, sizeof(client), 0);
-            printf("[" ELF_NAME "] received pid: %d\n", client.clientPid);
+            printf("[" PAYLOAD_NAME "] received pid: %d\n", client.clientPid);
             if (isPatchAllowed())
             {
                 run_elf_user_patch(client);
