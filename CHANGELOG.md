@@ -10,6 +10,10 @@ Dates are in 2026. Each version lists the commits included in its tag.
 ## Español
 
 ### v1.5.1 — 8 dic
+- `ps5120hz.elf` avisa una vez por juego si no se pudieron activar los 120 Hz
+  porque el sistema dice que esa salida de vídeo no los admite. Solo se mira en el
+  último intento (`sceVideoOutRegisterBuffers`) y un código de error no cuenta, así
+  que no vuelve el aviso falso que arregló la v1.4.1.
 - Este CHANGELOG.
 - Incluye también `6536ef9` (arreglos de revisión de la v1.5, publicados en `main`
   sin release propia): el salto de juegos de PS4 queda en el log de la debug y el
@@ -49,6 +53,10 @@ Dates are in 2026. Each version lists the commits included in its tag.
 ## English
 
 ### v1.5.1 — Dec 8
+- `ps5120hz.elf` tells you once per game when 120Hz could not be turned on
+  because the system says this video output does not support it. Only the last
+  attempt (`sceVideoOutRegisterBuffers`) counts and an error code is not an
+  answer, so the false notice fixed in v1.4.1 does not come back.
 - This CHANGELOG.
 - Also ships `6536ef9` (v1.5 review fixes, pushed to `main` without a release of
   their own): PS4 skips are logged in the debug build and the README explains

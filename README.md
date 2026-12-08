@@ -75,9 +75,12 @@ Mensajes que puede mostrar `ps5120hz.elf` (en castellano):
   parche se instaló bien.
 - `No se pudo activar (¿firmware no compatible?).` — si no se pudo parchear el
   sistema.
-- Al arrancar cada juego, una sola vez: `120Hz activado en este juego.` Si no
-  aparece, ese juego o tu pantalla no han aceptado los 120 Hz; la versión debug
-  muestra el motivo.
+- Al arrancar cada juego, una sola vez: `120Hz activado en este juego.`
+- `No se pudo activar 120Hz: el sistema no lo admite ahora en este juego (revisa
+  TV, cable y ajustes de vídeo).` — una sola vez por juego, solo si en el último
+  intento el sistema responde que esa salida de vídeo no admite 120 Hz. Si no
+  sale ninguno de los dos avisos, el sistema devolvió un error en vez de una
+  respuesta; la versión debug muestra el motivo.
 - Errores raros: `Sin respuesta, 120Hz no aplicado. Vuelve a cargar el payload.`,
   `El juego no se pudo reanudar y se ha cerrado.`, `Error interno, el payload se
   ha detenido.`
@@ -277,9 +280,13 @@ The messages `ps5120hz.elf` can show are in Spanish:
   in supported games", after loading, when the patch was installed.
 - `No se pudo activar (¿firmware no compatible?).` — "Could not activate
   (unsupported firmware?)".
-- Once per game launch: `120Hz activado en este juego.` (120 Hz on). If it
-  doesn't appear, the game or your display did not accept 120 Hz; the debug
-  build shows why.
+- Once per game launch: `120Hz activado en este juego.` (120 Hz on).
+- `No se pudo activar 120Hz: el sistema no lo admite ahora en este juego (revisa
+  TV, cable y ajustes de vídeo).` — "Could not turn on 120 Hz: the system does
+  not support it in this game right now (check TV, cable and video settings)".
+  Once per game, only if on the last attempt the system answers that this video
+  output cannot do 120 Hz. If neither notice appears, the system returned an
+  error rather than an answer; the debug build shows why.
 - Rare errors: `Sin respuesta, 120Hz no aplicado. Vuelve a cargar el payload.`
   (no answer, reload the payload), `El juego no se pudo reanudar y se ha
   cerrado.` (the game could not be resumed and was closed), `Error interno, el
