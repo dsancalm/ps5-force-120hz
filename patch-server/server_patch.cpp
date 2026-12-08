@@ -284,7 +284,7 @@ void run_elf_user_patch(client_data& read_client)
         if (is_ps4_title_id(appinfo.title_id))
         {
             // v1.5: PS4 titles are left alone, no hook and no 120Hz video-out patch
-            printf("%s is a PS4 title, not patching\n", appinfo.title_id);
+            evlog("%s is a PS4 title, not patching", appinfo.title_id);
         }
         else if (!is_forbidden_app(name_hash) && !is_forbidden_titleid(id_hash))
         {

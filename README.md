@@ -25,7 +25,7 @@ El forzado de 120 Hz son dos parches que trabajan juntos, exactamente como en el
 proyecto original:
 
 1. **Desbloqueo del atributo HFR en `SceShellCore`.**
-   Se instala un hook sobre `GetAppInfo` que, por cada juego que se lanza, activa
+   Se instala un hook sobre `GetAppInfo` que, por cada juego de PS5 que se lanza, activa
    los bits `kHFR` y `kVRR` de sus atributos de aplicación. Así el sistema acepta
    alta tasa de refresco / VRR para ese título.
 
@@ -55,7 +55,9 @@ Se distingue por el prefijo del *title ID*: `CUSA`, `PCJS`, `PLJM` y `PLJS`
 recoge; no verificados). Ninguno coincide con los de PS5 (`PPSA`, `ECAS`,
 `ELAS`, `ELJM`, según la [wiki de PS5](https://playstationdev.wiki/ps5devwiki/index.php/Title_IDs)).
 Como consecuencia, el caso especial heredado para la colección de Uncharted de
-PS4 ya no se aplica.
+PS4 ya no se aplica. Un juego de PS4 con un title ID fuera de esa lista (por
+ejemplo, homebrew o fPKG con un ID inventado) no se reconoce como PS4 y se trata
+como un juego de PS5.
 
 ### Versiones: normal y debug
 
@@ -225,7 +227,7 @@ Forcing 120 Hz is two patches working together, exactly as in the original
 project:
 
 1. **Unlocking the HFR app attribute in `SceShellCore`.**
-   A hook is installed on `GetAppInfo` that, for every game that launches, turns
+   A hook is installed on `GetAppInfo` that, for every PS5 game that launches, turns
    on the `kHFR` and `kVRR` bits of its application attributes, so the system
    accepts high refresh rate / VRR for that title.
 
@@ -255,7 +257,9 @@ PS4 titles are recognised by their *title ID* prefix: `CUSA`, `PCJS`, `PLJM` and
 list; unverified). None of them is a PS5 prefix (`PPSA`, `ECAS`, `ELAS`, `ELJM`,
 per the [PS5 dev wiki](https://playstationdev.wiki/ps5devwiki/index.php/Title_IDs)).
 As a result, the special case inherited for the PS4 Uncharted collection no
-longer applies.
+longer applies. A PS4 game whose title ID is outside that list (for example
+homebrew or an fPKG with a made-up ID) is not recognised as PS4 and is treated
+as a PS5 game.
 
 ### Builds: normal and debug
 
