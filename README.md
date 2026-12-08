@@ -59,8 +59,9 @@ Mensajes que puede mostrar `ps5120hz.elf` (en castellano):
   parche se instaló bien.
 - `No se pudo activar (¿firmware no compatible?).` — si no se pudo parchear el
   sistema.
-- Al arrancar cada juego, una sola vez: `120Hz activado en este juego.`,
-  `No se pudo activar 120Hz en este juego.` o `Tu pantalla no admite 120Hz.`
+- Al arrancar cada juego, una sola vez: `120Hz activado en este juego.` Si no
+  aparece, ese juego o tu pantalla no han aceptado los 120 Hz; la versión debug
+  muestra el motivo.
 - Errores raros: `Sin respuesta, 120Hz no aplicado. Vuelve a cargar el payload.`,
   `El juego no se pudo reanudar y se ha cerrado.`, `Error interno, el payload se
   ha detenido.`
@@ -244,9 +245,9 @@ The messages `ps5120hz.elf` can show are in Spanish:
   in supported games", after loading, when the patch was installed.
 - `No se pudo activar (¿firmware no compatible?).` — "Could not activate
   (unsupported firmware?)".
-- Once per game launch: `120Hz activado en este juego.` (120 Hz on),
-  `No se pudo activar 120Hz en este juego.` (120 Hz could not be set) or
-  `Tu pantalla no admite 120Hz.` (your display does not support 120 Hz).
+- Once per game launch: `120Hz activado en este juego.` (120 Hz on). If it
+  doesn't appear, the game or your display did not accept 120 Hz; the debug
+  build shows why.
 - Rare errors: `Sin respuesta, 120Hz no aplicado. Vuelve a cargar el payload.`
   (no answer, reload the payload), `El juego no se pudo reanudar y se ha
   cerrado.` (the game could not be resumed and was closed), `Error interno, el

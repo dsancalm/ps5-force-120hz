@@ -6,6 +6,16 @@ Descarga / Download: **`ps5120hz.elf`** (normal) · `ps5120hz-debug.elf` (debug)
 
 ## Español
 
+### Novedades en v1.4.1
+- **Arreglado** un aviso que podía salir en falso en `ps5120hz.elf`: «Tu
+  pantalla no admite 120Hz» aparecía a veces aunque los 120 Hz se activaran
+  después. Ahora la versión normal solo avisa `120Hz activado en este juego.`
+  cuando los 120 Hz están activos de verdad; si no aparece, la versión debug
+  muestra el motivo.
+- Aclaración: desde la v1.2 los avisos y el log de `ps5120hz-debug.elf` empiezan
+  por `ps5120hz-debug.elf:` en lugar de `ps5120hz.elf:`.
+- El parche de 120 Hz no cambia.
+
 ### Novedades en v1.4.0
 - **Se cierra si ps-patch-system ya está activo.** Al cargarlo, `ps5120hz.elf`
   comprueba si [ps-patch-system](https://github.com/illusionyy/ps-patch-system)
@@ -27,11 +37,20 @@ Descarga / Download: **`ps5120hz.elf`** (normal) · `ps5120hz-debug.elf` (debug)
 ### Avisos
 - Solo para PS5 **ya con jailbreak**; **no** incluye exploit.
 - Firmwares: 3.00 – 12.70 heredados de ps-patch-system; **13.60 probado** con Pragmata (en v1.0.0). Otros 13.xx sin confirmar.
-- La v1.4.0 no se ha probado aún en hardware real; si algo falla, carga `ps5120hz-debug.elf` y adjunta su log en un *issue*.
+- La v1.4.1 no se ha probado aún en hardware real; si algo falla, carga `ps5120hz-debug.elf` y adjunta su log en un *issue*.
 
 ---
 
 ## English
+
+### What's new in v1.4.1
+- **Fixed** a message that could be wrong in `ps5120hz.elf`: "your display does
+  not support 120 Hz" sometimes appeared even when 120 Hz was enabled right
+  after. The normal build now only says `120Hz activado en este juego.` (120 Hz
+  on) once 120 Hz is really on; if it doesn't appear, the debug build shows why.
+- Note: since v1.2, `ps5120hz-debug.elf` notifications and log lines start with
+  `ps5120hz-debug.elf:` instead of `ps5120hz.elf:`.
+- The 120 Hz patch is unchanged.
 
 ### What's new in v1.4.0
 - **Exits if ps-patch-system is already running.** On load, `ps5120hz.elf`
@@ -54,7 +73,7 @@ Descarga / Download: **`ps5120hz.elf`** (normal) · `ps5120hz-debug.elf` (debug)
 ### Notes
 - For **already jailbroken** PS5 only; it includes **no** exploit.
 - Firmwares: 3.00 – 12.70 inherited from ps-patch-system; **13.60 tested** with Pragmata (on v1.0.0). Other 13.xx unconfirmed.
-- v1.4.0 has not been tested on real hardware yet; if something fails, load `ps5120hz-debug.elf` and attach its log to an issue.
+- v1.4.1 has not been tested on real hardware yet; if something fails, load `ps5120hz-debug.elf` and attach its log to an issue.
 
 ---
 

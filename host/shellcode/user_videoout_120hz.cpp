@@ -43,17 +43,14 @@ static void set120hz(const uint32_t handle)
             "sceVideoOutConfigureOutput 0x%x\n",
             supported,
             configured);
-        if (!g_user_notified)
+        // release build: one short message per game, only once 120Hz is really on.
+        // A failed attempt stays silent: the hook runs again on RegisterBuffers.
+        if (!g_user_notified && configured >= 0)
         {
             g_user_notified = true;
-            notify_release(configured >= 0 ? "ps5120hz.elf: 120Hz activado en este juego." : "ps5120hz.elf: No se pudo activar 120Hz en este juego.");
+            notify_release("ps5120hz.elf: 120Hz activado en este juego.");
         }
         return;
-    }
-    if (!g_user_notified)
-    {
-        g_user_notified = true;
-        notify_release("ps5120hz.elf: Tu pantalla no admite 120Hz.");
     }
     unotify(
         "sceVideoOutIsOutputSupported returned 0x%x\n"
