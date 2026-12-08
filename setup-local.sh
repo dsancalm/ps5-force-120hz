@@ -67,14 +67,22 @@ download() {
 export PATH="$L/bin:$L/venv/bin:$PATH"
 export LLVM_CONFIG="$L/llvm/bin/llvm-config"
 
-# also when llvm/ is missing: the CI cache leaves it out (8 GB unpacked)
-if ! done_ "llvm-$LLVM_VER" || [ ! -x "$LLVM_CONFIG" ]; then
-    echo ">> LLVM $LLVM_VER"
-    f="$(download "https://github.com/llvm/llvm-project/releases/download/llvmorg-$LLVM_VER/$llvm_pkg.tar.xz" "$L/dl/llvm")"
+# Checked by version, not by stamp: the CI cache leaves llvm/ out (8 GB
+# unpacked), and a linked host LLVM may change version under us.
+if [ "$("$LLVM_CONFIG" --version 2>/dev/null)" != "$LLVM_VER" ]; then
     rm -rf "$L/llvm"
-    mkdir -p "$L/llvm"
-    tar xJf "$f" -C "$L/llvm" --strip-components 1
-    mark "llvm-$LLVM_VER"
+    host_llvm_config="$(command -v "llvm-config-${LLVM_VER%%.*}" || true)"
+    if [ -n "$host_llvm_config" ] && [ "$("$host_llvm_config" --version)" = "$LLVM_VER" ]; then
+        # same version already on the host (the CI image has it): link it. The
+        # llvm.org Linux package's ld.lld needs libxml2.so.2, missing on Ubuntu 26.04.
+        echo ">> LLVM $LLVM_VER from the host ($("$host_llvm_config" --prefix))"
+        ln -s "$("$host_llvm_config" --prefix)" "$L/llvm"
+    else
+        echo ">> LLVM $LLVM_VER"
+        f="$(download "https://github.com/llvm/llvm-project/releases/download/llvmorg-$LLVM_VER/$llvm_pkg.tar.xz" "$L/dl/llvm")"
+        mkdir -p "$L/llvm"
+        tar xJf "$f" -C "$L/llvm" --strip-components 1
+    fi
 fi
 
 if ! done_ "venv-$CMAKE_VER-$NINJA_VER-$PYELFTOOLS_VER"; then

@@ -50,7 +50,10 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   los dos SDK), para el CI y para local. Una versión se cambia solo ahí. El hash
   del script es la clave de caché del CI, así que cambiarlo monta una toolchain
   nueva. LLVM se queda en 21: con 20 o más, `prospero-clang++` toma otro camino,
-  y las releases probadas en una PS5 salieron de ese camino.
+  y las releases probadas en una PS5 salieron de ese camino. Si el sistema ya
+  tiene `llvm-config-21` con la versión exacta (la imagen del CI lo trae), el
+  script lo enlaza en vez de bajarlo: el `ld.lld` del paquete de llvm.org para
+  Linux necesita `libxml2.so.2`, que Ubuntu 26.04 no trae.
 - Lo único que se compila sin SDK son los tests: `sh tests/run.sh` (g++). El CI
   los corre en el job `host-tests` antes del build.
 - No se puede probar en una PS5 desde aquí: cualquier cambio de comportamiento
