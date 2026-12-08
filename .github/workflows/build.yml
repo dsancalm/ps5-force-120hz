@@ -38,8 +38,8 @@ jobs:
       # are required even though the payload itself is PS5-only.
       - name: Set SDK environment variables
         run: |
-          echo "PS4_PAYLOAD_SDK=${{ runner.tool_cache }}/opt/ps4-payload-sdk" >> "${{ github.env }}"
-          echo "PS5_PAYLOAD_SDK=${{ runner.tool_cache }}/opt/ps5-payload-sdk" >> "${{ github.env }}"
+          echo "PS4_PAYLOAD_SDK=${{ runner.tool_cache }}/opt/ps4-payload-sdk" >> "$GITHUB_ENV"
+          echo "PS5_PAYLOAD_SDK=${{ runner.tool_cache }}/opt/ps5-payload-sdk" >> "$GITHUB_ENV"
 
       - name: Install PS4 SDK
         run: |
