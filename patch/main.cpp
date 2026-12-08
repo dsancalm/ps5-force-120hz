@@ -27,6 +27,7 @@
 extern "C"
 {
 bool is_ps4 = false;
+extern bool g_shellcore_patched;
 void patchShellcore(const pid_t pid);
 }
 
@@ -103,5 +104,7 @@ int main(void)
         "Built: " DATE_TIME "\n",
         ELF_NAME);
     func_ret(patch_apps());
+    notify_release(g_shellcore_patched ? "Activo. 120Hz forzado en los juegos compatibles."
+                                       : "No se pudo activar (¿firmware no compatible?).");
     return 0;
 }

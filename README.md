@@ -43,6 +43,31 @@ lanza mediante el elfldr de Prospero sus dos componentes internos:
 - `patch.elf` — se ejecuta una vez; parchea `SceShellCore` (hooks de atributo HFR
   y de aviso de nuevos procesos).
 
+### Versiones: normal y debug
+
+Cada versión publica **dos ELFs** con el mismo parche de 120 Hz; solo cambia lo
+que te cuentan:
+
+| Archivo | Para quién | Notificaciones en pantalla | Fichero de log |
+|---------|------------|----------------------------|----------------|
+| **`ps5120hz.elf`** | Uso normal (recomendado) | Pocas y sencillas | No escribe ninguno |
+| `ps5120hz-debug.elf` | Diagnosticar problemas | Mensajes técnicos detallados | `/data/user/patch_backup/ps5120hz.log` |
+
+Mensajes que puede mostrar `ps5120hz.elf` (en castellano):
+
+- `Activo. 120Hz forzado en los juegos compatibles.` — al cargarlo, si el
+  parche se instaló bien.
+- `No se pudo activar (¿firmware no compatible?).` — si no se pudo parchear el
+  sistema.
+- Al arrancar cada juego, una sola vez: `120Hz activado en este juego.`,
+  `No se pudo activar 120Hz en este juego.` o `Tu pantalla no admite 120Hz.`
+- Errores raros: `Sin respuesta, 120Hz no aplicado. Vuelve a cargar el payload.`,
+  `El juego no se pudo reanudar y se ha cerrado.`, `Error interno, el payload se
+  ha detenido.`
+
+Si algo no funciona, carga `ps5120hz-debug.elf` en su lugar (no los dos a la
+vez) y adjunta el log al abrir un *issue*.
+
 ### Firmwares soportados
 
 Heredados de ps-patch-system:
@@ -66,7 +91,8 @@ request* con tu resultado para añadirlo.
 
 El binario lo compila automáticamente **GitHub Actions**
 (`.github/workflows/build.yml`) en cada *push*; el ELF queda como *artifact*.
-Las versiones (`vX.Y.Z`) se publican como *release* con `ps5120hz.elf` adjunto.
+Las versiones (`vX.Y.Z`) se publican como *release* con `ps5120hz.elf` y
+`ps5120hz-debug.elf` adjuntos.
 
 Para compilar en local necesitas:
 
@@ -79,22 +105,30 @@ Para compilar en local necesitas:
 export PS5_PAYLOAD_SDK=/ruta/a/ps5-payload-sdk
 export PS4_PAYLOAD_SDK=/ruta/a/ps4-payload-sdk
 ./build.sh
-# salida: build_ps5/ps5120hz/ps5120hz.elf
+# salida: build_ps5/ps5120hz/ps5120hz.elf              (normal)
+#         build_ps5_debug/ps5120hz/ps5120hz-debug.elf  (debug)
 ```
+
+La variante se elige al configurar CMake: por defecto se compila la normal, y
+con `-DPS5120HZ_DEBUG=ON` la de debug (usa un directorio de compilación para
+cada una). `host/shellcode_build.sh` genera el *shellcode* de ambas en
+`host/generated/{release,debug}/`.
 
 ### Uso
 
 1. Ejecuta tu exploit de kernel y arranca un `elfldr` escuchando en el puerto
    **9021** ([ps5-payload-dev/elfldr](https://github.com/ps5-payload-dev/elfldr)).
 2. Carga tu `kstuff` como de costumbre.
-3. Envía `ps5120hz.elf` al loader.
+3. Envía `ps5120hz.elf` al loader (o `ps5120hz-debug.elf` para diagnosticar).
 4. Lanza un juego: debería salir a 120 Hz si tu televisor y el juego lo permiten.
 
-Las notificaciones del payload residente empiezan por `ps5120hz.elf:`; las que
-aparecen dentro del juego (`sceVideoOut…`) salen sin prefijo porque proceden del
-código inyectado, que no se ha modificado. El registro de eventos se guarda en `/data/user/patch_backup/ps5120hz.log`. En esa misma
-carpeta el payload guarda una pequeña caché de offsets parcheados (heredado del
-proyecto original) para acelerar relanzamientos.
+Las notificaciones de la versión normal empiezan todas por `ps5120hz.elf:`. En
+la debug, las del payload residente empiezan por `ps5120hz-debug.elf:` y las
+técnicas que aparecen dentro del juego (`sceVideoOut…`) salen sin prefijo,
+porque vienen del código inyectado. Solo la versión debug escribe el registro
+de eventos en `/data/user/patch_backup/ps5120hz.log`. En esa carpeta ambas
+versiones guardan una pequeña caché de offsets parcheados (heredado del
+proyecto original) para acelerar relanzamientos; no es un log.
 
 ### Limitaciones
 
@@ -161,6 +195,33 @@ spawns its two internal components through the Prospero elfldr:
 - `patch.elf` — runs once; patches `SceShellCore` (HFR attribute hook and
   new-process notification hook).
 
+### Builds: normal and debug
+
+Every version ships **two ELFs** with the same 120 Hz patch; only what they
+tell you differs:
+
+| File | For | On-screen notifications | Log file |
+|------|-----|-------------------------|----------|
+| **`ps5120hz.elf`** | Normal use (recommended) | Few and simple | Writes none |
+| `ps5120hz-debug.elf` | Troubleshooting | Detailed technical messages | `/data/user/patch_backup/ps5120hz.log` |
+
+The messages `ps5120hz.elf` can show are in Spanish:
+
+- `Activo. 120Hz forzado en los juegos compatibles.` — "Active, 120 Hz forced
+  in supported games", after loading, when the patch was installed.
+- `No se pudo activar (¿firmware no compatible?).` — "Could not activate
+  (unsupported firmware?)".
+- Once per game launch: `120Hz activado en este juego.` (120 Hz on),
+  `No se pudo activar 120Hz en este juego.` (120 Hz could not be set) or
+  `Tu pantalla no admite 120Hz.` (your display does not support 120 Hz).
+- Rare errors: `Sin respuesta, 120Hz no aplicado. Vuelve a cargar el payload.`
+  (no answer, reload the payload), `El juego no se pudo reanudar y se ha
+  cerrado.` (the game could not be resumed and was closed), `Error interno, el
+  payload se ha detenido.` (internal error, the payload stopped).
+
+If something does not work, load `ps5120hz-debug.elf` instead (not both) and
+attach its log when you open an issue.
+
 ### Supported firmwares
 
 Inherited from ps-patch-system:
@@ -184,7 +245,8 @@ your result so it can be added.
 
 The binary is built automatically by **GitHub Actions**
 (`.github/workflows/build.yml`) on every push; the ELF is uploaded as an artifact.
-Versions (`vX.Y.Z`) are published as a release with `ps5120hz.elf` attached.
+Versions (`vX.Y.Z`) are published as a release with `ps5120hz.elf` and
+`ps5120hz-debug.elf` attached.
 
 To build locally you need:
 
@@ -197,22 +259,30 @@ To build locally you need:
 export PS5_PAYLOAD_SDK=/path/to/ps5-payload-sdk
 export PS4_PAYLOAD_SDK=/path/to/ps4-payload-sdk
 ./build.sh
-# output: build_ps5/ps5120hz/ps5120hz.elf
+# output: build_ps5/ps5120hz/ps5120hz.elf              (normal)
+#         build_ps5_debug/ps5120hz/ps5120hz-debug.elf  (debug)
 ```
+
+The variant is chosen when configuring CMake: the normal one by default, the
+debug one with `-DPS5120HZ_DEBUG=ON` (use one build directory per variant).
+`host/shellcode_build.sh` generates the shellcode of both into
+`host/generated/{release,debug}/`.
 
 ### Usage
 
 1. Run your kernel exploit and start an `elfldr` listening on port **9021**
    ([ps5-payload-dev/elfldr](https://github.com/ps5-payload-dev/elfldr)).
 2. Load your `kstuff` as usual.
-3. Send `ps5120hz.elf` to the loader.
+3. Send `ps5120hz.elf` to the loader (or `ps5120hz-debug.elf` to troubleshoot).
 4. Launch a game: it should output at 120 Hz if your TV and the game allow it.
 
-Notifications from the resident payload start with `ps5120hz.elf:`; the in-game
-ones (`sceVideoOut…`) have no prefix because they come from the injected code,
-which is unchanged. The event log is written to `/data/user/patch_backup/ps5120hz.log`. The same folder holds a small
-cache of patched offsets (inherited from the original project) to speed up
-relaunches.
+All notifications of the normal build start with `ps5120hz.elf:`. In the debug
+build, the resident payload's ones start with `ps5120hz-debug.elf:` and the
+technical in-game ones (`sceVideoOut…`) have no prefix, because they come from
+the injected code. Only the debug build writes the event log to
+`/data/user/patch_backup/ps5120hz.log`. Both keep a small cache of patched
+offsets in that folder (inherited from the original project) to speed up
+relaunches; it is not a log.
 
 ### Limitations
 

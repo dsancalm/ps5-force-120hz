@@ -30,6 +30,11 @@ void evlog(const char* fmt, ...)
 
     printf("[" PAYLOAD_NAME "] %s %s\n", stamp, msg);
 
+#if defined(PS5120HZ_RELEASE)
+    // release build: console only, never write a log file
+    return;
+#endif
+
     pthread_mutex_lock(&evlog_mtx);
     static bool dir_made = false;
     if (!dir_made)

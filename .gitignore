@@ -15,6 +15,7 @@ lldb.log
 patch-server/usermode_prx_load.h
 patch-server/videoout_120hz.h
 patch/shellcore_onNewProcess.h
+host/generated/
 
 **/*.elf.*
 

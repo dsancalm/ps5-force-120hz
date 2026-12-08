@@ -69,6 +69,7 @@ static void send_signal_to_payload(const pid_t payload_pid, client_data& data)
     if (retry == max_retry)
     {
         unotify(FUNC_LINE ": timed out waiting for payload server.\nclient pid %d", data.clientPid);
+        notify_release("ps5120hz.elf: Sin respuesta, 120Hz no aplicado. Vuelve a cargar el payload.");
     }
 }
 

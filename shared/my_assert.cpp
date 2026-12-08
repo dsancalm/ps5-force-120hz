@@ -21,7 +21,8 @@ _Noreturn void my_assert_(const assert_info* pInfo, const char* extra_msg)
     sys_thr_get_name(getpid(), buf.program);
     snprintf(buf.msg, _countof_1(buf.msg), "Assertion failed: (%s), program %s, function %s, file %s, line %ld.%s", pInfo->failedexpr, buf.program, pInfo->func, pInfo->file, pInfo->line, extra_msg ? extra_msg : "");
     printf("%s\n", buf.msg);
-    notify_(true, pInfo->user, buf.msg);
+    notify_(NOTIFY_DEBUG_DISPLAY, pInfo->user, buf.msg);
+    notify_release("Error interno, el payload se ha detenido.");
     abort();
 }
 

@@ -34,6 +34,10 @@
 
 extern bool is_ps4;
 
+// set by patchShellcore(): true only when every 120Hz hook was installed
+bool g_shellcore_patched = false;
+static bool patch_failed = false;
+
 struct pattern_entry
 {
     const char* pattern;
@@ -181,6 +185,7 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
         }
         else
         {
+            patch_failed = true;
             return;
         }
         if (pOriginalNewProc)
@@ -199,6 +204,7 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
         else
         {
             notify(__FUNCTION__ ": failed to find pOriginalNewProc nya");
+            patch_failed = true;
             return;
         }
         const size_t nbytes = sizeof(code_copy);
@@ -211,6 +217,7 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
     else
     {
         notify(__FUNCTION__ ": failed to find original_newproc nya");
+        patch_failed = true;
         return;
     }
 }
@@ -294,6 +301,7 @@ static void patchGetAppInfoSfo(patch_frame_context* frame, const dynlib_info* ob
     else
     {
         notify("failed to find getAppInfoFromDB, patching of runtime sfo will not be possible.");
+        patch_failed = true;
     }
 }
 
@@ -406,5 +414,6 @@ void patchShellcore(const pid_t pid)
         patchOnNewProcess(&f, &obj, pid);
         patchGetAppInfoSfo(&f, &obj, pid);
     }
+    g_shellcore_patched = shellcore_okay && !patch_failed;
     func_ret(kill(pid, SIGCONT));
 }

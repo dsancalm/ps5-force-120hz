@@ -28,6 +28,7 @@ static int sceVideoOutConfigureOutput2(const uint32_t h, const uint32_t r)
 bool g_isBigCollection = false;
 static bool print_debug_notify = true;
 static uint32_t g_handle = 0;
+static bool g_user_notified = false;  // release build: one short message per game
 
 static void set120hz(const uint32_t handle)
 {
@@ -36,12 +37,23 @@ static void set120hz(const uint32_t handle)
     const bool is_supported = supported > 0;
     if (is_supported)
     {
+        const int configured = sceVideoOutConfigureOutput2(handle, m120hz);
         unotify(
             "sceVideoOutIsOutputSupported 0x%x\n"
             "sceVideoOutConfigureOutput 0x%x\n",
             supported,
-            sceVideoOutConfigureOutput2(handle, m120hz));
+            configured);
+        if (!g_user_notified)
+        {
+            g_user_notified = true;
+            notify_release(configured >= 0 ? "ps5120hz.elf: 120Hz activado en este juego." : "ps5120hz.elf: No se pudo activar 120Hz en este juego.");
+        }
         return;
+    }
+    if (!g_user_notified)
+    {
+        g_user_notified = true;
+        notify_release("ps5120hz.elf: Tu pantalla no admite 120Hz.");
     }
     unotify(
         "sceVideoOutIsOutputSupported returned 0x%x\n"

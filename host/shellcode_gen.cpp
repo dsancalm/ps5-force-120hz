@@ -1116,25 +1116,27 @@ int build_code(std::string& SOURCE, const char* file)
     return 0;
 }
 
-int main()
+// argv[1]: output directory for the generated headers (one per build variant).
+int main(int argc, char** argv)
 {
+    const std::string out_dir = argc > 1 ? argv[1] : "generated/debug";
     {
         std::string SOURCE = "";
-        if (build_usercode(SOURCE) || build_code(SOURCE, "../patch-server/usermode_prx_load.h"))
+        if (build_usercode(SOURCE) || build_code(SOURCE, (out_dir + "/usermode_prx_load.h").c_str()))
         {
             return -__LINE__;
         }
     }
     {
         std::string SOURCE = "";
-        if (build_shellcore(SOURCE) || build_code(SOURCE, "../patch/shellcore_onNewProcess.h"))
+        if (build_shellcore(SOURCE) || build_code(SOURCE, (out_dir + "/shellcore_onNewProcess.h").c_str()))
         {
             return -__LINE__;
         }
     }
     {
         std::string SOURCE = "";
-        if (build_videoout(SOURCE) || build_code(SOURCE, "../patch-server/videoout_120hz.h"))
+        if (build_videoout(SOURCE) || build_code(SOURCE, (out_dir + "/videoout_120hz.h").c_str()))
         {
             return -__LINE__;
         }

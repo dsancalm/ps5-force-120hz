@@ -120,18 +120,29 @@ jobs:
         working-directory: payload
         run: bash host/shellcode_build.sh
 
-      - name: Build PS5 payload
+      # Two variants: release (ps5120hz.elf, short user messages, no log file)
+      # and debug (ps5120hz-debug.elf, technical notifications + ps5120hz.log).
+      - name: Build PS5 payload (release)
         working-directory: payload
         run: |
           b="$PWD/build_ps5"
           "$PS5_PAYLOAD_SDK/bin/prospero-cmake" -B "$b" -DCMAKE_VERBOSE_MAKEFILE=OFF --fresh
           "$PS5_PAYLOAD_SDK/bin/prospero-cmake" --build "$b" -j "$(nproc)"
 
+      - name: Build PS5 payload (debug)
+        working-directory: payload
+        run: |
+          b="$PWD/build_ps5_debug"
+          "$PS5_PAYLOAD_SDK/bin/prospero-cmake" -B "$b" -DPS5120HZ_DEBUG=ON -DCMAKE_VERBOSE_MAKEFILE=OFF --fresh
+          "$PS5_PAYLOAD_SDK/bin/prospero-cmake" --build "$b" -j "$(nproc)"
+
       - name: Upload payload
         uses: actions/upload-artifact@main
         with:
           name: ps5120hz
-          path: payload/build_ps5/ps5120hz/ps5120hz.elf
+          path: |
+            payload/build_ps5/ps5120hz/ps5120hz.elf
+            payload/build_ps5_debug/ps5120hz/ps5120hz-debug.elf
           if-no-files-found: error
 
       # Versioned releases: either push a tag v* , or run the workflow manually
@@ -147,6 +158,7 @@ jobs:
         run: |
           gh release create "$TAG" \
             build_ps5/ps5120hz/ps5120hz.elf \
+            build_ps5_debug/ps5120hz/ps5120hz-debug.elf \
             --target "$GITHUB_SHA" \
             --title "$TAG — ps5120hz (PS5 120Hz)" \
             --notes-file RELEASE_NOTES.md \

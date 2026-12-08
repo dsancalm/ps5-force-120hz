@@ -108,10 +108,24 @@ __END_DECLS
 #define HAS_SRC YES
 #define HAS_NO_SRC NONE
 
-#define _notify_static(u, a) notify_fixed_(true, _SRC(u), a)
-#define _notify(u, ...) notify_(true, _SRC(u), __VA_ARGS__)
-#define _notify_static_cond(u, c, a) notify_fixed_(c, _SRC(u), a)
-#define _notify_cond(u, c, ...) notify_(c, _SRC(u), __VA_ARGS__)
+// Build variants (see README):
+//   debug   (default of the old build): every technical notification is shown.
+//   release (PS5120HZ_RELEASE): technical notifications are only printed to the
+//            console, and the user sees the short messages of notify_release().
+#if defined(PS5120HZ_RELEASE)
+#define NOTIFY_DEBUG_DISPLAY false
+#else
+#define NOTIFY_DEBUG_DISPLAY true
+#endif
+
+#define _notify_static(u, a) notify_fixed_(NOTIFY_DEBUG_DISPLAY, _SRC(u), a)
+#define _notify(u, ...) notify_(NOTIFY_DEBUG_DISPLAY, _SRC(u), __VA_ARGS__)
+#define _notify_static_cond(u, c, a) notify_fixed_(NOTIFY_DEBUG_DISPLAY && (c), _SRC(u), a)
+#define _notify_cond(u, c, ...) notify_(NOTIFY_DEBUG_DISPLAY && (c), _SRC(u), __VA_ARGS__)
+
+// Short, user-facing message. Shown only by the release build; the debug build
+// already shows the technical notification next to it.
+#define notify_release(a) notify_fixed_(!NOTIFY_DEBUG_DISPLAY, 0, a)
 
 #define notify_static(a) _notify_static(HAS_SRC, a)
 #define notify(...) _notify(HAS_SRC, __VA_ARGS__)

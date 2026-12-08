@@ -398,6 +398,7 @@ void run_patch(int signo, pid_t pid)
         if (r)
         {
             notify("somehow failed to sigcont pid %d again, killing it now!\n", pid);
+            notify_release("El juego no se pudo reanudar y se ha cerrado.");
             perror_on_non_zero(r = kill(pid, SIGKILL), r);
             // perror_on_non_zero(r = kill(pid, SIGTERM), r);
         }

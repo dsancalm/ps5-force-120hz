@@ -65,13 +65,25 @@ compile_asm() {
     ' > "$out_file"
 }
 
+# Generates the shellcode headers for both build variants:
+#   host/generated/debug/    technical notifications (ps5120hz-debug.elf)
+#   host/generated/release/  short user messages only (ps5120hz.elf)
 o=$PWD
 cd host
 
-compile_asm $PS4_PAYLOAD_SDK/bin/orbis-clang++ shellcode/user_load_prx.cpp _ps4 -O2
-compile_asm $PS4_PAYLOAD_SDK/bin/orbis-clang++ shellcode/shellcore.cpp _ps4 -O2
-compile_asm $PS5_PAYLOAD_SDK/bin/prospero-clang++ shellcode/user_videoout_120hz.cpp _ps5 -O2
+# headers from older versions lived next to the sources and would shadow these
+rm -f ../patch/shellcore_onNewProcess.h ../patch-server/usermode_prx_load.h ../patch-server/videoout_120hz.h
 
-clang++ -std=c++17 shellcode_gen.cpp -o shellcode_gen.elf -lkeystone -lZydis && ./shellcode_gen.elf
+clang++ -std=c++17 shellcode_gen.cpp -o shellcode_gen.elf -lkeystone -lZydis
+
+for variant in debug release; do
+    define=""
+    [ "$variant" = release ] && define="-DPS5120HZ_RELEASE"
+    compile_asm $PS4_PAYLOAD_SDK/bin/orbis-clang++ shellcode/user_load_prx.cpp _ps4 "-O2 $define"
+    compile_asm $PS4_PAYLOAD_SDK/bin/orbis-clang++ shellcode/shellcore.cpp _ps4 "-O2 $define"
+    compile_asm $PS5_PAYLOAD_SDK/bin/prospero-clang++ shellcode/user_videoout_120hz.cpp _ps5 "-O2 $define"
+    mkdir -p "generated/$variant"
+    ./shellcode_gen.elf "generated/$variant"
+done
 
 cd $o
