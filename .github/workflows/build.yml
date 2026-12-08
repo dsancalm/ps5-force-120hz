@@ -3,19 +3,8 @@ name: Build
 on:
   push:
     branches: [main]
-    paths:
-      - ".github/workflows/build.yml"
-      - "**/*.c*"
-      - "**/*.h*"
-      - "**/*.sh"
-      - "**/CMakeLists.txt"
+    tags: ["v*"]
   pull_request:
-    paths:
-      - ".github/workflows/build.yml"
-      - "**/*.c*"
-      - "**/*.h*"
-      - "**/*.sh"
-      - "**/CMakeLists.txt"
   workflow_dispatch:
 
 concurrency:
@@ -140,15 +129,18 @@ jobs:
           path: payload/build_ps5/force120/force120-prospero.elf
           if-no-files-found: error
 
-      - name: Publish release
-        if: github.event_name != 'pull_request'
+      # Versioned releases are cut by pushing a tag like v1.0.0; the release
+      # body comes from RELEASE_NOTES.md. Plain pushes to main only upload the
+      # artifact above, so the Releases page stays clean.
+      - name: Publish tagged release
+        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
         working-directory: payload
         run: |
-          gh release create "build-${{ github.run_number }}" \
+          gh release create "$TAG" \
             build_ps5/force120/force120-prospero.elf \
-            --target "${{ github.sha }}" \
-            -t "force120 build ${{ github.run_number }}" \
-            -n "Automated build of force120-prospero.elf (commit ${{ github.sha }})." \
-            -p
+            --title "$TAG — force120 (PS5 120Hz)" \
+            --notes-file RELEASE_NOTES.md \
+            --latest
