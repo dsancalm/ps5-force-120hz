@@ -84,8 +84,8 @@ Mensajes que puede mostrar `ps5120hz.elf` (en castellano):
 - Errores raros: `Sin respuesta, 120Hz no aplicado. Vuelve a cargar el payload.`,
   `El juego no se pudo reanudar y se ha cerrado.`, `Error interno, el payload se
   ha detenido.`
-- `ps-patch-system (o ps5120hz <= v1.2) ya está activo (…). No se aplica nada y
-  se cierra.` — ver [Si ps-patch-system ya está en marcha](#si-ps-patch-system-ya-está-en-marcha).
+- Un aviso que acaba en `No se aplica nada y se cierra.` — ver
+  [Si ps-patch-system ya está en marcha](#si-ps-patch-system-ya-está-en-marcha).
 
 Si algo no funciona, carga `ps5120hz-debug.elf` en su lugar (no los dos a la
 vez) y adjunta el log al abrir un *issue*.
@@ -157,21 +157,22 @@ proyecto original) para acelerar relanzamientos; no es un log.
 `ps5120hz.elf` no convive con
 [ps-patch-system](https://github.com/illusionyy/ps-patch-system): los dos
 enganchan las mismas funciones de `SceShellCore` y de los juegos. Por eso, al arrancar,
-`ps5120hz.elf` comprueba si está activo y, si lo está, muestra una notificación
-y se cierra **sin tocar nada**:
+`ps5120hz.elf` comprueba si está activo y, si lo está (o no puede descartarlo),
+muestra una notificación y se cierra **sin tocar nada**. Sale en las dos
+variantes (en la debug empieza por `ps5120hz-debug.elf:`) y dice qué ha
+encontrado:
 
-> `ps5120hz.elf: ps-patch-system (o ps5120hz <= v1.2) ya está activo (…). No se aplica nada y se cierra.`
+| Qué encuentra | Aviso (tras `ps5120hz.elf: `) |
+|---|---|
+| el proceso `patch-web.elf` (la web de ps-patch-system; ps5120hz no la usa) | `ps-patch-system ya está activo (proceso patch-web.elf). No se aplica nada y se cierra.` |
+| un proceso `patch-server.elf` **sin** la marca propia de ps5120hz (un hilo llamado `ps5120hz-srv`, que tiene nuestro servidor desde la v1.4) | `ps-patch-system (o ps5120hz <= v1.2) ya está activo (proceso patch-server.elf). No se aplica nada y se cierra.` |
+| algo escuchando en el puerto **23900** (el de la web de ps-patch-system) | `El puerto 23900 (el de la web de ps-patch-system) ya está en uso: puede ser ps-patch-system u otro programa. No se aplica nada y se cierra.` |
+| algo escuchando en el **23916** (su servidor) sin que haya un `patch-server.elf` | igual, con `El puerto 23916 (el del servidor de ps-patch-system)…` |
+| una de esas comprobaciones falla y no se puede saber | `No se pudo comprobar …. No se aplica nada y se cierra.` |
 
-(En la versión debug empieza por `ps5120hz-debug.elf:`.) Se muestra tanto en la variante release como en la debug, y entre paréntesis
-indica qué lo ha delatado. Lo da por activo si encuentra
-cualquiera de estas señales:
-
-- el proceso `patch-web.elf` (la web de ps-patch-system; ps5120hz no la usa);
-- un proceso `patch-server.elf` que **no** lleva la marca propia de ps5120hz
-  (un hilo llamado `ps5120hz-srv`, que tiene nuestro servidor desde la v1.4);
-- algo escuchando en el puerto **23900** (web de ps-patch-system), o en el
-  **23916** (su servidor) sin que haya un `patch-server.elf`, por si corre con
-  otro nombre, por ejemplo dentro de otro HEN que lo incluya.
+Los puertos se miran por si ps-patch-system corre con otro nombre, por ejemplo
+dentro de otro HEN que lo incluya; como cualquier programa podría usarlos, en
+ese caso el aviso solo dice que el puerto está ocupado.
 
 Si ves el aviso tienes dos opciones: usar el 120 Hz del propio
 ps-patch-system (la opción «Patch VideoOut for 120hz» de su web, que viene
@@ -291,8 +292,8 @@ The messages `ps5120hz.elf` can show are in Spanish:
   (no answer, reload the payload), `El juego no se pudo reanudar y se ha
   cerrado.` (the game could not be resumed and was closed), `Error interno, el
   payload se ha detenido.` (internal error, the payload stopped).
-- `ps-patch-system (o ps5120hz <= v1.2) ya está activo (…). No se aplica nada y
-  se cierra.` — see [If ps-patch-system is already running](#if-ps-patch-system-is-already-running).
+- A notice ending in `No se aplica nada y se cierra.` ("nothing applied,
+  exiting") — see [If ps-patch-system is already running](#if-ps-patch-system-is-already-running).
 
 If something does not work, load `ps5120hz-debug.elf` instead (not both) and
 attach its log when you open an issue.
@@ -364,22 +365,23 @@ relaunches; it is not a log.
 `ps5120hz.elf` does not run alongside
 [ps-patch-system](https://github.com/illusionyy/ps-patch-system): both hook the
 same functions in `SceShellCore` and in games. So on start-up `ps5120hz.elf` checks whether it is
-running and, if it is, shows a notification and exits **without touching
-anything**:
+running and, if it is (or it cannot rule it out), shows a notification and
+exits **without touching anything**. It is shown in both builds (the debug one
+prefixes it with `ps5120hz-debug.elf:`) and says what was found. The notices are
+in Spanish and all end in "No se aplica nada y se cierra." (nothing applied,
+exiting):
 
-> `ps5120hz.elf: ps-patch-system (o ps5120hz <= v1.2) ya está activo (…). No se aplica nada y se cierra.`
+| What is found | Notice |
+|---|---|
+| the `patch-web.elf` process (ps-patch-system's web UI; ps5120hz doesn't use it) | `ps-patch-system ya está activo (proceso patch-web.elf)…` — ps-patch-system is running |
+| a `patch-server.elf` process **without** ps5120hz's own mark (a thread named `ps5120hz-srv`, which our server has since v1.4) | `ps-patch-system (o ps5120hz <= v1.2) ya está activo (proceso patch-server.elf)…` — ps-patch-system (or ps5120hz <= v1.2) is running |
+| something listening on port **23900** (ps-patch-system's web UI port) | `El puerto 23900 (el de la web de ps-patch-system) ya está en uso: puede ser ps-patch-system u otro programa…` — the port is taken, by ps-patch-system or another program |
+| something listening on **23916** (its server) with no `patch-server.elf` around | the same, for `El puerto 23916…` |
+| one of these checks fails, so it cannot tell | `No se pudo comprobar …` — could not check |
 
-(In English: "ps-patch-system (or ps5120hz <= v1.2) is already running (…).
-Nothing applied, exiting."; the debug build prefixes it with
-`ps5120hz-debug.elf:`.) It is shown in both the release and the debug
-build, and the brackets name what gave it away. It counts as running if any of these is found:
-
-- the `patch-web.elf` process (ps-patch-system's web UI; ps5120hz doesn't use it);
-- a `patch-server.elf` process **without** ps5120hz's own mark (a thread named
-  `ps5120hz-srv`, which our server has since v1.4);
-- something listening on port **23900** (ps-patch-system's web UI), or on
-  **23916** (its server) with no `patch-server.elf` around, in case it runs
-  under another name, e.g. inside another HEN that bundles it.
+The ports are checked in case ps-patch-system runs under another name, e.g.
+inside another HEN that bundles it; since any program could use them, the
+notice then only says the port is taken.
 
 If you see the notice you have two options: use ps-patch-system's own 120 Hz
 (the "Patch VideoOut for 120hz" option in its web UI, **off** by default), or

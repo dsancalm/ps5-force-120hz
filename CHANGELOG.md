@@ -14,6 +14,11 @@ Dates are in 2026. Each version lists the commits included in its tag.
   porque el sistema dice que esa salida de vídeo no los admite. Solo se mira en el
   último intento (`sceVideoOutRegisterBuffers`) y un código de error no cuenta, así
   que no vuelve el aviso falso que arregló la v1.4.1.
+- El lanzador es más robusto al buscar ps-patch-system: valida cada entrada del
+  listado de hilos (`ki_structsize` > 0 y un `kinfo_proc` completo), trata
+  cualquier fallo al comprobar un puerto como «no se puede saber» (y se cierra
+  sin tocar nada) y, si solo encuentra ocupado el puerto 23900 o 23916, dice que
+  el puerto está en uso en vez de afirmar que es ps-patch-system.
 - Este CHANGELOG.
 - Incluye también `6536ef9` (arreglos de revisión de la v1.5, publicados en `main`
   sin release propia): el salto de juegos de PS4 queda en el log de la debug y el
@@ -57,6 +62,11 @@ Dates are in 2026. Each version lists the commits included in its tag.
   because the system says this video output does not support it. Only the last
   attempt (`sceVideoOutRegisterBuffers`) counts and an error code is not an
   answer, so the false notice fixed in v1.4.1 does not come back.
+- The launcher looks for ps-patch-system more robustly: it validates each entry
+  of the thread listing (`ki_structsize` > 0 and a whole `kinfo_proc`), treats
+  any failure to check a port as "cannot tell" (and exits touching nothing), and
+  when it only finds port 23900 or 23916 taken it says the port is in use rather
+  than claiming it is ps-patch-system.
 - This CHANGELOG.
 - Also ships `6536ef9` (v1.5 review fixes, pushed to `main` without a release of
   their own): PS4 skips are logged in the debug build and the README explains
