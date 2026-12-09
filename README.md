@@ -71,51 +71,50 @@ tell you differs:
 | **`120hz-force.elf`** | Normal use (recommended) | Few and simple | Writes none |
 | `120hz-force-debug.elf` | Troubleshooting | Detailed technical messages | `/data/user/patch_backup/120hz-force.log` |
 
-The messages `120hz-force.elf` can show are in Spanish:
+Since v1.6.3 the messages of `120hz-force.elf` come in the console's language
+if it is Spanish (Spain or Latin America) and in English otherwise. The
+messages shown inside a game take the language the console had when the patch
+was put in (at load time for the "no answer" one). The messages, Spanish /
+English:
 
-- `Activo. 120 Hz forzado en los juegos de PS5.` — "Active, 120 Hz forced in
-  PS5 games", after loading, when the patch was installed.
-- `No se pudo activar (¿firmware no compatible?).` — "Could not activate
-  (unsupported firmware?)".
-- Once per game launch: `120Hz activado en este juego.` (120 Hz on).
+- `Activo. 120 Hz forzado en los juegos de PS5.` / `Active. 120 Hz forced in
+  PS5 games.` — after loading, when the patch was installed.
+- `No se pudo activar (¿firmware no compatible?).` / `Could not be activated
+  (unsupported firmware?).`
+- Once per game launch: `120Hz activado en este juego.` / `120Hz on in this
+  game.`
 - `No se pudo activar 120Hz: el sistema no lo admite ahora en este juego (revisa
-  TV, cable y ajustes de video).` — "Could not turn on 120 Hz: the system does
-  not support it in this game right now (check TV, cable and video settings)".
-  Once per game, when the game registers its video buffers
+  TV, cable y ajustes de video).` / `Could not turn on 120Hz: the system does
+  not allow it now in this game (check TV, cable and video settings).` —
+  once per game, when the game registers its video buffers
   (`sceVideoOutRegisterBuffers`), 120 Hz is still off and the system answers that
-  this video output cannot do it. If it turns on later, `120Hz activado en este
-  juego.` is shown too. If neither notice appears, it failed for another reason
+  this video output cannot do it. If it turns on later, the "120Hz on" notice
+  is shown too. If neither notice appears, it failed for another reason
   (a system error while checking or applying it); the debug build shows why.
-- Rare errors: `Sin respuesta, 120Hz no aplicado. Vuelve a cargar el payload.`
-  (no answer, reload the payload), `El juego no se pudo reanudar y se ha
-  cerrado.` (the game could not be resumed and was closed), `Error interno, el
-  payload se ha detenido.` (internal error, the payload stopped).
-- A notice ending in `No se aplica nada y se cierra.` ("nothing applied,
-  exiting") — see [If ps-patch-system is already running](#if-ps-patch-system-is-already-running).
-- A notice starting with `ps-patch-system se ha activado` ("ps-patch-system has
-  started") — see [If ps-patch-system starts later](#if-ps-patch-system-starts-later).
+- `Detenido. Los juegos que abras a partir de ahora no se forzarán a 120 Hz.` /
+  `Stopped. Games you open from now on will not be forced to 120 Hz.` — when you
+  stop it, see [Stopping it](#stopping-it).
+- Rare errors: `Sin respuesta, 120Hz no aplicado. Vuelve a cargar el payload.` /
+  `No response, 120Hz not applied. Load the payload again.`,
+  `El juego no se pudo reanudar y se ha cerrado.` / `The game could not be
+  resumed and was closed.`, `Error interno, el payload se ha detenido.` /
+  `Internal error, the payload has stopped.`
+- A notice ending in `No se aplica nada y se cierra.` / `Nothing is applied and
+  it closes.` — see [If ps-patch-system is already running](#if-ps-patch-system-is-already-running).
+- A notice starting with `ps-patch-system se ha activado` / `ps-patch-system has
+  started` — see [If ps-patch-system starts later](#if-ps-patch-system-starts-later).
 
 If something does not work, load `120hz-force-debug.elf` instead (not both) and
 attach its log when you open an issue.
 
-## Supported firmwares
-
-Inherited from ps-patch-system:
-
-- **PS5 3.00 – 12.70**: confirmed by the original project.
-
-The code also includes offsets for newer firmwares (13.xx). It has been
-tested successfully on **13.60** (see the compatibility table); other 13.xx
-firmwares are not confirmed yet.
-
 ## Compatibility table
 
-Results on real consoles. If you try it, open an issue or a pull request with
-your result so it can be added.
+Only what has been reported on real consoles. If you try it, open an issue or a
+pull request with your result so it can be added.
 
-| Game | Firmware | Result | Tested by |
-|------|----------|--------|-----------|
-| Pragmata | 13.60 | ✅ Works | [@dsancalm](https://github.com/dsancalm) |
+| Game | Firmware | Versions tested | Result | Tested by |
+|------|----------|-----------------|--------|-----------|
+| Pragmata | 13.60 | v1.0.0, v1.6.2 | ✅ Works | [@dsancalm](https://github.com/dsancalm) |
 
 ## Building
 
@@ -156,11 +155,24 @@ debug one with `-DFORCE120HZ_DEBUG=ON` (use one build directory per variant).
 
 ## Usage
 
-1. Run your kernel exploit and start an `elfldr` listening on port **9021**
-   ([ps5-payload-dev/elfldr](https://github.com/ps5-payload-dev/elfldr)).
-2. Load your `kstuff` as usual.
-3. Send `120hz-force.elf` to the loader (or `120hz-force-debug.elf` to troubleshoot).
-4. Launch a game: it should output at 120 Hz if your TV and the game allow it.
+1. Run your kernel exploit and load your `kstuff` as usual.
+2. Load `120hz-force.elf` (or `120hz-force-debug.elf` to troubleshoot) the way
+   you prefer; both work:
+   - send it to an `elfldr` listening on port **9021**
+     ([ps5-payload-dev/elfldr](https://github.com/ps5-payload-dev/elfldr)), or
+   - launch it with [ps5-payload-manager](https://github.com/itsPLK/ps5-payload-manager).
+3. Launch a game: it should output at 120 Hz if your TV and the game allow it.
+
+Two processes stay running afterwards, and that is normal: `120hz-force.elf`
+(the watcher, see [If ps-patch-system starts later](#if-ps-patch-system-starts-later);
+it has this name in the debug build too) and `patch-server.elf` (the resident
+server that puts the patch into each game). `patch.elf` patches `SceShellCore`
+and exits right away. A process list such as the one of ps5-payload-manager
+shows those two.
+
+Updating from ps5120hz (the old name, v1.4 to v1.6.2) needs no reboot:
+`120hz-force.elf` recognises the old server by its `ps5120hz-srv` mark and
+replaces it, and it stops the old `ps5120hz.elf` watcher.
 
 All notifications of the normal build start with `120hz-force.elf:`. In the debug
 build, the resident payload's ones start with `120hz-force-debug.elf:` and the
@@ -170,6 +182,22 @@ the injected code. Only the debug build writes the event log to
 offsets in that folder (inherited from the original project) to speed up
 relaunches; it is not a log.
 
+## Stopping it
+
+- Close **`120hz-force.elf`** with a process manager that sends SIGTERM (the
+  current ps5-payload-manager does: SIGTERM, and SIGKILL about 1.5 s later).
+  Since v1.6.3 it tells `patch-server.elf` to stop and exits at once; the
+  server finishes the patch it may be applying to a game that is starting
+  (and resumes that game), then exits. The normal build shows `Detenido…` /
+  `Stopped…`; games you open from then on are not forced to 120 Hz.
+- Don't close `patch-server.elf` with SIGKILL (older versions of
+  ps5-payload-manager did) while a game is starting: if it is in the middle of
+  patching that game, the game can freeze, or the whole console can hang. This
+  can't be prevented, because SIGKILL can't be caught. Closing it with SIGTERM
+  is as clean as closing `120hz-force.elf`.
+- To remove it completely, reboot the console: the `SceShellCore` patch stays
+  until then. Without `patch-server.elf` it no longer patches any game.
+
 ## If ps-patch-system is already running
 
 `120hz-force.elf` does not run alongside
@@ -177,17 +205,18 @@ relaunches; it is not a log.
 same functions in `SceShellCore` and in games. So on start-up `120hz-force.elf` checks whether it is
 running and, if it is (or it cannot rule it out), shows a notification and
 exits **without touching anything**. It is shown in both builds (the debug one
-prefixes it with `120hz-force-debug.elf:`) and says what was found. The notices are
-in Spanish and, except for the `patch-web.elf` one, end in "No se aplica nada y se
-cierra." (nothing applied, exiting):
+prefixes it with `120hz-force-debug.elf:`) and says what was found. The notices
+come in Spanish or English (see [Builds](#builds-normal-and-debug)) and, except
+for the `patch-web.elf` one, end in `No se aplica nada y se cierra.` /
+`Nothing is applied and it closes.`:
 
-| What is found | Notice |
+| What is found | Notice (Spanish / English) |
 |---|---|
 | the `patch-web.elf` process (ps-patch-system's web UI; 120hz-force doesn't use it) | the same notice as in [If ps-patch-system starts later](#if-ps-patch-system-starts-later), depending on its 120 Hz setting (since v1.6) |
-| a `patch-server.elf` process **without** 120hz-force's own mark (a thread named `120hz-force-srv` since v1.6.3, `ps5120hz-srv` from v1.4 to v1.6.2) | `ps-patch-system (o ps5120hz <= v1.2) ya está activo (proceso patch-server.elf)…` — ps-patch-system (or ps5120hz <= v1.2) is running |
-| something listening on port **23900** (ps-patch-system's web UI port) | `El puerto 23900 (el de la web de ps-patch-system) ya está en uso: puede ser ps-patch-system u otro programa…` — the port is taken, by ps-patch-system or another program |
-| something listening on **23916** (its server) with no `patch-server.elf` around | the same, for `El puerto 23916…` |
-| one of these checks fails, so it cannot tell | `No se pudo comprobar …` — could not check |
+| a `patch-server.elf` process **without** 120hz-force's own mark (a thread named `120hz-force-srv` since v1.6.3, `ps5120hz-srv` from v1.4 to v1.6.2) | `ps-patch-system (o ps5120hz <= v1.2) ya está activo (proceso patch-server.elf)…` / `ps-patch-system (or ps5120hz <= v1.2) is already running (process patch-server.elf)…` |
+| something listening on port **23900** (ps-patch-system's web UI port) | `El puerto 23900 (el de la web de ps-patch-system) ya está en uso: puede ser ps-patch-system u otro programa…` / `Port 23900 (ps-patch-system's web) is already in use: it may be ps-patch-system or another program…` |
+| something listening on **23916** (its server) with no `patch-server.elf` around | the same, for `El puerto 23916…` / `Port 23916…` |
+| one of these checks fails, so it cannot tell | `No se pudo comprobar …` / `Could not check …` |
 
 The ports are checked in case ps-patch-system runs under another name, e.g.
 inside another HEN that bundles it; since any program could use them, the
@@ -197,9 +226,10 @@ If the notice is about a port in use or a failed check, close the program using
 it or reboot the console and load only `120hz-force.elf`. If it names
 ps-patch-system, you have two options: use ps-patch-system's own 120 Hz
 (the "Patch VideoOut for 120hz" option in its web UI, **off** by default), or
-reboot the console and load only `120hz-force.elf`. Note that versions **up to v1.2** (then called ps5120hz) don't carry the
-mark, so if you loaded one of them in this session, v1.4 takes it for
-ps-patch-system: reboot in that case too.
+reboot the console and load only `120hz-force.elf`. Note that versions **up to
+v1.2** (then called ps5120hz) don't carry the mark, so if you loaded one of them
+in this session, v1.4 and later take it for ps-patch-system: reboot in that case
+too.
 
 ## If ps-patch-system starts later
 
@@ -212,13 +242,14 @@ for 120hz" option of its web UI, read from `/data/user/patches/!_settings.xml`
 (read only; a missing or broken file, or one without the option, counts as off,
 as it does for ps-patch-system):
 
-| Its 120 Hz option | Notice (in Spanish) |
+| Its 120 Hz option | Notice (Spanish / English) |
 |---|---|
-| off | `ps-patch-system se ha activado. 120hz-force se desactiva por seguridad. Si quieres 120 Hz, actívalos en ps-patch-system (ajuste «Patch VideoOut for 120hz»).` — 120hz-force turns off for safety; turn that option on to get 120 Hz |
-| on | `ps-patch-system se ha activado y ya fuerza los 120 Hz. 120hz-force se desactiva para no interferir.` — ps-patch-system already forces 120 Hz; 120hz-force steps aside |
+| off | `ps-patch-system se ha activado. 120hz-force se desactiva por seguridad. Si quieres 120 Hz, actívalos en ps-patch-system (ajuste «Patch VideoOut for 120hz»).` / `ps-patch-system has started. 120hz-force turns itself off for safety. If you want 120 Hz, turn it on in ps-patch-system (setting "Patch VideoOut for 120hz").` |
+| on | `ps-patch-system se ha activado y ya fuerza los 120 Hz. 120hz-force se desactiva para no interferir.` / `ps-patch-system has started and already forces 120 Hz. 120hz-force turns itself off so as not to interfere.` |
 
 It then checks that our server is gone; if it were still running and carries
-our mark, it closes it so ps-patch-system can use its port. Nothing of
+our mark, it closes it so ps-patch-system can use its port (since v1.6.3 with
+SIGTERM, and SIGKILL only if it is still running 5 s later). Nothing of
 ps-patch-system and no running game is touched. If you load 120hz-force again,
 the new watcher replaces the old one (tracked in
 `/data/user/patch_backup/120hz-force-watch.pid`; if that file can't be written,
@@ -237,10 +268,14 @@ both keep running and the notice may show twice).
 - ps-patch-system is detected through its processes and ports. If its server is
   no longer running but left `SceShellCore` patched, it is not detected; reboot
   before loading 120hz-force in that case.
-- (v1.6) If ps-patch-system failed to close our server, 120hz-force closes it. If
-  that happens while the server is patching a game that is starting, that game
+- (v1.6) If ps-patch-system failed to close our server, 120hz-force closes it.
+  Since v1.6.3 the server first gets SIGTERM and finishes the patch in
+  progress; only if it is still running 5 s later does it get SIGKILL. If that
+  SIGKILL lands while the server is patching a game that is starting, that game
   may stay frozen: close it and open it again. ps-patch-system's own kill has
   the same risk.
+- A SIGKILL to `patch-server.elf` while it patches a game can't be made safe;
+  see [Stopping it](#stopping-it).
 
 ## Changes per version
 

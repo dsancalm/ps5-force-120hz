@@ -71,49 +71,53 @@ que te cuentan:
 | **`120hz-force.elf`** | Uso normal (recomendado) | Pocas y sencillas | No escribe ninguno |
 | `120hz-force-debug.elf` | Diagnosticar problemas | Mensajes técnicos detallados | `/data/user/patch_backup/120hz-force.log` |
 
-Mensajes que puede mostrar `120hz-force.elf` (en castellano):
+Desde la v1.6.3, los mensajes de `120hz-force.elf` salen en el idioma de la
+consola si es español (de España o de Latinoamérica) y en inglés si es
+cualquier otro. Los que salen dentro de un juego toman el idioma que tenía la
+consola cuando se metió el parche (al cargarlo, en el de «Sin respuesta»). Los
+mensajes, en castellano / inglés:
 
-- `Activo. 120 Hz forzado en los juegos de PS5.` — al cargarlo, si el
-  parche se instaló bien.
-- `No se pudo activar (¿firmware no compatible?).` — si no se pudo parchear el
-  sistema.
-- Al arrancar cada juego, una sola vez: `120Hz activado en este juego.`
+- `Activo. 120 Hz forzado en los juegos de PS5.` / `Active. 120 Hz forced in
+  PS5 games.` — al cargarlo, si el parche se instaló bien.
+- `No se pudo activar (¿firmware no compatible?).` / `Could not be activated
+  (unsupported firmware?).` — si no se pudo parchear el sistema.
+- Al arrancar cada juego, una sola vez: `120Hz activado en este juego.` /
+  `120Hz on in this game.`
 - `No se pudo activar 120Hz: el sistema no lo admite ahora en este juego (revisa
-  TV, cable y ajustes de video).` — una sola vez por juego, cuando el juego
-  registra sus buffers de vídeo (`sceVideoOutRegisterBuffers`), los 120 Hz siguen
-  sin activarse y el sistema responde que esa salida de vídeo no los admite. Si
-  más tarde se activan, sale también `120Hz activado en este juego.` Si no sale
-  ninguno de los dos, no se pudo activar por otro motivo (un error del sistema al
-  consultarlo o al aplicarlo); la versión debug muestra el motivo.
-- Errores raros: `Sin respuesta, 120Hz no aplicado. Vuelve a cargar el payload.`,
-  `El juego no se pudo reanudar y se ha cerrado.`, `Error interno, el payload se
-  ha detenido.`
-- Un aviso que acaba en `No se aplica nada y se cierra.` — ver
+  TV, cable y ajustes de video).` / `Could not turn on 120Hz: the system does
+  not allow it now in this game (check TV, cable and video settings).` — una
+  sola vez por juego, cuando el juego registra sus buffers de vídeo
+  (`sceVideoOutRegisterBuffers`), los 120 Hz siguen sin activarse y el sistema
+  responde que esa salida de vídeo no los admite. Si más tarde se activan, sale
+  también el aviso de «120Hz activado». Si no sale ninguno de los dos, no se
+  pudo activar por otro motivo (un error del sistema al consultarlo o al
+  aplicarlo); la versión debug muestra el motivo.
+- `Detenido. Los juegos que abras a partir de ahora no se forzarán a 120 Hz.` /
+  `Stopped. Games you open from now on will not be forced to 120 Hz.` — al
+  pararlo, ver [Cómo pararlo](#cómo-pararlo).
+- Errores raros: `Sin respuesta, 120Hz no aplicado. Vuelve a cargar el payload.` /
+  `No response, 120Hz not applied. Load the payload again.`,
+  `El juego no se pudo reanudar y se ha cerrado.` / `The game could not be
+  resumed and was closed.`, `Error interno, el payload se ha detenido.` /
+  `Internal error, the payload has stopped.`
+- Un aviso que acaba en `No se aplica nada y se cierra.` / `Nothing is applied
+  and it closes.` — ver
   [Si ps-patch-system ya está en marcha](#si-ps-patch-system-ya-está-en-marcha).
-- Un aviso que empieza por `ps-patch-system se ha activado` — ver
+- Un aviso que empieza por `ps-patch-system se ha activado` / `ps-patch-system
+  has started` — ver
   [Si ps-patch-system arranca después](#si-ps-patch-system-arranca-después).
 
 Si algo no funciona, carga `120hz-force-debug.elf` en su lugar (no los dos a la
 vez) y adjunta el log al abrir un *issue*.
 
-## Firmwares soportados
-
-Heredados de ps-patch-system:
-
-- **PS5 3.00 – 12.70**: confirmados por el proyecto original.
-
-El código incluye además offsets para firmwares más nuevos (13.xx). Se ha
-probado con éxito en **13.60** (ver la tabla de compatibilidad); el resto de
-firmwares 13.xx no están confirmados todavía.
-
 ## Tabla de compatibilidad
 
-Resultados en consolas reales. Si lo pruebas, abre un *issue* o un *pull
-request* con tu resultado para añadirlo.
+Solo lo que se ha reportado en consolas reales. Si lo pruebas, abre un *issue*
+o un *pull request* con tu resultado para añadirlo.
 
-| Juego | Firmware | Resultado | Probado por |
-|-------|----------|-----------|-------------|
-| Pragmata | 13.60 | ✅ Funciona | [@dsancalm](https://github.com/dsancalm) |
+| Juego | Firmware | Versiones probadas | Resultado | Probado por |
+|-------|----------|--------------------|-----------|-------------|
+| Pragmata | 13.60 | v1.0.0, v1.6.2 | ✅ Funciona | [@dsancalm](https://github.com/dsancalm) |
 
 ## Compilar
 
@@ -155,11 +159,24 @@ cada una). `host/shellcode_build.sh` genera el *shellcode* de ambas en
 
 ## Uso
 
-1. Ejecuta tu exploit de kernel y arranca un `elfldr` escuchando en el puerto
-   **9021** ([ps5-payload-dev/elfldr](https://github.com/ps5-payload-dev/elfldr)).
-2. Carga tu `kstuff` como de costumbre.
-3. Envía `120hz-force.elf` al loader (o `120hz-force-debug.elf` para diagnosticar).
-4. Lanza un juego: debería salir a 120 Hz si tu televisor y el juego lo permiten.
+1. Ejecuta tu exploit de kernel y carga tu `kstuff` como de costumbre.
+2. Carga `120hz-force.elf` (o `120hz-force-debug.elf` para diagnosticar) como
+   prefieras; valen las dos vías:
+   - envíalo a un `elfldr` escuchando en el puerto **9021**
+     ([ps5-payload-dev/elfldr](https://github.com/ps5-payload-dev/elfldr)), o
+   - lánzalo con [ps5-payload-manager](https://github.com/itsPLK/ps5-payload-manager).
+3. Lanza un juego: debería salir a 120 Hz si tu televisor y el juego lo permiten.
+
+Después quedan dos procesos en marcha, y es normal: `120hz-force.elf` (el
+vigilante, ver [Si ps-patch-system arranca después](#si-ps-patch-system-arranca-después);
+se llama así también en la versión debug) y `patch-server.elf` (el servidor
+residente que mete el parche en cada juego). `patch.elf` parchea
+`SceShellCore` y termina enseguida. Una lista de procesos como la de
+ps5-payload-manager muestra esos dos.
+
+Actualizar desde ps5120hz (el nombre anterior, de la v1.4 a la v1.6.2) no
+necesita reiniciar: `120hz-force.elf` reconoce el servidor antiguo por su marca
+`ps5120hz-srv` y lo sustituye, y cierra el vigilante antiguo `ps5120hz.elf`.
 
 Las notificaciones de la versión normal empiezan todas por `120hz-force.elf:`. En
 la debug, las del payload residente empiezan por `120hz-force-debug.elf:` y las
@@ -169,6 +186,23 @@ de eventos en `/data/user/patch_backup/120hz-force.log`. En esa carpeta ambas
 versiones guardan una pequeña caché de offsets parcheados (heredado del
 proyecto original) para acelerar relanzamientos; no es un log.
 
+## Cómo pararlo
+
+- Cierra **`120hz-force.elf`** con un gestor de procesos que mande SIGTERM (el
+  ps5-payload-manager actual lo hace: SIGTERM y, unos 1,5 s después, SIGKILL).
+  Desde la v1.6.3 le dice a `patch-server.elf` que pare y termina enseguida; el
+  servidor acaba el parche que pudiera estar metiendo en un juego que arranca
+  (y reanuda ese juego) y después termina. La versión normal muestra
+  `Detenido…` / `Stopped…`; los juegos que abras a partir de entonces no se
+  fuerzan a 120 Hz.
+- No cierres `patch-server.elf` con SIGKILL (lo hacían versiones antiguas de
+  ps5-payload-manager) mientras arranca un juego: si está a mitad de parchearlo,
+  el juego puede quedarse colgado, o la consola entera. Esto no se puede
+  evitar, porque SIGKILL no se puede capturar. Cerrarlo con SIGTERM es igual
+  de limpio que cerrar `120hz-force.elf`.
+- Para quitarlo del todo, reinicia la consola: el parche de `SceShellCore` se
+  queda hasta entonces. Sin `patch-server.elf` ya no parchea ningún juego.
+
 ## Si ps-patch-system ya está en marcha
 
 `120hz-force.elf` no convive con
@@ -176,16 +210,17 @@ proyecto original) para acelerar relanzamientos; no es un log.
 enganchan las mismas funciones de `SceShellCore` y de los juegos. Por eso, al arrancar,
 `120hz-force.elf` comprueba si está activo y, si lo está (o no puede descartarlo),
 muestra una notificación y se cierra **sin tocar nada**. Sale en las dos
-variantes (en la debug empieza por `120hz-force-debug.elf:`) y dice qué ha
+variantes (en la debug empieza por `120hz-force-debug.elf:`), en castellano o
+en inglés (ver [Versiones](#versiones-normal-y-debug)), y dice qué ha
 encontrado:
 
-| Qué encuentra | Aviso (tras `120hz-force.elf: `) |
+| Qué encuentra | Aviso (tras `120hz-force.elf: `), castellano / inglés |
 |---|---|
 | el proceso `patch-web.elf` (la web de ps-patch-system; 120hz-force no la usa) | el mismo aviso que en [Si ps-patch-system arranca después](#si-ps-patch-system-arranca-después), según su ajuste de 120 Hz (desde la v1.6) |
-| un proceso `patch-server.elf` **sin** la marca propia de 120hz-force (un hilo llamado `120hz-force-srv` desde la v1.6.3, `ps5120hz-srv` de la v1.4 a la v1.6.2) | `ps-patch-system (o ps5120hz <= v1.2) ya está activo (proceso patch-server.elf). No se aplica nada y se cierra.` |
-| algo escuchando en el puerto **23900** (el de la web de ps-patch-system) | `El puerto 23900 (el de la web de ps-patch-system) ya está en uso: puede ser ps-patch-system u otro programa. No se aplica nada y se cierra.` |
-| algo escuchando en el **23916** (su servidor) sin que haya un `patch-server.elf` | igual, con `El puerto 23916 (el del servidor de ps-patch-system)…` |
-| una de esas comprobaciones falla y no se puede saber | `No se pudo comprobar … No se aplica nada y se cierra.` |
+| un proceso `patch-server.elf` **sin** la marca propia de 120hz-force (un hilo llamado `120hz-force-srv` desde la v1.6.3, `ps5120hz-srv` de la v1.4 a la v1.6.2) | `ps-patch-system (o ps5120hz <= v1.2) ya está activo (proceso patch-server.elf). No se aplica nada y se cierra.` / `ps-patch-system (or ps5120hz <= v1.2) is already running (process patch-server.elf). Nothing is applied and it closes.` |
+| algo escuchando en el puerto **23900** (el de la web de ps-patch-system) | `El puerto 23900 (el de la web de ps-patch-system) ya está en uso: puede ser ps-patch-system u otro programa. No se aplica nada y se cierra.` / `Port 23900 (ps-patch-system's web) is already in use: it may be ps-patch-system or another program. Nothing is applied and it closes.` |
+| algo escuchando en el **23916** (su servidor) sin que haya un `patch-server.elf` | igual, con `El puerto 23916 (el del servidor de ps-patch-system)…` / `Port 23916 (ps-patch-system's server)…` |
+| una de esas comprobaciones falla y no se puede saber | `No se pudo comprobar … No se aplica nada y se cierra.` / `Could not check … Nothing is applied and it closes.` |
 
 Los puertos se miran por si ps-patch-system corre con otro nombre, por ejemplo
 dentro de otro HEN que lo incluya; como cualquier programa podría usarlos, en
@@ -196,9 +231,10 @@ programa que lo use o reinicia la consola y carga solo `120hz-force.elf`. Si hab
 de ps-patch-system, tienes dos opciones: usar el 120 Hz del propio
 ps-patch-system (la opción «Patch VideoOut for 120hz» de su web, que viene
 **desactivada** por defecto), o reiniciar la consola y cargar solo
-`120hz-force.elf`. Ten en cuenta que las versiones **hasta la v1.2** (entonces ps5120hz)
-no llevan la marca, así que si cargaste una de ellas en esta sesión, la v1.4
-la toma por ps-patch-system: reinicia también en ese caso.
+`120hz-force.elf`. Ten en cuenta que las versiones **hasta la v1.2** (entonces
+ps5120hz) no llevan la marca, así que si cargaste una de ellas en esta sesión,
+la v1.4 y las siguientes la toman por ps-patch-system: reinicia también en ese
+caso.
 
 ## Si ps-patch-system arranca después
 
@@ -211,13 +247,14 @@ VideoOut for 120hz» de su web, que se lee de `/data/user/patches/!_settings.xml
 (solo lectura; si el fichero falta, está roto o no tiene la opción, cuenta como
 desactivada, igual que para ps-patch-system):
 
-| Su opción de 120 Hz | Aviso (tras `120hz-force.elf: `) |
+| Su opción de 120 Hz | Aviso (tras `120hz-force.elf: `), castellano / inglés |
 |---|---|
-| desactivada | `ps-patch-system se ha activado. 120hz-force se desactiva por seguridad. Si quieres 120 Hz, actívalos en ps-patch-system (ajuste «Patch VideoOut for 120hz»).` |
-| activada | `ps-patch-system se ha activado y ya fuerza los 120 Hz. 120hz-force se desactiva para no interferir.` |
+| desactivada | `ps-patch-system se ha activado. 120hz-force se desactiva por seguridad. Si quieres 120 Hz, actívalos en ps-patch-system (ajuste «Patch VideoOut for 120hz»).` / `ps-patch-system has started. 120hz-force turns itself off for safety. If you want 120 Hz, turn it on in ps-patch-system (setting "Patch VideoOut for 120hz").` |
+| activada | `ps-patch-system se ha activado y ya fuerza los 120 Hz. 120hz-force se desactiva para no interferir.` / `ps-patch-system has started and already forces 120 Hz. 120hz-force turns itself off so as not to interfere.` |
 
 Después comprueba que nuestro servidor ya no está; si siguiera vivo y lleva
-nuestra marca, lo cierra para que ps-patch-system pueda usar su puerto. No
+nuestra marca, lo cierra para que ps-patch-system pueda usar su puerto (desde
+la v1.6.3 con SIGTERM, y con SIGKILL solo si sigue vivo 5 s después). No
 toca nada de ps-patch-system ni de los juegos abiertos. Si cargas 120hz-force otra
 vez, el vigilante nuevo sustituye al anterior (se apunta en
 `/data/user/patch_backup/120hz-force-watch.pid`; si ese fichero no se puede
@@ -236,10 +273,14 @@ escribir, siguen los dos y el aviso podría salir dos veces).
 - La detección de ps-patch-system se basa en sus procesos y puertos. Si su
   servidor ya no está en marcha pero dejó `SceShellCore` parcheado, no se
   detecta; en ese caso reinicia antes de cargar 120hz-force.
-- (v1.6) Si ps-patch-system no consiguiera cerrar nuestro servidor, 120hz-force lo
-  cierra. Si eso coincide con el momento en que el servidor está parcheando un
-  juego que arranca, ese juego podría quedarse parado: ciérralo y vuelve a
-  abrirlo. ps-patch-system tiene el mismo riesgo al cerrarlo.
+- (v1.6) Si ps-patch-system no consiguiera cerrar nuestro servidor, 120hz-force
+  lo cierra. Desde la v1.6.3 el servidor recibe primero SIGTERM y acaba el
+  parche en curso; solo si sigue vivo 5 s después recibe SIGKILL. Si ese
+  SIGKILL coincide con el momento en que el servidor está parcheando un juego
+  que arranca, ese juego podría quedarse parado: ciérralo y vuelve a abrirlo.
+  ps-patch-system tiene el mismo riesgo al cerrarlo.
+- Un SIGKILL a `patch-server.elf` mientras parchea un juego no se puede hacer
+  seguro; ver [Cómo pararlo](#cómo-pararlo).
 
 ## Cambios por versión
 

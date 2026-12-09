@@ -24,3 +24,7 @@ g++ -std=c++17 -Wall -Werror '-D__FUNCSIG__="test"' \
 out="${TMPDIR:-/tmp}/ps4_title_test"
 g++ -std=c++17 -Wall -Werror tests/ps4_title_test.cpp -o "$out"
 "$out"
+
+out="${TMPDIR:-/tmp}/lang_test"
+g++ -std=c++17 -Wall -Werror tests/lang_test.cpp -o "$out"
+"$out"

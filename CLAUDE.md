@@ -27,7 +27,8 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
 
 - `120hz-force/`: lanzador desplegable (`120hz-force.elf`). Lanza `patch.elf` y
   `patch-server.elf` con el elfldr de Prospero, detecta ps-patch-system y queda
-  vigilando (`pps_watch.*`).
+  vigilando (`pps_watch.*`). Con SIGTERM manda SIGTERM a nuestros servidores y
+  sale enseguida.
 - `patch/`: instala el hook en `SceShellCore` (onNewProcess y GetAppInfo/HFR).
 - `patch-server/`: servidor residente que recibe los juegos nuevos e inyecta el
   hook de VideoOut.
@@ -37,7 +38,7 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
 - `shared/`: librería común (proc, memoria, notificaciones, log, símbolos).
 - `extern/`: submódulos `prospero-elfldr` (GPLv3: submódulo para no copiar su
   fuente, pero se enlaza en el ELF) y `pugixml`.
-- `tests/`: tests en el PC de la lógica de detección (`tests/run.sh`).
+- `tests/`: tests en el PC de la lógica de detección y del idioma (`tests/run.sh`).
 - `cmake/`, `build.sh`, `.github/workflows/build.yml`.
 
 ## Compilar y probar
@@ -64,8 +65,17 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
 
 ## Variantes, logs y notificaciones
 
-- `120hz-force.elf` (por defecto, define `FORCE120HZ_RELEASE`): avisos cortos en
-  castellano con `notify_release()`, sin fichero de log.
+- `120hz-force.elf` (por defecto, define `FORCE120HZ_RELEASE`): avisos cortos con
+  `notify_release()`, sin fichero de log.
+- Avisos para el usuario en el idioma de la consola: castellano si es español
+  (3 o 20), inglés con cualquier otro valor o si no se puede leer
+  (`shared/lang.h`: `L10N(es, en)`). Todo aviso nuevo lleva los dos textos. Los
+  técnicos (debug, `evlog`) van en inglés.
+- El shellcode no puede llamar a SystemService: su idioma es el stub de valor
+  `shellcode_lang` (`movabs rax, -1` + `ret`) de los preludes de SceShellCore y de
+  VideoOut, que `patch.elf` y `patch-server` escriben antes de copiar el
+  shellcode (`L10N_BY(shellcode_lang(), es, en)`); sin escribir (-1) es inglés.
+  No meter stubs antes de `__export_handshake` en el prelude de `build_usercode`.
 - `120hz-force-debug.elf` (`-DFORCE120HZ_DEBUG=ON`): avisos técnicos y log en
   `patch_backup/120hz-force.log` (`shared/evlog.h`). Un directorio de build por
   variante.
@@ -87,7 +97,12 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   (`"ps5120hz-srv"`, v1.4–v1.6.2, cuando se llamaba ps5120hz): no cambiarla.
 - Si ps-patch-system está activo o arranca después, 120hz-force avisa y se
   desactiva; no conviven, porque los dos inyectan en el mismo sitio.
-- El vigilante solo mata procesos `patch-server.elf` que tienen la marca propia.
+- El vigilante solo para procesos `patch-server.elf` que tienen la marca propia.
+- Cierre limpio: el servidor hace cada parche entero (de la primera lectura del
+  juego a su SIGCONT) con `g_prx_load_patch_mtx` tomado, y con SIGTERM sale por
+  `exit_when_idle()` con ese mutex tomado. Toda lectura o escritura nueva en
+  otro proceso va bajo ese mutex. Para cerrar un servidor: SIGTERM, y SIGKILL
+  solo si sigue vivo tras la espera (`kill_last_pid`, `stop_own_server`).
 
 ## Versiones y releases
 

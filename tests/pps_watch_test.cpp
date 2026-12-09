@@ -74,6 +74,38 @@ static void test_notice(void)
     EXPECT(strstr(on, "ya fuerza los 120 Hz") != 0, "with the setting on, the notice says ps-patch-system already does it");
     // shared/notify.c prefixes PAYLOAD_NAME ": " into a 1024-byte message
     EXPECT(strlen(off) < 900 && strlen(on) < 900, "notices must fit a PS5 notification");
+
+    // v1.6.3: any other language, or one that could not be read, gets English
+    const int english[] = {1, LANG_ID_UNKNOWN};
+    for (const int lang : english)
+    {
+        const char* en_off = pps_notice(PPS_120HZ_OFF, lang);
+        const char* en_on = pps_notice(PPS_120HZ_ON, lang);
+        EXPECT(strstr(en_off, "for safety") != 0 && strstr(en_off, "Patch VideoOut for 120hz") != 0,
+               "the English notice with the setting off says the same: off for safety, and the setting to turn on");
+        EXPECT(strstr(en_on, "already forces 120 Hz") != 0, "the English notice with the setting on says ps-patch-system already does it");
+        EXPECT(strlen(en_off) < 900 && strlen(en_on) < 900, "English notices must fit a PS5 notification too");
+    }
+    EXPECT(strcmp(pps_notice(PPS_120HZ_OFF, LANG_ID_SPANISH_LA), off) == 0,
+           "Latin American Spanish consoles get the Spanish notice");
+}
+
+static void test_own_server_mark(void)
+{
+    // ki_tdname is TDNAMLEN + 1 = 17 bytes, NUL-terminated
+    const size_t n = 17;
+    EXPECT(sizeof(OWN_SERVER_MARK) <= n && sizeof(OLD_OWN_SERVER_MARK) <= n,
+           "a mark longer than TDNAMLEN is cut in ki_tdname and never matches");
+    EXPECT(pps_is_own_server_mark(OWN_SERVER_MARK, n), "our server's listener thread is ours");
+    EXPECT(strcmp(OLD_OWN_SERVER_MARK, "ps5120hz-srv") == 0,
+           "the old mark is the one v1.4 to v1.6.2 shipped: changing it makes their servers look like ps-patch-system's");
+    EXPECT(pps_is_own_server_mark("ps5120hz-srv", n),
+           "a server of v1.4 to v1.6.2 is ours, so updating needs no reboot");
+    EXPECT(!pps_is_own_server_mark("patch-server.elf", n),
+           "the main thread name, which ps-patch-system's server has too, is not our mark");
+    EXPECT(!pps_is_own_server_mark("", n), "a thread without a name is not our mark");
+    EXPECT(!pps_is_own_server_mark("120hz-force-sr", n) && !pps_is_own_server_mark("ps5120hz-srv2", n),
+           "only the exact mark counts, not a prefix or a longer name");
 }
 
 static void test_own_server_action(void)
@@ -98,6 +130,7 @@ int main(void)
     }
     test_read_setting();
     test_notice();
+    test_own_server_mark();
     test_own_server_action();
     char cmd[300];
     snprintf(cmd, sizeof(cmd), "rm -rf '%s'", dir);
