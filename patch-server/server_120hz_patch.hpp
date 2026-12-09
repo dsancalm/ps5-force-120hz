@@ -53,8 +53,8 @@ struct patch_120hz_context
     uintptr_t codebase;
 
     void apply_videoout_hooks();
-    void upload_symbols();
-    void run_120hz_videoout_patch();
+    bool upload_symbols();
+    bool run_120hz_videoout_patch();
 };
 }  // namespace patch_120hz
 

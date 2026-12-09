@@ -37,6 +37,8 @@
 #include <pthread.h>
 #include <pthread_np.h>
 
+#include <mutex>
+
 #include "../shared/my_assert.h"
 #include "../shared/evlog.h"
 #include "../shared/proc.h"
@@ -114,29 +116,44 @@ struct dynlib_list
 #endif
 };
 #if defined(__PROSPERO__)
+/**
+ * v1.6.1: the 120Hz hook goes into each process once, marked with "#hfr" in that
+ * pid's registry entry (it was one flag for every process). A failed try is not
+ * marked, so the next module load of that process tries again.
+ **/
 static void do_120hz_patch(const pid_t pid, dynlib_list& info_list, patch_120hz::patch_120hz_context& hfr)
 {
-    if (!g_patch_registry.m_hfr_patched)
+    constexpr auto hfr_h = sid("#hfr");
+    // hfr.m_videoout: already tried in this run_prx_load_patch
+    if (hfr.m_videoout || g_patch_registry.is_patched(pid, 1, hfr_h))
     {
-        constexpr auto videoOut_h = sid("libSceVideoOut.sprx");
-        const uint32_t videoOut_m = g_patch_registry.find_module(pid, videoOut_h);
-        if (videoOut_m && !hfr.m_vo_handle)
+        return;
+    }
+    constexpr auto videoOut_h = sid("libSceVideoOut.sprx");
+    const uint32_t videoOut_m = g_patch_registry.find_module(pid, videoOut_h);
+    if (videoOut_m)
+    {
+        kernel_dynlib_info2(pid, videoOut_m, &info_list.videoout);
+        hfr.m_videoout = &info_list.videoout;
+        hfr.m_vo_handle = (uint32_t)hfr.m_videoout->obj.handle;
+        if (hfr.run_120hz_videoout_patch())
         {
-            kernel_dynlib_info2(pid, videoOut_m, &info_list.videoout);
-            hfr.m_videoout = &info_list.videoout;
-            hfr.m_vo_handle = (uint32_t)hfr.m_videoout->obj.handle;
-        }
-        if (hfr.m_videoout)
-        {
-            hfr.run_120hz_videoout_patch();
-            g_patch_registry.m_hfr_patched = true;
+            g_patch_registry.mark_patched(pid, 1, hfr_h);
         }
     }
 }
 #endif
 
+/**
+ * Runs on the server thread (new process) and on the main thread (module-load
+ * signal), maybe for the same game at once: one at a time, so a process gets the
+ * 120Hz hook once and two threads never write into it together.
+ **/
+static std::mutex g_prx_load_patch_mtx;
+
 static void run_prx_load_patch(const client_data& read_client)
 {
+    std::lock_guard<std::mutex> lock(g_prx_load_patch_mtx);
     uint32_t modules[256] = {};
     dynlib_list info_list = {};
     const int rf = kernel_dynlib_info2(read_client.clientPid, 0, &info_list.first);
@@ -244,6 +261,11 @@ void run_elf_user_patch(client_data& read_client)
         {
             // v1.5: PS4 titles are left alone, no hook and no 120Hz video-out patch
             evlog("%s is a PS4 title, not patching", appinfo.title_id);
+        }
+        else if (strncmp(appinfo.title_id, "NPXS", 4) == 0)
+        {
+            // v1.6.1: system apps are not games; leave them alone, so no "120Hz activado" in them
+            evlog("%s is a system app, not patching", appinfo.title_id);
         }
         else if (!is_forbidden_app(name_hash) && !is_forbidden_titleid(id_hash))
         {

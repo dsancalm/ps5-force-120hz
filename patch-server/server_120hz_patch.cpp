@@ -53,7 +53,7 @@ void patch_120hz::patch_120hz_context::apply_videoout_hooks()
     notify(__FUNCSIG__ ": finalize");
 }
 
-void patch_120hz::patch_120hz_context::upload_symbols()
+bool patch_120hz::patch_120hz_context::upload_symbols()
 {
     codebase = m_videoout->obj.eh_frame;
     uint8_t code_copy[sizeof(shellcode)];
@@ -100,18 +100,26 @@ void patch_120hz::patch_120hz_context::upload_symbols()
     else
     {
         printf("failed to upload %d usual_symlist\n", sym_r);
-        return;
+        return false;
     }
     debugf("codebase: %lx\n", codebase);
-    userland_copyin(m_pid, code_copy, codebase, sizeof(code_copy));
+    return userland_copyin(m_pid, code_copy, codebase, sizeof(code_copy)) == 0;
 }
 
-void patch_120hz::patch_120hz_context::run_120hz_videoout_patch()
+/**
+ * Returns false, with the game's imports untouched, if the shellcode could not be
+ * written: pointing them at eh_frame without it would crash the game.
+ **/
+bool patch_120hz::patch_120hz_context::run_120hz_videoout_patch()
 {
     const int pid = m_pid;
     const int kMaxProt = (PROT_EXEC | PROT_READ | PROT_WRITE);
     func_ret(kernel_mprotect(pid, m_videoout->obj.mapbase, m_videoout->obj.mapsize, kMaxProt));
-    upload_symbols();
+    if (!upload_symbols())
+    {
+        return false;
+    }
     apply_videoout_hooks();
+    return true;
 }
 #endif

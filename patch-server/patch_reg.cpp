@@ -51,9 +51,6 @@ void PatchRegistry::remove_stale_pids()
         {
             printf("Removing stale pid %d\n", it->first);
             it = patched.erase(it);
-#if defined(__PROSPERO__)
-            m_hfr_patched = false;
-#endif
         }
         else
         {
