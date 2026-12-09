@@ -14,9 +14,9 @@ one it will be published under, for the version in progress).
 ### v1.6.5 — 9 dic
 - Commits: `75e112c` (título de la release solo con la versión,
   `RELEASE_NOTES.md` corto y sus reglas en CLAUDE.md), `4ff86f2` (notas del
-  proyecto en CLAUDE.md), un commit con este CHANGELOG y otro con los arreglos
-  de la verificación (sin repetir el README en CLAUDE.md). Sin cambios de
-  código.
+  proyecto en CLAUDE.md), `a08395f` (este CHANGELOG), `9227b97` (arreglos de
+  la verificación: sin repetir el README en CLAUDE.md) y un último commit de la
+  segunda verificación. Sin cambios de código.
 - El workflow crea la release con `--title "$TAG"`. `RELEASE_NOTES.md` solo
   lleva «What's new» y el enlace «How to install» a `README.md#usage`, y
   debajo «Novedades» y «Cómo instalar» a `README.es.md#uso`.
@@ -149,8 +149,9 @@ one it will be published under, for the version in progress).
 ### v1.6.5 — Dec 9
 - Commits: `75e112c` (release title is just the version, short
   `RELEASE_NOTES.md` and its rules in CLAUDE.md), `4ff86f2` (project notes in
-  CLAUDE.md), a commit with this CHANGELOG and another with the verification
-  fixes (CLAUDE.md no longer repeats the README). No code changes.
+  CLAUDE.md), `a08395f` (this CHANGELOG), `9227b97` (verification fixes:
+  CLAUDE.md no longer repeats the README) and a last commit from the second
+  verification. No code changes.
 - The workflow creates the release with `--title "$TAG"`. `RELEASE_NOTES.md`
   only has "What's new" and the "How to install" link to `README.md#usage`,
   and below "Novedades" and "Cómo instalar" to `README.es.md#uso`.

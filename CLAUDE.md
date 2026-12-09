@@ -113,10 +113,10 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
 
 ## ps-patch-system (upstream), para la detección
 
-Además de lo que cuenta el README:
+Además de lo que cuenta el README (sacado del código de upstream en la
+investigación de la v1.6; aquí no está ese código para comprobarlo):
 
-- Su bundle siempre deja residente `patch-web.elf`, y su servidor usa nuestro
-  mismo nombre (`patch-server.elf`) y puerto (23916).
+- Su bundle siempre deja residente `patch-web.elf`.
 - Su hook de HFR/VRR en `SceShellCore` está siempre activo; solo el de VideoOut
   depende de `apply_120hz_videoout`, que su `patch-server` relee en cada juego.
 - Al arrancar, su `patch-server` hace `kill_last_pid("patch-server.elf")` y se
@@ -162,7 +162,7 @@ Además de lo que cuenta el README:
 - No reescribir historial ni mover tags publicados: los arreglos van en commits
   nuevos.
 
-## Flujo de trabajo (pedido por Dioni)
+## Flujo de trabajo (pedido por el dueño del repo)
 
 - Antes de publicar una versión, un verificador Opus con contexto fresco revisa
   que cumple lo pedido; hace falta un 95 % o más. Lo que encuentre se arregla en
@@ -182,8 +182,6 @@ Además de lo que cuenta el README:
   workflow, con `main` ya en el commit de la versión (gh crea el tag en el
   servidor):
   `echo '{"ref":"main","inputs":{"version":"vX.Y.Z"}}' | gh api -X POST repos/dsancalm/ps5-force-120hz/actions/workflows/build.yml/dispatches --input -`
-- Borrar tags, ramas o releases viejas lo hace Dioni a mano. Quedan las
-  prereleases `build-4` y `build-5` y las ramas de versiones ya publicadas
-  (`v1.4.1`, `v1.6`, `claude/*`).
+- Borrar tags, ramas o releases viejas lo hace el dueño del repo a mano.
 - El repo es público para que GitHub Actions sea gratis: con el repo privado,
   Actions no arrancaba por el límite de gasto de la cuenta.
