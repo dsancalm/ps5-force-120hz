@@ -530,13 +530,7 @@ jmp rax
 usleep:
 movabs rax, -1
 jmp rax
-fopen:
-movabs rax, -1
-jmp rax
 fwrite:
-movabs rax, -1
-jmp rax
-fclose:
 movabs rax, -1
 jmp rax
 stat:
@@ -561,9 +555,6 @@ perror:
 movabs rax, -1
 jmp rax
 sceKernelGetProcessName:
-movabs rax, -1
-jmp rax
-fgets:
 movabs rax, -1
 jmp rax
 __export_GetAppInfoHook:

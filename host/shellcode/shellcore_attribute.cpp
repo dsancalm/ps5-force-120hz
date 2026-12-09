@@ -1,6 +1,4 @@
-#include "../../shared/path.h"
 #include "../../shared/macro.h"
-#include "../../shared/match.h"
 #include "../../shared/notify.h"
 
 #include <stdio.h>
@@ -83,28 +81,9 @@ static uintptr_t get_ps5_attr()
     }
 }
 
-static uintptr_t get_ps4_attr()
+static attr& get_attr_field(const uintptr_t pInfoAddr)
 {
-    return 0x19c;
-}
-
-static attr& get_attr_field(const uintptr_t pInfoAddr, const int platform)
-{
-    return platform == is_ps4 ? *(attr*)(pInfoAddr + get_ps4_attr()) : *(attr*)(pInfoAddr + get_ps5_attr());
-}
-
-static void checkPS4Pro(const char* title_id, ATTRIBUTE& attr, const int v)
-{
-    const int disable_ps4_pro = match_line_in_file(BASE_PATH "/disable_ps4_pro.txt", title_id);
-    dprintf("attr.all: 0x%08x\n", attr.v);
-    dprintf("attr.kPS4Pro: %d\n", attr.kPS4Pro);
-    if (attr.kPS4Pro && disable_ps4_pro == 1)
-    {
-        unotify("%s wanted to disable PS4 Pro support\n", title_id);
-        dprintf("before attr.all 0x%08x\n", attr.v);
-        attr.kPS4Pro = false;
-        dprintf("after attr.all 0x%08x\n", attr.v);
-    }
+    return *(attr*)(pInfoAddr + get_ps5_attr());
 }
 
 static void enableHFR(const char* title_id, ATTRIBUTE3& a3)
@@ -126,20 +105,6 @@ static void enableHFR(const char* title_id, ATTRIBUTE3& a3)
 
 extern "C"
 {
-int __export_PS4_GetAppInfoHook(const char* title_id, const void* param_2, uintptr_t pInfo)
-{
-    printf(FILE_FUNC_LINE ": (%p,%p,%lx)\n", title_id, param_2, pInfo);
-    const int r = __export_GetAppInfoHook(title_id, param_2, (void*)pInfo);
-    if (!pInfo || !title_id)
-    {
-        return r;
-    }
-    const int p = is_ps4;
-    attr& attr_f = get_attr_field(pInfo, p);
-    checkPS4Pro(title_id, attr_f.ATTRIBUTE, p);
-    return r;
-}
-
 int __export_PS5_GetAppInfoHook(const char* title_id, const void* param_2, uintptr_t pInfo)
 {
     printf(FILE_FUNC_LINE ": (%p,%p,%lx)\n", title_id, param_2, pInfo);
@@ -148,9 +113,7 @@ int __export_PS5_GetAppInfoHook(const char* title_id, const void* param_2, uintp
     {
         return r;
     }
-    const int p = is_ps5;
-    attr& attr_f = get_attr_field(pInfo, p);
-    checkPS4Pro(title_id, attr_f.ATTRIBUTE, p);
+    attr& attr_f = get_attr_field(pInfo);
     enableHFR(title_id, attr_f.ATTRIBUTE3);
     return r;
 }
@@ -162,9 +125,7 @@ int __export_PS5_GetAppInfoHook2(const char* title_id, const void* param_2, cons
     {
         return r;
     }
-    const int p = is_ps5;
-    attr& attr_f = get_attr_field(pInfo, p);
-    checkPS4Pro(title_id, attr_f.ATTRIBUTE, p);
+    attr& attr_f = get_attr_field(pInfo);
     enableHFR(title_id, attr_f.ATTRIBUTE3);
     return r;
 }

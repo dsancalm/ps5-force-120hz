@@ -32,8 +32,6 @@
 #include <signal.h>
 #include <sys/signal.h>
 
-extern bool is_ps4;
-
 // set by patchShellcore(): true only when every 120Hz hook was installed
 bool g_shellcore_patched = false;
 static bool patch_failed = false;
@@ -84,17 +82,10 @@ static void patchAppTimeoutForMonitoredProcs(const dynlib_info* obj, const pid_t
 
 static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj, const pid_t pid)
 {
-    if (!is_ps4)
-    {
-        patchAppTimeoutForMonitoredProcs(obj, pid);
-    }
+    patchAppTimeoutForMonitoredProcs(obj, pid);
     const uintptr_t codebase = frame->frame_start;
     const uintptr_t mapbase = obj->obj.mapbase;
     const size_t mapsize = obj->obj.mapsize;
-
-    static const struct pattern_entry ps4_patterns[] = {
-        {"55 48 89 e5 41 57 41 56 41 55 41 54 53 48 83 ec 18 49 89 ? bf 18 00 00 00"},
-    };
 
     static const struct pattern_entry ps5_patterns[] = {
         {"55 48 89 e5 41 57 41 56 41 55 41 54 53 48 83 ec 18 49 89 ? bf 18 00 00 00 49 89 d6 49 89 f5"},              // 4.00 - 10.00
@@ -102,8 +93,8 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
         {"55 48 89 e5 41 57 41 56 41 55 41 54 53 48 83 ec 18 49 89 fd bf 18 00 00 00 49 89 d6 49 89 f4 e8 ? ? ? ?"},  // 12.00+
     };
 
-    const struct pattern_entry* patterns = is_ps4 ? ps4_patterns : ps5_patterns;
-    const size_t pattern_count = is_ps4 ? _countof(ps4_patterns) : _countof(ps5_patterns);
+    const struct pattern_entry* patterns = ps5_patterns;
+    const size_t pattern_count = _countof(ps5_patterns);
 
     uintptr_t original_newproc = 0;
     for (size_t idx = 0; idx < pattern_count; idx++)
@@ -136,7 +127,7 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
         }
         else
         {
-            pOriginalNewProc = pid_chunk_scan_data(pid, is_ps4 ? obj->obj.unknown1 : mapbase, is_ps4 ? obj->obj.unknown1size : mapsize, &original_newproc, sizeof(original_newproc), patoffset);
+            pOriginalNewProc = pid_chunk_scan_data(pid, mapbase, mapsize, &original_newproc, sizeof(original_newproc), patoffset);
         }
         debugf("pOriginalNewProc %lx\n", pOriginalNewProc);
         uint8_t code_copy[sizeof(shellcode)];
@@ -155,8 +146,6 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
                 sym(kill, 0x2001),
                 sym(puts, 0x2),
                 sym(usleep, 0x2001),
-                sym(fopen, 0x2),
-                sym(fclose, 0x2),
                 sym(fwrite, 0x2),
                 sym(stat, 0x2001),
                 sym(memset, 0x2),
@@ -173,7 +162,6 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
                 sym(recv, 0x2001),
                 sym(send, 0x2001),
                 sym(__inet_pton, 0x2001),
-                sym(fgets, 0x2),  // for getAppInfo patch
                 sym(__error, 0x2001),
                 sym(strerror, 0x2),
                 sym(strncpy, 0x2),
@@ -232,10 +220,6 @@ static void patchGetAppInfoSfo(patch_frame_context* frame, const dynlib_info* ob
     make_backup_buf(sfo_backup, 5);
 
     struct sfo_pattern_entry { const char* pattern; size_t offset; bool four_args; };
-    static const struct sfo_pattern_entry ps4_patterns[] = {
-        {"49 8b 76 10 48 8b 55 ? 4c 89 ff e8 ? ? ? ? 85 c0", 11, false},
-    };
-
     static const struct sfo_pattern_entry ps5_patterns[] = {
         {"e8 ? ? ? ? 48 8b 85 ? ? ? ? 4c 89 ? ? 89 ? 48 8b 70 10 e8 ? ? ? ?", 22, false},             // 3.00-8.60
         {"49 8b 76 10 4c 89 ef 4c 89 e2 e8 ? ? ? ? 85 c0 0f 89", 10, false},                     // 7.xx
@@ -245,8 +229,8 @@ static void patchGetAppInfoSfo(patch_frame_context* frame, const dynlib_info* ob
         {"49 8b 76 10 48 8b bd ? ? ? ? 4c 89 e2 e8 ? ? ? ? 85 c0 0f 89 5d 03 00 00", 14, false}, // 1.00-2.70
     };
 
-    const struct sfo_pattern_entry* patterns = is_ps4 ? ps4_patterns : ps5_patterns;
-    const size_t pattern_count = is_ps4 ? _countof(ps4_patterns) : _countof(ps5_patterns);
+    const struct sfo_pattern_entry* patterns = ps5_patterns;
+    const size_t pattern_count = _countof(ps5_patterns);
 
     for (size_t idx = 0; idx < pattern_count; idx++)
     {
@@ -293,8 +277,7 @@ static void patchGetAppInfoSfo(patch_frame_context* frame, const dynlib_info* ob
         }
         const uintptr_t original_func = pid_read_call(pid, call_to_getappinfo);
         pid_write_call(pid, frame->frame_base + __export_GetAppInfoHook_offset, original_func, true);
-        const uintptr_t export_offset = frame->frame_base + (is_ps4 ? __export_PS4_GetAppInfoHook_offset : is_new_fw_ps5 ? __export_PS5_GetAppInfoHook2_offset
-                                                                                                                         : __export_PS5_GetAppInfoHook_offset);
+        const uintptr_t export_offset = frame->frame_base + (is_new_fw_ps5 ? __export_PS5_GetAppInfoHook2_offset : __export_PS5_GetAppInfoHook_offset);
         pid_write_call(pid, call_to_getappinfo, export_offset, false);
         // no need to modify frame
     }
@@ -303,79 +286,6 @@ static void patchGetAppInfoSfo(patch_frame_context* frame, const dynlib_info* ob
         notify("failed to find getAppInfoFromDB, patching of runtime sfo will not be possible.");
         patch_failed = true;
     }
-}
-
-static void patch_shellcore_ps4_phone_home(const int pid, const uintptr_t start, const uintptr_t start_size)
-{
-#if defined(__ORBIS__)
-    char write_buf[MAX_PATH + 1];
-    snprintf_clear(write_buf, _countof_1(write_buf), "/user/temp/patch_%s", "target_patch_game_update");
-    if (0 && file_exists(write_buf) == FAILED)
-    {
-        const uintptr_t target_patch_game_update = pid_chunk_scan(pid, start, start_size, "41 bf 14 26 18 80 41 80 7c 24 10 00 0f", 12);
-        debugf("target_patch_game_update %lx\n", target_patch_game_update);
-        if (target_patch_game_update)
-        {
-            static const uint8_t patch[] = {0x90, 0x90, 0x90, 0x90, 0x90, 0x90};
-            func_ret(userland_copyin(pid, patch, target_patch_game_update, sizeof(patch)));
-            touch_file(write_buf);
-            notify("patched game updates");
-        }
-        else
-        {
-            touch_file(write_buf);
-            notify("can't find target_patch_game_update! maybe already patched?\n");
-        }
-    }
-    else
-    {
-        debugf("check file %s exists!\n", write_buf);
-    }
-    snprintf_clear(write_buf, _countof_1(write_buf), "/user/temp/patch_%s", "target_patch_system_update");
-    if (file_exists(write_buf) == FAILED)
-    {
-        const uintptr_t target_patch_system_update = pid_chunk_scan(pid, start, start_size, "80 7f 58 00 0f 84 ? ? ? ? 49 89 f7 48 85 f6", 4);
-        debugf("target_patch_system_update %lx\n", target_patch_system_update);
-        if (target_patch_system_update)
-        {
-            static const uint8_t patch[] = {0x48, 0xe9};
-            func_ret(userland_copyin(pid, patch, target_patch_system_update, sizeof(patch)));
-            touch_file(write_buf);
-            notify("patched system update");
-        }
-        else
-        {
-            touch_file(write_buf);
-            notify("can't find target_patch_system_update! maybe already patched?\n");
-        }
-    }
-    else
-    {
-        debugf("check file %s exists!\n", write_buf);
-    }
-    snprintf_clear(write_buf, _countof_1(write_buf), "/user/temp/patch_%s", "phone_home_user_signed_in_target");
-    if (file_exists(write_buf) == FAILED)
-    {
-        const uintptr_t phone_home_user_signed_in_target = pid_chunk_scan(pid, start, start_size, "55 48 89 e5 41 57 41 56 41 55 41 54 53 48 83 e4 ? 48 81 ec ? ? ? ? 48 8b 0d ? ? ? ? 48 85 ff 41 be 01 00 de 80", 0);
-        debugf("phone_home_user_signed_in_target %lx\n", phone_home_user_signed_in_target);
-        if (phone_home_user_signed_in_target)
-        {
-            static const uint8_t patch[] = {0x31, 0xc0, 0xc3};
-            func_ret(userland_copyin(pid, patch, phone_home_user_signed_in_target, sizeof(patch)));
-            touch_file(write_buf);
-            notify("patched phoning home of user signed in");
-        }
-        else
-        {
-            touch_file(write_buf);
-            notify("can't find phone_home_user_signed_in_target! maybe already patched?\n");
-        }
-    }
-    else
-    {
-        debugf("check file %s exists!\n", write_buf);
-    }
-#endif
 }
 
 void patchShellcore(const pid_t pid)
@@ -400,10 +310,6 @@ void patchShellcore(const pid_t pid)
 
     debugf("ret %d start %lx size %ld bytes\n", r, start, start_size);
     const bool shellcore_okay = r == 0 && start && start_size;
-    if (is_ps4 && shellcore_okay)
-    {
-        patch_shellcore_ps4_phone_home(pid, start, start_size);
-    }
     if (shellcore_okay)
     {
         dynlib_info obj = {.obj = temp_obj};

@@ -26,7 +26,6 @@
 
 extern "C"
 {
-bool is_ps4 = false;
 extern bool g_shellcore_patched;
 void patchShellcore(const pid_t pid);
 }
@@ -92,13 +91,6 @@ static void __attribute__((constructor)) set_thread_name(void)
 
 int main(void)
 {
-#if defined(__ORBIS__)
-    is_ps4 = true;
-    puts("defined(__ORBIS__)");
-#elif defined(__PROSPERO__)
-    is_ps4 = false;
-    puts("defined(__PROSPERO__)");
-#endif
     notify(
         "shellcore patch (%s) start\n"
         "Built: " DATE_TIME "\n",
