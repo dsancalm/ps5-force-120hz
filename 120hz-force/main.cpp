@@ -270,29 +270,68 @@ static void reap_children(void)
     }
 }
 
+// v1.6.3: how long our server gets after SIGTERM before SIGKILL, when we wait
+#define SERVER_TERM_WAIT_MS (5 * 1000)
+
 /**
- * Kills every "patch-server.elf" that is surely ours (has the OWN_SERVER_MARK
- * or OLD_OWN_SERVER_MARK thread); one without the mark, or that can't be
- * checked, may be ps-patch-system's and is left alone. Walks the whole process list, since
- * findpid() only gives the lowest pid of a name.
+ * v1.6.3: SIGTERM to our server, which finishes the patch in progress (it
+ * resumes the game) and exits. With wait, SIGKILL if it is still running
+ * SERVER_TERM_WAIT_MS later. False if a signal could not be sent.
  **/
-static void kill_own_servers(void)
+static bool stop_own_server(const pid_t server, const bool wait)
 {
+    if (kill(server, SIGTERM) != 0)
+    {
+        evlog("watcher: SIGTERM to our server pid %d failed (errno %d)", server, errno);
+        return false;
+    }
+    evlog("watcher: SIGTERM sent to our server pid %d", server);
+    if (!wait)
+    {
+        return true;
+    }
+    for (int waited = 0; waited < SERVER_TERM_WAIT_MS; waited += 100)
+    {
+        usleep(100 * 1000);
+        reap_children();
+        if (proc_gone(server))
+        {
+            return true;
+        }
+    }
+    const int r = kill(server, SIGKILL);
+    evlog("watcher: our server pid %d still running after SIGTERM, SIGKILL %s (errno %d)", server, r == 0 ? "sent" : "failed", r == 0 ? 0 : errno);
+    return r == 0;
+}
+
+/**
+ * Stops every "patch-server.elf" that is surely ours (has the OWN_SERVER_MARK
+ * or OLD_OWN_SERVER_MARK thread) with stop_own_server(); one without the mark,
+ * or that can't be checked, may be ps-patch-system's and is left alone. Walks
+ * the whole process list, since findpid() only gives the lowest pid of a name.
+ * True only if the list was read, every "patch-server.elf" in it was ours and
+ * each one got its signal.
+ **/
+static bool kill_own_servers(const bool wait)
+{
+    reap_children();  // an exited server of ours must not show up as one that can't be checked
     int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0};
     size_t buf_size = 0;
     if (sysctl(mib, 4, 0, &buf_size, 0, 0) || buf_size == 0)
     {
         evlog("watcher: could not list processes (errno %d), not checking our server", errno);
-        return;
+        return false;
     }
     buf_size *= 2;  // processes may appear between the two calls
     uint8_t* buf = (uint8_t*)malloc(buf_size);
     if (!buf)
     {
-        return;
+        return false;
     }
+    bool all_ours_stopped = false;
     if (sysctl(mib, 4, buf, &buf_size, 0, 0) == 0)
     {
+        all_ours_stopped = true;
         const uint8_t* const end = buf + buf_size;
         for (const uint8_t* ptr = buf; ptr < end;)
         {
@@ -314,13 +353,19 @@ static void kill_own_servers(void)
             const check_result mark = has_own_mark_thread(server);
             if (pps_own_server_action(server, mark) == OWN_SERVER_KILL)
             {
-                // its kill failed: free the port, its server retries the bind every second
-                const int r = kill(server, SIGKILL);
-                evlog("watcher: our server pid %d was still running, SIGKILL %s (errno %d)", server, r == 0 ? "sent" : "failed", r == 0 ? 0 : errno);
+                // ours. After ps-patch-system started this frees the port: its server retries the bind every second
+                if (!stop_own_server(server, wait))
+                {
+                    all_ours_stopped = false;
+                }
             }
-            else if (mark == CHECK_UNKNOWN)
+            else
             {
-                evlog("watcher: could not tell whose patch-server.elf pid %d is, leaving it", server);
+                all_ours_stopped = false;
+                if (mark == CHECK_UNKNOWN)
+                {
+                    evlog("watcher: could not tell whose patch-server.elf pid %d is, leaving it", server);
+                }
             }
         }
     }
@@ -330,6 +375,37 @@ static void kill_own_servers(void)
     }
     free(buf);
     reap_children();
+    return all_ours_stopped;
+}
+
+// v1.6.3: set by SIGTERM; the watcher stops our servers and exits
+static volatile sig_atomic_t g_sigterm = 0;
+
+static void on_sigterm(int)
+{
+    g_sigterm = 1;
+}
+
+/**
+ * v1.6.3: SIGTERM, e.g. from ps5-payload-manager, which sends SIGKILL about
+ * 1.5 s later. Tell our servers to stop and exit at once, without waiting for
+ * them: each one finishes the patch in progress, resumes its game and exits.
+ **/
+static void stop_on_sigterm(const bool own_pid_file)
+{
+    const bool all_stopped = kill_own_servers(false);
+    if (own_pid_file)
+    {
+        unlink(WATCH_PID_FILE);
+    }
+    evlog("watcher: SIGTERM, %s, exiting", all_stopped ? "our servers were told to stop" : "could not tell every server to stop");
+    if (all_stopped)
+    {
+        // only when it is true: no server of ours is left to patch new games
+        notify("watcher: SIGTERM, patch-server.elf told to stop, exiting");
+        notify_release(L10N("Detenido. Los juegos que abras a partir de ahora no se forzarán a 120 Hz.",
+                            "Stopped. Games you open from now on will not be forced to 120 Hz."));
+    }
 }
 
 /**
@@ -356,7 +432,15 @@ static void watch_ps_patch_system(void)
     evlog("watcher: pid %d, waiting for ps-patch-system (pid file %s)", me, tracked ? "ok" : "not usable");
     while (1)
     {
-        sleep(WATCH_PERIOD_S);
+        if (!g_sigterm)
+        {
+            sleep(WATCH_PERIOD_S);  // SIGTERM cuts it short
+        }
+        if (g_sigterm)
+        {
+            stop_on_sigterm(tracked && read_watch_pid() == me);
+            return;
+        }
         reap_children();
         if (tracked)
         {
@@ -377,8 +461,7 @@ static void watch_ps_patch_system(void)
     // shown in both variants: the user must know why 120Hz is no longer ours
     notify_(true, 0, "%s", pps_notice(setting, console_lang_id()));
     sleep(OWN_SERVER_GRACE_S);
-    reap_children();
-    kill_own_servers();
+    kill_own_servers(true);
     if (tracked && read_watch_pid() == me)
     {
         unlink(WATCH_PID_FILE);
@@ -397,6 +480,7 @@ int main()
         return 0;
     }
     stop_old_watcher();
+    signal(SIGTERM, on_sigterm);  // v1.6.3: from now on SIGTERM stops our servers too, see stop_on_sigterm()
     notify(
         "start\n"
         "Built: " DATE_TIME "\n");

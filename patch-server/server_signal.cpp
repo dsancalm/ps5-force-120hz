@@ -57,11 +57,11 @@ static void on_signal(const siginfo_t* si)
             break;
         }
         case SIGTERM:
-        {  // TODO
-            notify("SIGTERM was raised, what do i do now? nya\n");
+        {
+            // v1.6.3: setup_main_thread() returns and the server exits once no patch is in progress
+            notify("SIGTERM, exiting after the patch in progress\n");
             evlog("SIGTERM from pid %d, quitting", si->si_pid);
             quit = true;
-            // exit(0);
             break;
         }
     }

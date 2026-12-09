@@ -17,6 +17,12 @@ int sys_thr_get_name(const int pid, char buf[PROC_BUFF_N]);
  * the same name, the one with the lowest pid is returned.
  **/
 pid_t findpid(const char* procname);
+// v1.6.3: how long kill_last_pid waits after SIGTERM before it sends SIGKILL
+#define KILL_TERM_WAIT_MS (5 * 1000)
+/**
+ * Ends every other process named procname: SIGTERM, and SIGKILL only if it is
+ * still running KILL_TERM_WAIT_MS later.
+ **/
 void kill_last_pid(const char* procname);
 /**
  * Returns 1 if the process is stopped by a signal (SIGSTOP), 0 if it is not

@@ -110,32 +110,49 @@ bool proc_gone(const pid_t pid)
     return kill(pid, 0) != 0 && errno == ESRCH;
 }
 
+/**
+ * True once pid is no longer the lowest-pid procname, false if it still is
+ * after max_ms.
+ **/
+static bool wait_pid_exit(const char* procname, const pid_t pid, const int max_ms)
+{
+    for (int waited = 0; findpid(procname) == pid; waited += 100)
+    {
+        if (waited >= max_ms)
+        {
+            return false;
+        }
+        usleep(100 * 1000);
+    }
+    return true;
+}
+
 void kill_last_pid(const char* procname)
 {
     pid_t pid = 0;
     while ((pid = findpid(procname)) > 0)
     {
-        const int kr = kill(pid, SIGKILL);
-        if (kr)
+        // v1.6.3: SIGTERM first, so a patch-server.elf finishes the patch in progress and exits clean
+        if (kill(pid, SIGTERM))
         {
             ui_perror("kill", "not enough permissions?");
             return;
         }
-        printf("killed %d for %s\n", pid, procname);
-        size_t retry = 0;
-        const size_t max_retry = 10;
-        pid_t curr_pid;
-        while ((curr_pid = findpid(procname)) == pid)
+        printf("SIGTERM %d for %s\n", pid, procname);
+        if (wait_pid_exit(procname, pid, KILL_TERM_WAIT_MS))
         {
-            if (retry >= max_retry)
-            {
-                printf("gave up waiting for pid %d to exit\n", pid);
-                return;
-            }
-            retry++;
-            printf("%lu/%lu %s still active at %d\n", retry, max_retry, procname, curr_pid);
-            sleep(1);
+            continue;
         }
-        printf("pid now %d\n", curr_pid);
+        if (kill(pid, SIGKILL))
+        {
+            ui_perror("kill", "not enough permissions?");
+            return;
+        }
+        printf("%s pid %d still running after SIGTERM, killed\n", procname, pid);
+        if (!wait_pid_exit(procname, pid, 10 * 1000))
+        {
+            printf("gave up waiting for pid %d to exit\n", pid);
+            return;
+        }
     }
 }

@@ -122,15 +122,18 @@ static void do_120hz_patch(const pid_t pid, dynlib_list& info_list, patch_120hz:
 #endif
 
 /**
- * Runs on the server thread (new process) and on the main thread (module-load
- * signal), maybe for the same game at once: one at a time, so a process gets the
- * 120Hz hook once and two threads never write into it together.
+ * Held by the server thread (run_elf_user_patch, new process) and the main
+ * thread (run_patch, module-load signal) for the whole patch, from the first
+ * read of the game to its SIGCONT: one at a time, so a process gets the 120Hz
+ * hook once and two threads never write into it together.
+ * v1.6.3: also the whole patch and not only run_prx_load_patch, so that
+ * exit_when_idle() can wait for the patch in progress.
  **/
 static std::mutex g_prx_load_patch_mtx;
 
+// the caller holds g_prx_load_patch_mtx
 static void run_prx_load_patch(const client_data& read_client)
 {
-    std::lock_guard<std::mutex> lock(g_prx_load_patch_mtx);
     uint32_t modules[256] = {};
     dynlib_list info_list = {};
     const int rf = kernel_dynlib_info2(read_client.clientPid, 0, &info_list.first);
@@ -217,6 +220,7 @@ static bool has_libkernel_sys(const pid_t pid)
 
 void run_elf_user_patch(client_data& read_client)
 {
+    std::lock_guard<std::mutex> lock(g_prx_load_patch_mtx);
     const bool enable_prx_patch = has_libkernel_sys(read_client.clientPid);
     app_info appinfo = {};
     dynlib_info info = {};
@@ -291,6 +295,7 @@ void run_patch(int signo, pid_t pid)
     {
         return;
     }
+    std::lock_guard<std::mutex> lock(g_prx_load_patch_mtx);
     dynlib_obj_t obj = {};
     hook_handshake hs = {};
     if (!hook_frame_obj(pid, &obj))
@@ -368,4 +373,18 @@ void run_patch(int signo, pid_t pid)
     }
     // log after SIGCONT, so the file write doesn't keep the game stopped
     evlog("handshake pid %d %s: req %u answered (ack write %d)", pid, got_info ? appinfo.title_id : "?", hs.req, ack_r);
+}
+
+/**
+ * v1.6.3: clean stop (SIGTERM). Waits for the patch in progress, if any (it
+ * resumes its game), then exits the process still holding the lock, so no
+ * thread is left halfway through a read or write into another process.
+ * _exit, not exit: the server thread is still running, so no static
+ * destructors.
+ **/
+[[noreturn]] void exit_when_idle(void)
+{
+    g_prx_load_patch_mtx.lock();
+    evlog("server: no patch in progress, exiting");
+    _exit(0);
 }

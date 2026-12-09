@@ -43,13 +43,14 @@ pid_t g_pid = 0;
 
 void setup_server_thread(void);
 void setup_main_thread(void);
+[[noreturn]] void exit_when_idle(void);
 
 static int run_main(void)
 {
     setup_server_thread();
     setup_main_thread();
     notify(__FUNCSIG__ ": finalize\n");
-    return 0;
+    exit_when_idle();
 }
 
 static void __attribute__((constructor)) set_thread_name(void)
