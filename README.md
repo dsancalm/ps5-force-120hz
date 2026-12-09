@@ -84,10 +84,13 @@ English:
 - Once per game launch: `120Hz activado en este juego.` / `120Hz on in this
   game.`
 - `120Hz desactivado al cerrar el juego.` / `120Hz off: the game was closed.` —
-  a few seconds (up to about 5) after you close a game that had 120 Hz on
+  a few seconds (usually about 5) after you close a game that had 120 Hz on
   (since v1.6.4). 120hz-force undoes nothing: the console leaves 120 Hz by
-  itself when the game closes; this notice only tells you. If 120 Hz was never
-  on in that game, it is not shown.
+  itself when the game closes; this notice only tells you. It is not shown if
+  120 Hz was never on in that game, if the game closes within about 5 s of
+  turning it on, or if 120hz-force was stopped or loaded again while the game
+  was open. Untested: a game that restarts itself in a new process could show
+  it while it stays open.
 - `No se pudo activar 120Hz: el sistema no lo admite ahora en este juego (revisa
   TV, cable y ajustes de video).` / `Could not turn on 120Hz: the system does
   not allow it now in this game (check TV, cable and video settings).` —

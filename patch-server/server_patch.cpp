@@ -39,6 +39,7 @@
 
 #include <mutex>
 #include <unordered_map>
+#include <vector>
 
 #include "../shared/my_assert.h"
 #include "../shared/evlog.h"
@@ -96,20 +97,22 @@ struct dynlib_list
 };
 #if defined(__PROSPERO__)
 /**
- * v1.6.4: games with the 120Hz hook, by pid: where the hook's "120Hz on" flag is
+ * v1.6.4: games with the 120Hz hook, by pid: its app id (to tell it from a later
+ * process with the same pid), where the hook's "120Hz on" flag is
  * (__export_g_120hz_on) and whether it was seen set. Under g_prx_load_patch_mtx.
  **/
 struct hfr_game
 {
+    uint32_t app_id;
     uintptr_t on_addr;
     bool on;
 };
 static std::unordered_map<pid_t, hfr_game> g_hfr_games;
+// v1.6.4: pids of games that closed with 120Hz on, for watch_120hz_games() to
+// tell the user once it has let go of the lock. Under g_prx_load_patch_mtx.
+static std::vector<pid_t> g_hfr_closed;
 
-/**
- * v1.6.4: pid's game is gone. If its 120Hz was on, the user is told it is off
- * now (the system leaves 120Hz when the game closes; we undo nothing).
- **/
+// v1.6.4: pid's game is gone; queue the notice if its 120Hz was on
 static void hfr_game_closed(const pid_t pid)
 {
     const auto it = g_hfr_games.find(pid);
@@ -119,9 +122,7 @@ static void hfr_game_closed(const pid_t pid)
     }
     if (it->second.on)
     {
-        notify("pid %d closed, its 120Hz is off\n", pid);
-        notify_release(L10N("120Hz desactivado al cerrar el juego.", "120Hz off: the game was closed."));
-        evlog("pid %d closed with 120Hz on", pid);
+        g_hfr_closed.push_back(pid);
     }
     g_hfr_games.erase(it);
 }
@@ -148,7 +149,13 @@ static void do_120hz_patch(const pid_t pid, dynlib_list& info_list, patch_120hz:
         if (hfr.run_120hz_videoout_patch())
         {
             g_patch_registry.mark_patched(pid, 1, hfr_h);
-            g_hfr_games[pid] = {hfr.codebase + patch_120hz::__export_g_120hz_on_offset, false};
+            // v1.6.4: without its app id a later process with this pid can't be told
+            // apart, so that game gets no close notice
+            app_info inf = {};
+            if (sceKernelGetAppInfo(pid, &inf) == 0)
+            {
+                g_hfr_games[pid] = {inf.app_id, hfr.codebase + patch_120hz::__export_g_120hz_on_offset, false};
+            }
         }
     }
 }
@@ -414,30 +421,47 @@ void run_patch(int signo, pid_t pid)
 }
 
 /**
- * v1.6.4: run by the main thread each time it wakes (at most every 5 s). Notes
- * when a hooked game turns 120Hz on, and tells the user when such a game closes.
+ * v1.6.4: run by the main thread each time it wakes (every 5 s, or sooner on a
+ * signal). Notes when a hooked game turns 120Hz on, and tells the user when such
+ * a game closes: the system leaves 120Hz then; we undo nothing.
  * The flag is read while the game runs: it can't be read once the game is gone.
+ * The notices go out after the lock is let go, so a new process is not kept
+ * waiting on them.
  **/
 void watch_120hz_games(void)
 {
 #if defined(__PROSPERO__)
-    std::lock_guard<std::mutex> lock(g_prx_load_patch_mtx);
-    for (auto it = g_hfr_games.begin(); it != g_hfr_games.end();)
+    std::vector<pid_t> closed;
     {
-        const pid_t pid = it->first;
-        hfr_game& game = it->second;
-        if (proc_gone(pid))
+        std::lock_guard<std::mutex> lock(g_prx_load_patch_mtx);
+        for (auto it = g_hfr_games.begin(); it != g_hfr_games.end();)
         {
-            ++it;  // hfr_game_closed erases pid's entry
-            hfr_game_closed(pid);
-            continue;
+            const pid_t pid = it->first;
+            hfr_game& game = it->second;
+            app_info inf = {};
+            const bool got_info = sceKernelGetAppInfo(pid, &inf) == 0;
+            // another app with the same pid means our game is gone too
+            if (proc_gone(pid) || (got_info && inf.app_id != game.app_id))
+            {
+                ++it;  // hfr_game_closed erases pid's entry
+                hfr_game_closed(pid);
+                continue;
+            }
+            uint8_t on = 0;
+            // only read it while the pid is known to be our game
+            if (!game.on && got_info && userland_copyout(pid, game.on_addr, &on, sizeof(on)) == 0 && on)
+            {
+                game.on = true;
+            }
+            ++it;
         }
-        uint8_t on = 0;
-        if (!game.on && userland_copyout(pid, game.on_addr, &on, sizeof(on)) == 0 && on)
-        {
-            game.on = true;
-        }
-        ++it;
+        closed.swap(g_hfr_closed);
+    }
+    for (const pid_t pid : closed)
+    {
+        notify("pid %d closed, its 120Hz is off\n", pid);
+        notify_release(L10N("120Hz desactivado al cerrar el juego.", "120Hz off: the game was closed."));
+        evlog("pid %d closed with 120Hz on", pid);
     }
 #endif
 }

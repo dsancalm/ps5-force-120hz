@@ -7,7 +7,7 @@ Descarga / Download: **`120hz-force.elf`** (normal) · `120hz-force-debug.elf` (
 ## Español
 
 ### Novedades en v1.6.4
-- **Aviso al cerrar un juego con 120 Hz**: unos segundos (hasta unos 5)
+- **Aviso al cerrar un juego con 120 Hz**: unos segundos (normalmente unos 5)
   después de cerrar un juego que tenía los 120 Hz activos sale «120Hz
   desactivado al cerrar el juego.» (en inglés, «120Hz off: the game was
   closed.»). 120hz-force no deshace nada: la consola deja los 120 Hz por sí
@@ -29,7 +29,7 @@ Descarga / Download: **`120hz-force.elf`** (normal) · `120hz-force-debug.elf` (
 - Probado: Pragmata en el firmware 13.60 (v1.0.0 y v1.6.2). Los demás juegos y
   firmwares no se han probado; la tabla del README recoge lo que se vaya
   confirmando.
-- Los cambios de la v1.6.4 no se han probado aún en una PS5; si algo falla,
+- Los cambios de la v1.6.3 y la v1.6.4 no se han probado aún en una PS5; si algo falla,
   carga `120hz-force-debug.elf` y adjunta su log en un *issue*.
 
 ---
@@ -37,7 +37,7 @@ Descarga / Download: **`120hz-force.elf`** (normal) · `120hz-force-debug.elf` (
 ## English
 
 ### What's new in v1.6.4
-- **Notice when a game with 120 Hz closes**: a few seconds (up to about 5)
+- **Notice when a game with 120 Hz closes**: a few seconds (usually about 5)
   after you close a game that had 120 Hz on, "120Hz off: the game was
   closed." is shown (in Spanish, «120Hz desactivado al cerrar el juego.»).
   120hz-force undoes nothing: the console leaves 120 Hz by itself when the
@@ -57,7 +57,7 @@ Descarga / Download: **`120hz-force.elf`** (normal) · `120hz-force-debug.elf` (
 - For **already jailbroken** PS5 only; it includes **no** exploit.
 - Tested: Pragmata on firmware 13.60 (v1.0.0 and v1.6.2). Other games and
   firmwares are untested; the README table lists what gets confirmed.
-- The v1.6.4 changes have not been tested on a PS5 yet; if something fails,
+- The v1.6.3 and v1.6.4 changes have not been tested on a PS5 yet; if something fails,
   load `120hz-force-debug.elf` and attach its log to an issue.
 
 ---
