@@ -403,8 +403,8 @@ static void stop_on_sigterm(const bool own_pid_file)
     {
         // only when it is true: no server of ours is left to patch new games
         notify("watcher: SIGTERM, patch-server.elf told to stop, exiting");
-        notify_release(L10N("Detenido. Los juegos que abras a partir de ahora no se forzarán a 120 Hz.",
-                            "Stopped. Games you open from now on will not be forced to 120 Hz."));
+        notify_release(L10N("Detenido. El parche de 120 Hz ya no se aplicará a los juegos que abras.",
+                            "Stopped. The 120 Hz patch will no longer be applied to games you open."));
     }
 }
 

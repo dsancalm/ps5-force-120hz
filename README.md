@@ -91,8 +91,8 @@ English:
   this video output cannot do it. If it turns on later, the "120Hz on" notice
   is shown too. If neither notice appears, it failed for another reason
   (a system error while checking or applying it); the debug build shows why.
-- `Detenido. Los juegos que abras a partir de ahora no se forzarán a 120 Hz.` /
-  `Stopped. Games you open from now on will not be forced to 120 Hz.` — when you
+- `Detenido. El parche de 120 Hz ya no se aplicará a los juegos que abras.` /
+  `Stopped. The 120 Hz patch will no longer be applied to games you open.` — when you
   stop it, see [Stopping it](#stopping-it).
 - Rare errors: `Sin respuesta, 120Hz no aplicado. Vuelve a cargar el payload.` /
   `No response, 120Hz not applied. Load the payload again.`,
@@ -189,7 +189,7 @@ relaunches; it is not a log.
   Since v1.6.3 it tells `patch-server.elf` to stop and exits at once; the
   server finishes the patch it may be applying to a game that is starting
   (and resumes that game), then exits. The normal build shows `Detenido…` /
-  `Stopped…`; games you open from then on are not forced to 120 Hz.
+  `Stopped…`; from then on the 120 Hz patch is not applied to the games you open.
 - Don't close `patch-server.elf` with SIGKILL (older versions of
   ps5-payload-manager did) while a game is starting: if it is in the middle of
   patching that game, the game can freeze, or the whole console can hang. This

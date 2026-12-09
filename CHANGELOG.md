@@ -11,6 +11,25 @@ one it will be published under, for the version in progress).
 
 ## Español
 
+### v1.6.3 — 9 dic
+- Commits: `ec5f0a9` (avisos en castellano o inglés según el idioma de la
+  consola), `532c94c` (ps5120hz pasa a llamarse 120hz-force), `b45ec15` (aviso
+  de carga: «juegos de PS5»), `e537d4a` (parada limpia con SIGTERM), `5fe7649`
+  (documentación y tests) y un último commit con el texto del aviso de parada,
+  el borrado de `ponytail-revision-v1.md` (ya aplicado en la v1.6.1) y estas
+  notas.
+- Nuevo nombre `120hz-force` (ELF, proceso, log, pid file, marca del servidor
+  `120hz-force-srv`); se sigue reconociendo la marca antigua `ps5120hz-srv` y el
+  vigilante antiguo se cierra al cargar la nueva versión.
+- Idioma por `sceSystemServiceParamGetInt` (3 o 20 → castellano, el resto →
+  inglés), también en el shellcode (stub `shellcode_lang`, lo escribe el
+  inyector).
+- SIGTERM: el servidor termina el parche en curso con el mutex y sale; el
+  vigilante lo propaga a nuestros servidores; `kill_last_pid` y el vigilante
+  usan SIGTERM y solo después SIGKILL.
+- README: carga con elfldr o ps5-payload-manager, procesos que aparecen, cómo
+  pararlo y tabla de compatibilidad solo con lo probado.
+
 ### v1.6.2 — 9 dic
 - Un commit: solo documentación de la licencia, sin cambios de código.
 - Los ELF compilados se distribuyen bajo GPLv3 porque llevan `sigqueue` y el
@@ -96,6 +115,24 @@ one it will be published under, for the version in progress).
 ---
 
 ## English
+
+### v1.6.3 — Dec 9
+- Commits: `ec5f0a9` (notices in Spanish or English by the console's
+  language), `532c94c` (ps5120hz renamed to 120hz-force), `b45ec15` (load
+  notice: "PS5 games"), `e537d4a` (clean stop on SIGTERM), `5fe7649` (docs and
+  tests) and a last commit with the stop notice text, the removal of
+  `ponytail-revision-v1.md` (already applied in v1.6.1) and these notes.
+- New name `120hz-force` (ELF, process, log, pid file, server mark
+  `120hz-force-srv`); the old `ps5120hz-srv` mark is still recognised and the
+  old watcher is closed when the new version loads.
+- Language from `sceSystemServiceParamGetInt` (3 or 20 → Spanish, anything
+  else → English), also in the shellcode (`shellcode_lang` stub, written by
+  the injector).
+- SIGTERM: the server finishes the patch in progress under the mutex and
+  exits; the watcher forwards it to our servers; `kill_last_pid` and the
+  watcher use SIGTERM and only then SIGKILL.
+- README: loading with elfldr or ps5-payload-manager, the processes that show
+  up, how to stop it, and a compatibility table with only what was tested.
 
 ### v1.6.2 — Dec 9
 - One commit: license documentation only, no code changes.

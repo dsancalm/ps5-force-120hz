@@ -92,8 +92,8 @@ mensajes, en castellano / inglés:
   también el aviso de «120Hz activado». Si no sale ninguno de los dos, no se
   pudo activar por otro motivo (un error del sistema al consultarlo o al
   aplicarlo); la versión debug muestra el motivo.
-- `Detenido. Los juegos que abras a partir de ahora no se forzarán a 120 Hz.` /
-  `Stopped. Games you open from now on will not be forced to 120 Hz.` — al
+- `Detenido. El parche de 120 Hz ya no se aplicará a los juegos que abras.` /
+  `Stopped. The 120 Hz patch will no longer be applied to games you open.` — al
   pararlo, ver [Cómo pararlo](#cómo-pararlo).
 - Errores raros: `Sin respuesta, 120Hz no aplicado. Vuelve a cargar el payload.` /
   `No response, 120Hz not applied. Load the payload again.`,
@@ -193,8 +193,8 @@ proyecto original) para acelerar relanzamientos; no es un log.
   Desde la v1.6.3 le dice a `patch-server.elf` que pare y termina enseguida; el
   servidor acaba el parche que pudiera estar metiendo en un juego que arranca
   (y reanuda ese juego) y después termina. La versión normal muestra
-  `Detenido…` / `Stopped…`; los juegos que abras a partir de entonces no se
-  fuerzan a 120 Hz.
+  `Detenido…` / `Stopped…`; a partir de entonces el parche de 120 Hz no se
+  aplica a los juegos que abras.
 - No cierres `patch-server.elf` con SIGKILL (lo hacían versiones antiguas de
   ps5-payload-manager) mientras arranca un juego: si está a mitad de parchearlo,
   el juego puede quedarse colgado, o la consola entera. Esto no se puede
