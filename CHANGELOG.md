@@ -11,6 +11,18 @@ one it will be published under, for the version in progress).
 
 ## Español
 
+### v1.6.5 — 9 dic
+- Commits: `75e112c` (título de la release solo con la versión y
+  `RELEASE_NOTES.md` corto), `4ff86f2` (notas del proyecto en CLAUDE.md) y un
+  último commit con este CHANGELOG. Sin cambios de código.
+- El workflow crea la release con `--title "$TAG"`. `RELEASE_NOTES.md` solo
+  lleva «What's new» y el enlace «How to install» a `README.md#usage`, y
+  debajo «Novedades» y «Cómo instalar» a `README.es.md#uso`.
+- CLAUDE.md suma lo que solo estaba en las notas del proyecto: datos de
+  ps-patch-system que usa la detección, lo que está sin probar o sin arreglar a
+  propósito, el flujo de verificación y cómo publicar desde una sesión en la
+  nube.
+
 ### v1.6.4 — 9 dic
 - Commits: `f6d6f1c` (aviso al cerrar un juego con 120 Hz), `22bfe27`
   (documentación), `d9c7253` (arreglos de la verificación: los avisos salen sin
@@ -131,6 +143,17 @@ one it will be published under, for the version in progress).
 ---
 
 ## English
+
+### v1.6.5 — Dec 9
+- Commits: `75e112c` (release title is just the version, short
+  `RELEASE_NOTES.md`), `4ff86f2` (project notes in CLAUDE.md) and a last
+  commit with this CHANGELOG. No code changes.
+- The workflow creates the release with `--title "$TAG"`. `RELEASE_NOTES.md`
+  only has "What's new" and the "How to install" link to `README.md#usage`,
+  and below "Novedades" and "Cómo instalar" to `README.es.md#uso`.
+- CLAUDE.md adds what was only in the project notes: ps-patch-system facts the
+  detection relies on, what is untested or left as is on purpose, the
+  verification workflow and how to publish from a cloud session.
 
 ### v1.6.4 — Dec 9
 - Commits: `f6d6f1c` (notice when a game with 120 Hz closes), `22bfe27`
