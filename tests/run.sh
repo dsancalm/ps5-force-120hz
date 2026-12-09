@@ -17,3 +17,7 @@ g++ -std=c++17 -Wall -Werror '-D__FUNCSIG__="test"' \
     tests/memory_scan_test.cpp shared/memory.cpp "$out.o" \
     -o "$out"
 "$out"
+
+out="${TMPDIR:-/tmp}/ps4_title_test"
+g++ -std=c++17 -Wall -Werror tests/ps4_title_test.cpp -o "$out"
+"$out"
