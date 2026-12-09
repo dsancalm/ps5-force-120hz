@@ -58,7 +58,8 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   tiene `llvm-config-21` con la versión exacta (la imagen del CI lo trae), el
   script lo enlaza en vez de bajarlo: el `ld.lld` del paquete de llvm.org para
   Linux necesita `libxml2.so.2`, que Ubuntu 26.04 no trae.
-- Lo único que se compila sin SDK son los tests: `sh tests/run.sh` (g++). El CI
+- Lo único que se compila sin SDK son los tests: `sh tests/run.sh` (g++). Antes,
+  `git submodule update --init --depth 1`: usan el pugixml de `extern/`. El CI
   los corre en el job `host-tests` antes del build.
 - No se puede probar en una PS5 desde aquí: cualquier cambio de comportamiento
   queda sin probar en hardware y hay que decirlo.
@@ -110,6 +111,34 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   otro proceso va bajo ese mutex. Para cerrar un servidor: SIGTERM, y SIGKILL
   solo si sigue vivo tras la espera (`kill_last_pid`, `stop_own_server`).
 
+## ps-patch-system (upstream), para la detección
+
+- Usa los mismos nombres de proceso (`patch.elf`, `patch-server.elf`) y puertos
+  (23900 web, 23916 servidor) que nosotros, y su bundle siempre deja residente
+  `patch-web.elf`.
+- Su hook de HFR/VRR en `SceShellCore` está siempre activo; solo el de VideoOut
+  depende de `apply_120hz_videoout` en `!_settings.xml` (ausente = desactivado),
+  que su `patch-server` relee en cada juego.
+- Al arrancar, su `patch-server` cierra el `patch-server.elf` que haya
+  (`kill_last_pid`) y se queda el puerto 23916. Nada de upstream pregunta por el
+  nuestro: la detección es toda nuestra.
+
+## Sin probar o sin arreglar a propósito
+
+- Sin probar en una PS5: que `ki_tdname` refleje el nombre que pone
+  `pthread_set_name_np` (`OWN_SERVER_MARK`). Si no lo hace, cada recarga de
+  120hz-force se tomaría por ps-patch-system.
+- Hallazgos bajos que se dejaron así en las revisiones de la v1.6.1:
+  - el servidor escucha en `INADDR_ANY` sin timeout (un `SO_RCVTIMEO` podría
+    cortar a un `SceShellCore` que está parado a mitad del envío);
+  - no se comprueba que el shellcode quepa en `eh_frame` (`frame_size -= nbytes`
+    sin control);
+  - las acciones del CI van en `@main`;
+  - `patch.elf` dice «Activo» según el parche de `SceShellCore`, sin comprobar
+    que `patch-server.elf` siga vivo.
+- La v1.3 (recargar el ELF) se descartó y no se implementó nada: no retomarla
+  sin que Dioni lo pida.
+
 ## Versiones y releases
 
 - Una versión por commit (o grupo de commits propio), sin mezclar cambios de
@@ -134,3 +163,28 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   `RELEASE_NOTES.md`.
 - No reescribir historial ni mover tags publicados: los arreglos van en commits
   nuevos.
+
+## Flujo de trabajo (pedido por Dioni)
+
+- Antes de publicar una versión, un verificador Opus con contexto fresco revisa
+  que cumple lo pedido; hace falta un 95 % o más. Lo que encuentre se arregla en
+  commits nuevos de esa versión.
+- Revisiones «ponytail»: el informe va en la raíz del repo (p. ej.
+  `ponytail-revision-v1.md`) y se borra cuando ya está aplicado. Se repite
+  verificación Opus fresca → arreglo con un agente fresco → nueva auditoría,
+  hasta que solo queden hallazgos de gravedad baja.
+- Tras una serie de versiones, la verificación final comprueba que cada una
+  tiene sus propios commits, sin mezclar y en orden, y busca errores lógicos
+  introducidos entre versiones, no solo que se cumpla lo pedido.
+
+## Publicar desde una sesión de Claude Code en la nube
+
+- El proxy de esas sesiones no deja empujar tags, crear, editar ni borrar
+  releases, ni cambiar la visibilidad del repo (403). La release se lanza con el
+  workflow, con `main` ya en el commit de la versión (gh crea el tag en el
+  servidor):
+  `echo '{"ref":"main","inputs":{"version":"vX.Y.Z"}}' | gh api -X POST repos/dsancalm/ps5-force-120hz/actions/workflows/build.yml/dispatches --input -`
+- Borrar tags, ramas o releases viejas lo hace Dioni a mano. Quedan las
+  prereleases `build-4` y `build-5` y la rama `v1.4.1`.
+- El repo es público para que GitHub Actions sea gratis: con el repo privado,
+  Actions no arrancaba por el límite de gasto de la cuenta.
