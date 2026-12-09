@@ -86,7 +86,8 @@ jobs:
           if-no-files-found: error
 
       # Versioned releases: either push a tag v* , or run the workflow manually
-      # with a "version" input (e.g. v1.0.0). The release body is RELEASE_NOTES.md
+      # with a "version" input (e.g. v1.0.0). The release title is just the tag and
+      # the body is RELEASE_NOTES.md (only that version's changes + install link),
       # and the tag is created server-side by gh. Plain pushes to main only upload
       # the artifact above, so the Releases page stays to real versions.
       - name: Publish release
@@ -101,6 +102,6 @@ jobs:
             NOTICE \
             COPYING \
             --target "$GITHUB_SHA" \
-            --title "$TAG — 120hz-force (PS5 120Hz)" \
+            --title "$TAG" \
             --notes-file RELEASE_NOTES.md \
             --latest

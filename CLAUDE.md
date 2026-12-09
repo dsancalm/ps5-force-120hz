@@ -117,13 +117,20 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   publicada.
 - Tags `vX.Y.Z`. La release la crea el CI: con un tag `v*` o lanzando el workflow
   a mano con el input `version`. Los pushes a `main` solo suben el artifact.
-- `RELEASE_NOTES.md` es el cuerpo de la release: su «Novedades / What's new» lista
-  solo los cambios de esa versión, nunca lo acumulado.
+- La release se titula solo con la versión (`--title "$TAG"` en el workflow).
+  Su cuerpo es `RELEASE_NOTES.md`, corto: primero «What's new in vX.Y.Z» y el
+  enlace «How to install» (`README.md#usage`), y debajo «Novedades en vX.Y.Z» y
+  «Cómo instalar» (`README.es.md#uso`). Las novedades listan solo los cambios
+  de esa versión, nunca lo acumulado. Nada más: instrucciones, avisos y
+  licencia están en el README y en `NOTICE`/`COPYING` de la release. Lo que
+  quede sin probar en una PS5 se dice dentro del propio punto de novedades. Si
+  cambia el título de «Usage» o «Uso» en el README, cambiar los enlaces.
 - `CHANGELOG.md` lista por versión los commits que entraron en su tag.
 - El README va en un fichero por idioma: `README.md` (inglés, el que muestra
   GitHub) y `README.es.md` (castellano), cada uno con el enlace al otro arriba.
   Mantener los dos iguales.
-- `RELEASE_NOTES.md` y `CHANGELOG.md` son bilingües ES/EN en un solo fichero, con
-  el selector de idioma arriba. Mantener las dos partes iguales.
+- `CHANGELOG.md` es bilingüe ES/EN en un solo fichero, con el selector de idioma
+  arriba. Mantener iguales las dos partes de `CHANGELOG.md` y de
+  `RELEASE_NOTES.md`.
 - No reescribir historial ni mover tags publicados: los arreglos van en commits
   nuevos.
