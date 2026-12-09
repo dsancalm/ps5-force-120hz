@@ -113,15 +113,15 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
 
 ## ps-patch-system (upstream), para la detección
 
-- Usa los mismos nombres de proceso (`patch.elf`, `patch-server.elf`) y puertos
-  (23900 web, 23916 servidor) que nosotros, y su bundle siempre deja residente
-  `patch-web.elf`.
+Además de lo que cuenta el README:
+
+- Su bundle siempre deja residente `patch-web.elf`, y su servidor usa nuestro
+  mismo nombre (`patch-server.elf`) y puerto (23916).
 - Su hook de HFR/VRR en `SceShellCore` está siempre activo; solo el de VideoOut
-  depende de `apply_120hz_videoout` en `!_settings.xml` (ausente = desactivado),
-  que su `patch-server` relee en cada juego.
-- Al arrancar, su `patch-server` cierra el `patch-server.elf` que haya
-  (`kill_last_pid`) y se queda el puerto 23916. Nada de upstream pregunta por el
-  nuestro: la detección es toda nuestra.
+  depende de `apply_120hz_videoout`, que su `patch-server` relee en cada juego.
+- Al arrancar, su `patch-server` hace `kill_last_pid("patch-server.elf")` y se
+  queda el 23916. Nada de upstream pregunta por el nuestro: la detección es toda
+  nuestra.
 
 ## Sin probar o sin arreglar a propósito
 
@@ -136,8 +136,6 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   - las acciones del CI van en `@main`;
   - `patch.elf` dice «Activo» según el parche de `SceShellCore`, sin comprobar
     que `patch-server.elf` siga vivo.
-- La v1.3 (recargar el ELF) se descartó y no se implementó nada: no retomarla
-  sin que Dioni lo pida.
 
 ## Versiones y releases
 
@@ -185,6 +183,7 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   servidor):
   `echo '{"ref":"main","inputs":{"version":"vX.Y.Z"}}' | gh api -X POST repos/dsancalm/ps5-force-120hz/actions/workflows/build.yml/dispatches --input -`
 - Borrar tags, ramas o releases viejas lo hace Dioni a mano. Quedan las
-  prereleases `build-4` y `build-5` y la rama `v1.4.1`.
+  prereleases `build-4` y `build-5` y las ramas de versiones ya publicadas
+  (`v1.4.1`, `v1.6`, `claude/*`).
 - El repo es público para que GitHub Actions sea gratis: con el repo privado,
   Actions no arrancaba por el límite de gasto de la cuenta.

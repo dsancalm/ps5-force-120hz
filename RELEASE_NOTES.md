@@ -5,7 +5,7 @@
   project notes that were not written down in the repository yet.
 - No code changes: the ELF does the same as in v1.6.4.
 
-**[How to install](https://github.com/dsancalm/ps5-force-120hz#usage)**
+**[How to install](https://github.com/dsancalm/ps5-force-120hz/blob/main/README.md#usage)**
 
 ---
 
