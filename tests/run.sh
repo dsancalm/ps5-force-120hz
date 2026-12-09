@@ -9,3 +9,11 @@ g++ -std=c++17 -Wall -Werror \
     extern/reader/pugixml/pugixml/src/pugixml.cpp \
     -o "$out"
 "$out"
+
+# __FUNCSIG__ comes from -fms-extensions in the PS5 build
+out="${TMPDIR:-/tmp}/memory_scan_test"
+gcc -std=gnu2x -Wall -Werror '-D__FUNCSIG__="test"' -c shared/memory_scan.c -o "$out.o"
+g++ -std=c++17 -Wall -Werror '-D__FUNCSIG__="test"' \
+    tests/memory_scan_test.cpp shared/memory.cpp "$out.o" \
+    -o "$out"
+"$out"
