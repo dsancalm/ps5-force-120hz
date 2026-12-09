@@ -72,7 +72,12 @@ void patch_prx_load_for_signal(patch_frame_context& ctx, const client_data& read
                     return;
                 }
 
-                userland_copyin(read_client.clientPid, code_copy, codebase, sizeof(code_copy));
+                // v1.6.1: no jmp into eh_frame without the shellcode there
+                if (userland_copyin(read_client.clientPid, code_copy, codebase, sizeof(code_copy)) != 0)
+                {
+                    printf("failed to write the module-load hook\n");
+                    return;
+                }
                 const bool use_jmp = true;
                 pid_write_call(read_client.clientPid, original_newproc, codebase + __export_post_prx_load_append_module_hook_offset, use_jmp);
                 pid_write_call(read_client.clientPid, codebase + __export_post_prx_load_append_module_offset + 10, original_newproc + 7, use_jmp);

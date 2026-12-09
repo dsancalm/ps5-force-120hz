@@ -172,6 +172,7 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
             patch_failed = true;
             return;
         }
+        const size_t nbytes = sizeof(code_copy);
         if (pOriginalNewProc)
         {
             debugf("pOriginalNewProc found okay at %lx\n", pOriginalNewProc);
@@ -182,6 +183,13 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
                 *(uintptr_t*)OnNewProcPtrBackup.bytes = pOriginalNewProc - mapbase;
                 write_backup_to_disk(patch_buf, &OnNewProcPtrBackup, sizeof(OnNewProcPtrBackup));
             }
+            // v1.6.1: the shellcode first, so onNewProcess is never pointed at an eh_frame without it
+            if (userland_copyin(pid, code_copy, codebase, nbytes) != 0)
+            {
+                notify(__FUNCTION__ ": failed to write the shellcode nya");
+                patch_failed = true;
+                return;
+            }
             const uintptr_t entry_point = codebase + __export_onNewProcess_hook_offset;
             userland_copyin(pid, &entry_point, pOriginalNewProc, sizeof(entry_point));
         }
@@ -191,8 +199,6 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
             patch_failed = true;
             return;
         }
-        const size_t nbytes = sizeof(code_copy);
-        userland_copyin(pid, code_copy, codebase, nbytes);
         // ps5-force-120hz: mount-root and update-check patches removed; this payload only forces 120Hz.
         frame->frame_start += nbytes;
         frame->frame_consumed += nbytes;
@@ -314,7 +320,11 @@ void patchShellcore(const pid_t pid)
         const uintptr_t fs = obj.obj.eh_frame_size;
         patch_frame_context f = {.frame_base = fb, .frame_start = fb, .frame_size = fs};
         patchOnNewProcess(&f, &obj, pid);
-        patchGetAppInfoSfo(&f, &obj, pid);
+        // v1.6.1: the GetAppInfo hook lives in the shellcode patchOnNewProcess writes; without it the call would jump into eh_frame
+        if (!patch_failed)
+        {
+            patchGetAppInfoSfo(&f, &obj, pid);
+        }
     }
     g_shellcore_patched = shellcore_okay && !patch_failed;
     func_ret(kill(pid, SIGCONT));
