@@ -38,6 +38,7 @@
 #include <pthread_np.h>
 
 #include <mutex>
+#include <unordered_map>
 
 #include "../shared/my_assert.h"
 #include "../shared/evlog.h"
@@ -95,6 +96,37 @@ struct dynlib_list
 };
 #if defined(__PROSPERO__)
 /**
+ * v1.6.4: games with the 120Hz hook, by pid: where the hook's "120Hz on" flag is
+ * (__export_g_120hz_on) and whether it was seen set. Under g_prx_load_patch_mtx.
+ **/
+struct hfr_game
+{
+    uintptr_t on_addr;
+    bool on;
+};
+static std::unordered_map<pid_t, hfr_game> g_hfr_games;
+
+/**
+ * v1.6.4: pid's game is gone. If its 120Hz was on, the user is told it is off
+ * now (the system leaves 120Hz when the game closes; we undo nothing).
+ **/
+static void hfr_game_closed(const pid_t pid)
+{
+    const auto it = g_hfr_games.find(pid);
+    if (it == g_hfr_games.end())
+    {
+        return;
+    }
+    if (it->second.on)
+    {
+        notify("pid %d closed, its 120Hz is off\n", pid);
+        notify_release(L10N("120Hz desactivado al cerrar el juego.", "120Hz off: the game was closed."));
+        evlog("pid %d closed with 120Hz on", pid);
+    }
+    g_hfr_games.erase(it);
+}
+
+/**
  * v1.6.1: the 120Hz hook goes into each process once, marked with "#hfr" in that
  * pid's registry entry (it was one flag for every process). A failed try is not
  * marked, so the next module load of that process tries again.
@@ -116,6 +148,7 @@ static void do_120hz_patch(const pid_t pid, dynlib_list& info_list, patch_120hz:
         if (hfr.run_120hz_videoout_patch())
         {
             g_patch_registry.mark_patched(pid, 1, hfr_h);
+            g_hfr_games[pid] = {hfr.codebase + patch_120hz::__export_g_120hz_on_offset, false};
         }
     }
 }
@@ -237,6 +270,11 @@ void run_elf_user_patch(client_data& read_client)
         {
             printf("Cleared stale patch state for pid %d\n", read_client.clientPid);
         }
+#if defined(__PROSPERO__)
+        // v1.6.4: a new process with this pid means the old game is gone, even if
+        // watch_120hz_games() did not see it close yet
+        hfr_game_closed(read_client.clientPid);
+#endif
 
         if (is_ps4_title_id(appinfo.title_id))
         {
@@ -373,6 +411,35 @@ void run_patch(int signo, pid_t pid)
     }
     // log after SIGCONT, so the file write doesn't keep the game stopped
     evlog("handshake pid %d %s: req %u answered (ack write %d)", pid, got_info ? appinfo.title_id : "?", hs.req, ack_r);
+}
+
+/**
+ * v1.6.4: run by the main thread each time it wakes (at most every 5 s). Notes
+ * when a hooked game turns 120Hz on, and tells the user when such a game closes.
+ * The flag is read while the game runs: it can't be read once the game is gone.
+ **/
+void watch_120hz_games(void)
+{
+#if defined(__PROSPERO__)
+    std::lock_guard<std::mutex> lock(g_prx_load_patch_mtx);
+    for (auto it = g_hfr_games.begin(); it != g_hfr_games.end();)
+    {
+        const pid_t pid = it->first;
+        hfr_game& game = it->second;
+        if (proc_gone(pid))
+        {
+            ++it;  // hfr_game_closed erases pid's entry
+            hfr_game_closed(pid);
+            continue;
+        }
+        uint8_t on = 0;
+        if (!game.on && userland_copyout(pid, game.on_addr, &on, sizeof(on)) == 0 && on)
+        {
+            game.on = true;
+        }
+        ++it;
+    }
+#endif
 }
 
 /**

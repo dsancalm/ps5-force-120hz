@@ -24,7 +24,9 @@ static int sceVideoOutConfigureOutput2(const uint32_t h, const uint32_t r)
 }
 
 static bool print_debug_notify = true;
-static bool g_120hz_on = false;            // release build: "activated" shown once per game
+// set once 120Hz is on: "activated" is shown once per game. v1.6.4: exported, so
+// patch-server reads it (__export_g_120hz_on_offset) and tells when such a game closes
+extern "C" __attribute__((visibility("hidden"))) bool __export_g_120hz_on = false;
 static bool g_120hz_off_notified = false;  // release build: "not activated" shown once per game
 
 /**
@@ -47,9 +49,9 @@ static bool set120hz(const uint32_t handle, bool* not_supported)
             supported,
             configured);
         // release build: one short message per game, only once 120Hz is really on.
-        if (configured >= 0 && !g_120hz_on)
+        if (configured >= 0 && !__export_g_120hz_on)
         {
-            g_120hz_on = true;
+            __export_g_120hz_on = true;
             notify_release(L10N_BY(shellcode_lang(), "120hz-force.elf: 120Hz activado en este juego.", "120hz-force.elf: 120Hz on in this game."));
         }
         return configured >= 0;
@@ -90,7 +92,7 @@ int __export_sceVideoOutRegisterBuffers_hook(const uint32_t param_1, const uint3
     // If a later call turns 120Hz on, "120Hz activado" is still shown.
     bool not_supported = false;
     const bool on = set120hz(param_1, &not_supported);
-    if (!on && !g_120hz_on && not_supported && !g_120hz_off_notified)
+    if (!on && !__export_g_120hz_on && not_supported && !g_120hz_off_notified)
     {
         g_120hz_off_notified = true;
         notify_release(L10N_BY(shellcode_lang(),

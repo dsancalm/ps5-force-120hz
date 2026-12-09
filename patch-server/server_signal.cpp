@@ -40,6 +40,7 @@
 #include "../shared/evlog.h"
 
 void run_patch(int signo, pid_t pid);
+void watch_120hz_games(void);
 
 static bool quit = false;
 
@@ -84,6 +85,7 @@ void setup_main_thread(void)
             evlog("sigqueue_consume failed %d, main loop exiting", r);
             break;
         }
+        watch_120hz_games();  // v1.6.4
     }
     // no sigqueue_fini(): exit_when_idle() exits the process once the patch in
     // progress is done, and until then a SIGUSR2 must not write to a closed fd
