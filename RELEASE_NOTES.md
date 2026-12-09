@@ -7,12 +7,13 @@ Descarga / Download: **`120hz-force.elf`** (normal) · `120hz-force-debug.elf` (
 ## Español
 
 ### Novedades en v1.6.4
-- **Aviso al cerrar un juego con 120 Hz**: unos segundos (normalmente unos 5)
+- **Aviso al cerrar un juego con 120 Hz**: unos segundos (normalmente menos de 5)
   después de cerrar un juego que tenía los 120 Hz activos sale «120Hz
   desactivado al cerrar el juego.» (en inglés, «120Hz off: the game was
   closed.»). 120hz-force no deshace nada: la consola deja los 120 Hz por sí
   sola al cerrarse el juego; el aviso solo te lo dice. Si en ese juego no
-  llegaron a activarse, no sale.
+  llegaron a activarse, no sale. Sin probar: un juego que se reinicia en un
+  proceso nuevo podría mostrarlo aunque siga abierto.
 
 ### Instrucciones
 1. Ejecuta tu exploit de kernel y carga tu `kstuff` como de costumbre.
@@ -37,12 +38,13 @@ Descarga / Download: **`120hz-force.elf`** (normal) · `120hz-force-debug.elf` (
 ## English
 
 ### What's new in v1.6.4
-- **Notice when a game with 120 Hz closes**: a few seconds (usually about 5)
+- **Notice when a game with 120 Hz closes**: a few seconds (usually under 5)
   after you close a game that had 120 Hz on, "120Hz off: the game was
   closed." is shown (in Spanish, «120Hz desactivado al cerrar el juego.»).
   120hz-force undoes nothing: the console leaves 120 Hz by itself when the
   game closes; the notice only tells you. If 120 Hz was never on in that
-  game, it is not shown.
+  game, it is not shown. Untested: a game that restarts itself in a new
+  process could show it while it stays open.
 
 ### Instructions
 1. Run your kernel exploit and load your `kstuff` as usual.

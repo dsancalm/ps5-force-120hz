@@ -97,13 +97,13 @@ struct dynlib_list
 };
 #if defined(__PROSPERO__)
 /**
- * v1.6.4: games with the 120Hz hook, by pid: its app id (to tell it from a later
- * process with the same pid), where the hook's "120Hz on" flag is
+ * v1.6.4: games with the 120Hz hook, by pid: its title id (to tell it from a
+ * later process with the same pid), where the hook's "120Hz on" flag is
  * (__export_g_120hz_on) and whether it was seen set. Under g_prx_load_patch_mtx.
  **/
 struct hfr_game
 {
-    uint32_t app_id;
+    char title_id[sizeof(app_info::title_id)];
     uintptr_t on_addr;
     bool on;
 };
@@ -149,12 +149,15 @@ static void do_120hz_patch(const pid_t pid, dynlib_list& info_list, patch_120hz:
         if (hfr.run_120hz_videoout_patch())
         {
             g_patch_registry.mark_patched(pid, 1, hfr_h);
-            // v1.6.4: without its app id a later process with this pid can't be told
-            // apart, so that game gets no close notice
+            // v1.6.4: without its title id a later process with this pid can't be
+            // told apart, so that game gets no close notice
             app_info inf = {};
             if (sceKernelGetAppInfo(pid, &inf) == 0)
             {
-                g_hfr_games[pid] = {inf.app_id, hfr.codebase + patch_120hz::__export_g_120hz_on_offset, false};
+                hfr_game game = {};
+                memcpy(game.title_id, inf.title_id, sizeof(game.title_id));
+                game.on_addr = hfr.codebase + patch_120hz::__export_g_120hz_on_offset;
+                g_hfr_games[pid] = game;
             }
         }
     }
@@ -440,16 +443,16 @@ void watch_120hz_games(void)
             hfr_game& game = it->second;
             app_info inf = {};
             const bool got_info = sceKernelGetAppInfo(pid, &inf) == 0;
-            // another app with the same pid means our game is gone too
-            if (proc_gone(pid) || (got_info && inf.app_id != game.app_id))
+            // another title with the same pid means our game is gone too
+            if (proc_gone(pid) || (got_info && memcmp(inf.title_id, game.title_id, sizeof(game.title_id)) != 0))
             {
                 ++it;  // hfr_game_closed erases pid's entry
                 hfr_game_closed(pid);
                 continue;
             }
             uint8_t on = 0;
-            // only read it while the pid is known to be our game
-            if (!game.on && got_info && userland_copyout(pid, game.on_addr, &on, sizeof(on)) == 0 && on)
+            // only read it while the pid is known to be our game, and not while it is stopped
+            if (!game.on && got_info && proc_is_stopped(pid) == 0 && userland_copyout(pid, game.on_addr, &on, sizeof(on)) == 0 && on)
             {
                 game.on = true;
             }

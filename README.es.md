@@ -84,7 +84,7 @@ mensajes, en castellano / inglés:
 - Al arrancar cada juego, una sola vez: `120Hz activado en este juego.` /
   `120Hz on in this game.`
 - `120Hz desactivado al cerrar el juego.` / `120Hz off: the game was closed.` —
-  unos segundos (normalmente unos 5) después de cerrar un juego que tenía los
+  unos segundos (normalmente menos de 5) después de cerrar un juego que tenía los
   120 Hz activos (desde la v1.6.4). 120hz-force no deshace nada: la consola deja
   los 120 Hz por sí sola al cerrarse el juego; este aviso solo te lo dice. No
   sale si en ese juego no llegaron a activarse los 120 Hz, si el juego se cierra

@@ -13,12 +13,14 @@ one it will be published under, for the version in progress).
 
 ### v1.6.4 — 9 dic
 - Commits: `f6d6f1c` (aviso al cerrar un juego con 120 Hz), `22bfe27`
-  (documentación) y un último commit con los arreglos de la verificación (los
-  avisos salen sin el mutex tomado; un pid reutilizado por otra app, distinto
-  `app_id`, cuenta como juego cerrado y no se lee su memoria).
+  (documentación), `d9c7253` (arreglos de la verificación: los avisos salen sin
+  el mutex tomado; un pid reutilizado por otra app cuenta como juego cerrado y
+  no se lee su memoria) y un último commit de la segunda verificación (se
+  compara el `title_id` en vez del `app_id`; no se lee un juego parado).
 - El shellcode de VideoOut exporta su indicador `__export_g_120hz_on`;
   `patch-server` lo lee mientras el juego sigue abierto, cada vez que despierta
-  su hilo principal (cada 5 s, o antes si llega una señal), y cuando el juego ya no existe avisa
+  su hilo principal (cada 5 s, o antes si llega una señal), y cuando el juego
+  ya no existe avisa
   «120Hz desactivado al cerrar el juego.» / «120Hz off: the game was closed.»,
   solo si los 120 Hz llegaron a activarse. No se desaplica nada: lo hace el
   sistema.
@@ -132,12 +134,14 @@ one it will be published under, for the version in progress).
 
 ### v1.6.4 — Dec 9
 - Commits: `f6d6f1c` (notice when a game with 120 Hz closes), `22bfe27`
-  (documentation) and a last commit with the verification fixes (the notices
-  go out without holding the mutex; a pid reused by another app, a different
-  `app_id`, counts as a closed game and its memory is not read).
+  (documentation), `d9c7253` (verification fixes: the notices go out without
+  holding the mutex; a pid reused by another app counts as a closed game and
+  its memory is not read) and a last commit from the second verification (the
+  `title_id` is compared instead of the `app_id`; a stopped game is not read).
 - The VideoOut shellcode exports its `__export_g_120hz_on` flag;
   `patch-server` reads it while the game is still open, each time its main
-  thread wakes (every 5 s, or sooner on a signal), and once the game is gone it shows
+  thread wakes (every 5 s, or sooner on a signal), and once the game is gone
+  it shows
   "120Hz desactivado al cerrar el juego." / "120Hz off: the game was closed.",
   only if 120 Hz was really on. Nothing is undone: the system does that.
 

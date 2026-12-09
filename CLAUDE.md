@@ -79,8 +79,8 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
 - Aviso al cerrar (v1.6.4): el shellcode de VideoOut exporta su indicador
   `__export_g_120hz_on`; `patch-server` lo lee en el juego (`watch_120hz_games`,
   cada vez que despierta el hilo principal, cada 5 s o antes) y, si estaba
-  activo, avisa cuando el juego ya no existe (o su pid es de otra app, otro
-  `app_id`). Los avisos salen después de soltar `g_prx_load_patch_mtx`. No se
+  activo, avisa cuando el juego ya no existe (o su pid es de otro título, otro
+  `title_id`). Los avisos salen después de soltar `g_prx_load_patch_mtx`. No se
   desaplica nada: lo hace el sistema al cerrarse el juego.
 - `120hz-force-debug.elf` (`-DFORCE120HZ_DEBUG=ON`): avisos técnicos y log en
   `patch_backup/120hz-force.log` (`shared/evlog.h`). Un directorio de build por
