@@ -233,7 +233,13 @@ static void stop_old_watcher(void)
         const int r = kill(old, SIGTERM);
         evlog("old watcher " OLD_WATCH_NAME " pid %d: SIGTERM %s (errno %d)", old, r == 0 ? "sent" : "failed", r == 0 ? 0 : errno);
     }
-    unlink(OLD_WATCH_PID_FILE);
+    // it also exits on its next check when its pid file names another watcher,
+    // in case it runs under another process name (payload.elf)
+    if (FILE* f = fopen(OLD_WATCH_PID_FILE, "w"))
+    {
+        fprintf(f, "%d\n", getpid());
+        fclose(f);
+    }
 }
 
 /**

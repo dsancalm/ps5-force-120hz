@@ -80,8 +80,8 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   `patch_backup/120hz-force.log` (`shared/evlog.h`). Un directorio de build por
   variante.
 - `PAYLOAD_NAME` (CMake raíz) es el nombre del ELF; `shared/notify.c` prefija
-  `"<PAYLOAD_NAME>: "` solo cuando está definido. El shellcode no lo define, así que
-  sus avisos dentro del juego no llevan prefijo.
+  `"<PAYLOAD_NAME>: "` solo cuando está definido. El shellcode no lo define: sus
+  avisos llevan `120hz-force.elf: ` escrito en el propio texto.
 - La versión normal solo avisa cuando los 120 Hz están activos de verdad. No
   añadir avisos que puedan salir en falso.
 

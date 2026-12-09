@@ -17,7 +17,9 @@ one it will be published under, for the version in progress).
   de carga: «juegos de PS5»), `e537d4a` (parada limpia con SIGTERM), `5fe7649`
   (documentación y tests) y un último commit con el texto del aviso de parada,
   el borrado de `ponytail-revision-v1.md` (ya aplicado en la v1.6.1) y estas
-  notas.
+  notas, y otro con los arreglos de la verificación (el idioma se lee antes de
+  parar SceShellCore; la cola de señales no se cierra antes de esperar al
+  parche en curso; el vigilante antiguo también se cierra por su pid file).
 - Nuevo nombre `120hz-force` (ELF, proceso, log, pid file, marca del servidor
   `120hz-force-srv`); se sigue reconociendo la marca antigua `ps5120hz-srv` y el
   vigilante antiguo se cierra al cargar la nueva versión.
@@ -121,7 +123,10 @@ one it will be published under, for the version in progress).
   language), `532c94c` (ps5120hz renamed to 120hz-force), `b45ec15` (load
   notice: "PS5 games"), `e537d4a` (clean stop on SIGTERM), `5fe7649` (docs and
   tests) and a last commit with the stop notice text, the removal of
-  `ponytail-revision-v1.md` (already applied in v1.6.1) and these notes.
+  `ponytail-revision-v1.md` (already applied in v1.6.1) and these notes, and
+  another with the review fixes (the language is read before SceShellCore is
+  stopped; the signal queue is not closed before waiting for the patch in
+  progress; the old watcher is also closed through its pid file).
 - New name `120hz-force` (ELF, process, log, pid file, server mark
   `120hz-force-srv`); the old `ps5120hz-srv` mark is still recognised and the
   old watcher is closed when the new version loads.

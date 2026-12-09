@@ -35,6 +35,8 @@
 
 // set by patchShellcore(): true only when every 120Hz hook was installed
 bool g_shellcore_patched = false;
+// v1.6.3: the console's language, read by main() before SceShellCore is stopped
+int g_console_lang = LANG_ID_UNKNOWN;
 static bool patch_failed = false;
 
 struct pattern_entry
@@ -137,7 +139,7 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
         userland_copyin(pid, code_copy, codebase, sizeof(code_copy));
         memcpy(code_copy, shellcode, sizeof(shellcode));
         memcpy(code_copy + onNewProcess_original_offset, &original_newproc, sizeof(original_newproc));
-        const int64_t lang = console_lang_id();  // v1.6.3: the language of the shellcode's notices
+        const int64_t lang = g_console_lang;  // v1.6.3: the language of the shellcode's notices
         memcpy(code_copy + shellcode_lang_offset, &lang, sizeof(lang));
         static const struct sym_entry symlist[] =
             {

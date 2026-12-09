@@ -28,6 +28,7 @@
 extern "C"
 {
 extern bool g_shellcore_patched;
+extern int g_console_lang;
 void patchShellcore(const pid_t pid);
 }
 
@@ -96,8 +97,10 @@ int main(void)
         "shellcore patch (%s) start\n"
         "Built: " DATE_TIME "\n",
         ELF_NAME);
+    // read it now: patchShellcore() stops SceShellCore, and this call may need it
+    g_console_lang = console_lang_id();
     func_ret(patch_apps());
-    notify_release(g_shellcore_patched ? L10N("Activo. 120 Hz forzado en los juegos de PS5.", "Active. 120 Hz forced in PS5 games.")
-                                       : L10N("No se pudo activar (¿firmware no compatible?).", "Could not be activated (unsupported firmware?)."));
+    notify_release(g_shellcore_patched ? L10N_BY(g_console_lang, "Activo. 120 Hz forzado en los juegos de PS5.", "Active. 120 Hz forced in PS5 games.")
+                                       : L10N_BY(g_console_lang, "No se pudo activar (¿firmware no compatible?).", "Could not be activated (unsupported firmware?)."));
     return 0;
 }

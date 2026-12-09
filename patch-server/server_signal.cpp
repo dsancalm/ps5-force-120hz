@@ -85,6 +85,7 @@ void setup_main_thread(void)
             break;
         }
     }
-    sigqueue_fini();
+    // no sigqueue_fini(): exit_when_idle() exits the process once the patch in
+    // progress is done, and until then a SIGUSR2 must not write to a closed fd
 }
 
