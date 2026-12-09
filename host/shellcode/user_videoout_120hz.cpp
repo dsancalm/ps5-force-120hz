@@ -1,9 +1,12 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+#include "../../shared/lang.h"
+
 extern "C"
 {
 #include "../../shared/notify.c"
+int shellcode_lang();  // a value stub in the prelude, written by patch-server
 int sceVideoOutOpen(const uint32_t param_1, const uint32_t param_2, const uint32_t param_3, const void* param_4);
 int sceVideoOutConfigureOutput(const uint32_t handle, const uint32_t request_type, const void* param_3, const void* param_4, const void* param_5);
 int sceVideoOutIsOutputSupported(const uint32_t handle, const uint32_t request_type, const void* param_3, const void* param_4, const void* param_5);
@@ -47,7 +50,7 @@ static bool set120hz(const uint32_t handle, bool* not_supported)
         if (configured >= 0 && !g_120hz_on)
         {
             g_120hz_on = true;
-            notify_release("ps5120hz.elf: 120Hz activado en este juego.");
+            notify_release(L10N_BY(shellcode_lang(), "ps5120hz.elf: 120Hz activado en este juego.", "ps5120hz.elf: 120Hz on in this game."));
         }
         return configured >= 0;
     }
@@ -90,7 +93,9 @@ int __export_sceVideoOutRegisterBuffers_hook(const uint32_t param_1, const uint3
     if (!on && !g_120hz_on && not_supported && !g_120hz_off_notified)
     {
         g_120hz_off_notified = true;
-        notify_release("ps5120hz.elf: No se pudo activar 120Hz: el sistema no lo admite ahora en este juego (revisa TV, cable y ajustes de video).");
+        notify_release(L10N_BY(shellcode_lang(),
+                               "ps5120hz.elf: No se pudo activar 120Hz: el sistema no lo admite ahora en este juego (revisa TV, cable y ajustes de video).",
+                               "ps5120hz.elf: Could not turn on 120Hz: the system does not allow it now in this game (check TV, cable and video settings)."));
     }
     return sceVideoOutRegisterBuffers(param_1, param_2, param_3, param_4, param_5);
 }

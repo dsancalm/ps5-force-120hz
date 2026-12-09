@@ -5,6 +5,8 @@
 
 #include <sys/types.h>
 
+#include "../shared/lang.h"
+
 // Result of a check that can fail: "can't tell" is kept apart from "no".
 enum check_result
 {
@@ -29,8 +31,9 @@ enum pps_120hz
  **/
 pps_120hz pps_read_120hz(const char* settings_path);
 
-// The notice shown when ps5120hz turns itself off because of ps-patch-system.
-const char* pps_notice(pps_120hz setting);
+// The notice shown when ps5120hz turns itself off because of ps-patch-system,
+// in Spanish or English by lang_id (shared/lang.h).
+const char* pps_notice(pps_120hz setting, int lang_id);
 
 enum own_server_action
 {

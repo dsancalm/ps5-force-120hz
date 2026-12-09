@@ -21,6 +21,7 @@
 #include "../shared/memory.h"
 #include "../shared/macro.h"
 #include "../shared/notify.h"
+#include "../shared/lang.h"
 
 #include "../shared/stringid.hpp"
 
@@ -96,7 +97,7 @@ int main(void)
         "Built: " DATE_TIME "\n",
         ELF_NAME);
     func_ret(patch_apps());
-    notify_release(g_shellcore_patched ? "Activo. 120Hz forzado en los juegos compatibles."
-                                       : "No se pudo activar (¿firmware no compatible?).");
+    notify_release(g_shellcore_patched ? L10N("Activo. 120Hz forzado en los juegos compatibles.", "Active. 120Hz forced in compatible games.")
+                                       : L10N("No se pudo activar (¿firmware no compatible?).", "Could not be activated (unsupported firmware?)."));
     return 0;
 }

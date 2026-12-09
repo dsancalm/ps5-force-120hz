@@ -3,6 +3,7 @@
 #include <unistd.h>  // getpid
 #include <stdarg.h>
 #include "notify.h"
+#include "lang.h"
 #include "macro.h"
 #include "my_assert.h"
 #include "proc.h"
@@ -22,7 +23,7 @@ _Noreturn void my_assert_(const assert_info* pInfo, const char* extra_msg)
     snprintf(buf.msg, _countof_1(buf.msg), "Assertion failed: (%s), program %s, function %s, file %s, line %ld.%s", pInfo->failedexpr, buf.program, pInfo->func, pInfo->file, pInfo->line, extra_msg ? extra_msg : "");
     printf("%s\n", buf.msg);
     notify_(NOTIFY_DEBUG_DISPLAY, pInfo->user, buf.msg);
-    notify_release("Error interno, el payload se ha detenido.");
+    notify_release(L10N("Error interno, el payload se ha detenido.", "Internal error, the payload has stopped."));
     abort();
 }
 

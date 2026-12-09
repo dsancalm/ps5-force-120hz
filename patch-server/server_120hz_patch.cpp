@@ -2,6 +2,7 @@
 #include "../shared/memory.h"
 #include "../shared/proc_rw.h"
 #include "../shared/notify.h"
+#include "../shared/lang.h"
 
 #if defined(__PROSPERO__)
 static void relocate_symbol_to_hook_(const int pid, const uintptr_t dst, const char* symbol, const dynlib_info& scan_mod, const uint32_t symbol_mod, const char* user)
@@ -58,6 +59,8 @@ bool patch_120hz::patch_120hz_context::upload_symbols()
     codebase = m_videoout->obj.eh_frame;
     uint8_t code_copy[sizeof(shellcode)];
     memcpy(code_copy, shellcode, sizeof(shellcode));
+    const int64_t lang = console_lang_id();  // v1.6.3: the language of the shellcode's notices
+    memcpy(code_copy + shellcode_lang_offset, &lang, sizeof(lang));
 
     static struct sym_entry usual_symlist[] = {
         sym(sceVideoOutOpen, 0),

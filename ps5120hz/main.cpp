@@ -33,6 +33,7 @@ extern "C"
 }
 
 #include "../shared/evlog.h"
+#include "../shared/lang.h"
 #include "../shared/notify.h"
 #include "../shared/proc.h"
 #include "../shared/path.h"
@@ -142,7 +143,8 @@ static check_result has_thread_named(const pid_t pid, const char* name)
 // ps-patch-system's settings file, see pps_watch.hpp
 #define PPS_SETTINGS_PATH USER_PATCH_PATH "/" XML_SETTINGS_FILE
 
-#define NOT_APPLIED " No se aplica nada y se cierra."
+#define NOT_APPLIED_ES " No se aplica nada y se cierra."
+#define NOT_APPLIED_EN " Nothing is applied and it closes."
 
 /**
  * Returns the notice to show if ps-patch-system may be running, or 0 if
@@ -156,7 +158,7 @@ static const char* detect_ps_patch_system(void)
     // ps-patch-system's web UI; ps5120hz never runs it
     if (findpid("patch-web.elf") > 0)
     {
-        return pps_notice(pps_read_120hz(PPS_SETTINGS_PATH));
+        return pps_notice(pps_read_120hz(PPS_SETTINGS_PATH), console_lang_id());
     }
     // a server without our mark: ps-patch-system, a payload that bundles it,
     // or ps5120hz v1.2 or older (those had no mark)
@@ -168,9 +170,11 @@ static const char* detect_ps_patch_system(void)
             case CHECK_YES:
                 break;
             case CHECK_NO:
-                return "ps-patch-system (o ps5120hz <= v1.2) ya está activo (proceso patch-server.elf)." NOT_APPLIED;
+                return L10N("ps-patch-system (o ps5120hz <= v1.2) ya está activo (proceso patch-server.elf)." NOT_APPLIED_ES,
+                            "ps-patch-system (or ps5120hz <= v1.2) is already running (process patch-server.elf)." NOT_APPLIED_EN);
             case CHECK_UNKNOWN:
-                return "No se pudo comprobar de quién es el proceso patch-server.elf (¿ps-patch-system?)." NOT_APPLIED;
+                return L10N("No se pudo comprobar de quién es el proceso patch-server.elf (¿ps-patch-system?)." NOT_APPLIED_ES,
+                            "Could not check whose process patch-server.elf is (ps-patch-system?)." NOT_APPLIED_EN);
         }
     }
     // its ports, in case it runs under other process names. Any program could
@@ -180,9 +184,11 @@ static const char* detect_ps_patch_system(void)
         case CHECK_NO:
             break;
         case CHECK_YES:
-            return "El puerto " xstr(WEB_PORT) " (el de la web de ps-patch-system) ya está en uso: puede ser ps-patch-system u otro programa." NOT_APPLIED;
+            return L10N("El puerto " xstr(WEB_PORT) " (el de la web de ps-patch-system) ya está en uso: puede ser ps-patch-system u otro programa." NOT_APPLIED_ES,
+                        "Port " xstr(WEB_PORT) " (ps-patch-system's web) is already in use: it may be ps-patch-system or another program." NOT_APPLIED_EN);
         case CHECK_UNKNOWN:
-            return "No se pudo comprobar el puerto " xstr(WEB_PORT) " (¿ps-patch-system activo?)." NOT_APPLIED;
+            return L10N("No se pudo comprobar el puerto " xstr(WEB_PORT) " (¿ps-patch-system activo?)." NOT_APPLIED_ES,
+                        "Could not check port " xstr(WEB_PORT) " (ps-patch-system running?)." NOT_APPLIED_EN);
     }
     if (server <= 0)
     {
@@ -191,9 +197,11 @@ static const char* detect_ps_patch_system(void)
             case CHECK_NO:
                 break;
             case CHECK_YES:
-                return "El puerto 23916 (el del servidor de ps-patch-system) ya está en uso: puede ser ps-patch-system u otro programa." NOT_APPLIED;
+                return L10N("El puerto 23916 (el del servidor de ps-patch-system) ya está en uso: puede ser ps-patch-system u otro programa." NOT_APPLIED_ES,
+                            "Port 23916 (ps-patch-system's server) is already in use: it may be ps-patch-system or another program." NOT_APPLIED_EN);
             case CHECK_UNKNOWN:
-                return "No se pudo comprobar el puerto 23916 (¿ps-patch-system activo?)." NOT_APPLIED;
+                return L10N("No se pudo comprobar el puerto 23916 (¿ps-patch-system activo?)." NOT_APPLIED_ES,
+                            "Could not check port 23916 (ps-patch-system running?)." NOT_APPLIED_EN);
         }
     }
     return 0;
@@ -344,7 +352,7 @@ static void watch_ps_patch_system(void)
     const pps_120hz setting = pps_read_120hz(PPS_SETTINGS_PATH);
     evlog("watcher: ps-patch-system started, its 120Hz setting is %s", setting == PPS_120HZ_ON ? "on" : "off");
     // shown in both variants: the user must know why 120Hz is no longer ours
-    notify_(true, 0, "%s", pps_notice(setting));
+    notify_(true, 0, "%s", pps_notice(setting, console_lang_id()));
     sleep(OWN_SERVER_GRACE_S);
     reap_children();
     kill_own_servers();

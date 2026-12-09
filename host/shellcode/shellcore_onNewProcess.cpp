@@ -18,6 +18,7 @@
 #include "../../shared/app_info.h"
 #include "../../shared/app_metadata.h"
 #include "../../shared/notify.h"
+#include "../../shared/lang.h"
 
 #include "../../shared/debug.h"
 
@@ -25,6 +26,7 @@
 #include <netinet/in.h>
 
 extern "C" int sceKernelGetProcessName(int pid, char* buf, const size_t nbuf);
+extern "C" int shellcode_lang();  // a value stub in the prelude, written by patch.elf
 
 static void send_signal_to_payload(const pid_t payload_pid, client_data& data)
 {
@@ -69,7 +71,9 @@ static void send_signal_to_payload(const pid_t payload_pid, client_data& data)
     if (retry == max_retry)
     {
         unotify(FUNC_LINE ": timed out waiting for payload server.\nclient pid %d", data.clientPid);
-        notify_release("ps5120hz.elf: Sin respuesta, 120Hz no aplicado. Vuelve a cargar el payload.");
+        notify_release(L10N_BY(shellcode_lang(),
+                               "ps5120hz.elf: Sin respuesta, 120Hz no aplicado. Vuelve a cargar el payload.",
+                               "ps5120hz.elf: No response, 120Hz not applied. Load the payload again."));
     }
 }
 

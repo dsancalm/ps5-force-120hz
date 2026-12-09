@@ -22,6 +22,7 @@
 #include "../shared/memory.h"
 #include "../shared/macro.h"
 #include "../shared/notify.h"
+#include "../shared/lang.h"
 #include "../shared/proc_rw.h"
 
 #include "../shared/patch_frame_context.h"
@@ -136,6 +137,8 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
         userland_copyin(pid, code_copy, codebase, sizeof(code_copy));
         memcpy(code_copy, shellcode, sizeof(shellcode));
         memcpy(code_copy + onNewProcess_original_offset, &original_newproc, sizeof(original_newproc));
+        const int64_t lang = console_lang_id();  // v1.6.3: the language of the shellcode's notices
+        memcpy(code_copy + shellcode_lang_offset, &lang, sizeof(lang));
         static const struct sym_entry symlist[] =
             {
                 sym(sysctl, 0x2001),

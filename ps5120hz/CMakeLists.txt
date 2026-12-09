@@ -32,6 +32,7 @@ target_link_libraries(${PROJECT_NAME}
         PRIVATE
         prospero-elfldr
         pugixml
+        SceSystemService
         shared
 )
 

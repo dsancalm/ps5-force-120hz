@@ -569,6 +569,10 @@ jmp rax
 dynlib_get_obj_member:
 movabs rax, -1
 jmp rax
+# returns the console's language id; patch.elf writes it, -1 (not written) is English
+shellcode_lang:
+movabs rax, -1
+ret
 )";
     try
     {
@@ -621,6 +625,10 @@ jmp rax
 strncpy:
 movabs rax, -1
 jmp rax
+# returns the console's language id; patch-server writes it, -1 (not written) is English
+shellcode_lang:
+movabs rax, -1
+ret
 )";
     try
     {

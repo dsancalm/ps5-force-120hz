@@ -41,6 +41,7 @@
 
 #include "../shared/my_assert.h"
 #include "../shared/evlog.h"
+#include "../shared/lang.h"
 #include "../shared/proc.h"
 #include "../shared/sys_state.h"
 
@@ -360,7 +361,7 @@ void run_patch(int signo, pid_t pid)
         if (r)
         {
             notify("somehow failed to sigcont pid %d again, killing it now!\n", pid);
-            notify_release("El juego no se pudo reanudar y se ha cerrado.");
+            notify_release(L10N("El juego no se pudo reanudar y se ha cerrado.", "The game could not be resumed and was closed."));
             perror_on_non_zero(r = kill(pid, SIGKILL), r);
             // perror_on_non_zero(r = kill(pid, SIGTERM), r);
         }

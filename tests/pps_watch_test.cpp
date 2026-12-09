@@ -65,8 +65,8 @@ static void test_read_setting(void)
 
 static void test_notice(void)
 {
-    const char* off = pps_notice(PPS_120HZ_OFF);
-    const char* on = pps_notice(PPS_120HZ_ON);
+    const char* off = pps_notice(PPS_120HZ_OFF, LANG_ID_SPANISH);
+    const char* on = pps_notice(PPS_120HZ_ON, LANG_ID_SPANISH);
     EXPECT(strcmp(off, on) != 0, "the user asked for a different notice when its 120Hz setting is on");
     EXPECT(strstr(off, "Patch VideoOut for 120hz") != 0,
            "with the setting off, the notice must name the setting to turn on");
