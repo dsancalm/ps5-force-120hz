@@ -1,0 +1,51 @@
+name: "Compatibility report / Reporte de compatibilidad"
+description: "Report how a PS5 game behaved with the ELF on your console. / Cuenta cómo funcionó un juego de PS5 con el ELF en tu consola."
+title: "[Compat] "
+labels: ["compatibility"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One report per game, firmware and ELF version. Results are added to the compatibility table of the README.
+        Un reporte por juego, firmware y versión del ELF. Los resultados se añaden a la tabla de compatibilidad del README.
+  - type: input
+    id: game
+    attributes:
+      label: "Game / Juego"
+      description: "Title and its PPSA ID. / Título y su ID PPSA."
+      placeholder: "Pragmata (PPSAxxxxx)"
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: "Console firmware / Firmware de la consola"
+      placeholder: "13.60"
+    validations:
+      required: true
+  - type: input
+    id: elf-version
+    attributes:
+      label: "ELF version tested / Versión del ELF probada"
+      description: "Release tag, and which ELF: 120hz-force.elf or 120hz-force-debug.elf. / Tag de la release, y qué ELF: 120hz-force.elf o 120hz-force-debug.elf."
+      placeholder: "v1.6.7"
+    validations:
+      required: true
+  - type: dropdown
+    id: stability
+    attributes:
+      label: "Stability / Estabilidad"
+      options:
+        - "Works without problems / Funciona sin problemas"
+        - "Fails after a short time / Falla al poco tiempo"
+        - "Does not start / No arranca"
+        - "Kernel panic"
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: "Notes (optional) / Notas (opcional)"
+      description: "Anything else: did it reach 120 Hz, TV model, debug log... / Cualquier otra cosa: si llegó a 120 Hz, televisor, log de la versión debug..."
+    validations:
+      required: false

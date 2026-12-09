@@ -120,8 +120,9 @@ vez) y adjunta el log al abrir un *issue*.
 
 ## Tabla de compatibilidad
 
-Solo lo que se ha reportado en consolas reales. Si lo pruebas, abre un *issue*
-o un *pull request* con tu resultado para añadirlo.
+Solo lo que se ha reportado en consolas reales. Si lo pruebas, cuenta tu
+resultado con el **[formulario de reporte de compatibilidad](https://github.com/dsancalm/ps5-force-120hz/issues/new?template=compatibility-report.yml)** (juego e ID
+PPSA, firmware, versión del ELF y estabilidad) para añadirlo.
 
 | Juego | Firmware | Versiones probadas | Resultado | Probado por |
 |-------|----------|--------------------|-----------|-------------|

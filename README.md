@@ -117,8 +117,9 @@ attach its log when you open an issue.
 
 ## Compatibility table
 
-Only what has been reported on real consoles. If you try it, open an issue or a
-pull request with your result so it can be added.
+Only what has been reported on real consoles. If you try it, report your result
+with the **[compatibility report form](https://github.com/dsancalm/ps5-force-120hz/issues/new?template=compatibility-report.yml)** (game and PPSA ID, firmware, ELF
+version and stability) so it can be added.
 
 | Game | Firmware | Versions tested | Result | Tested by |
 |------|----------|-----------------|--------|-----------|

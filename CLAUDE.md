@@ -40,6 +40,10 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   fuente, pero se enlaza en el ELF) y `pugixml`.
 - `tests/`: tests en el PC de la lógica de detección y del idioma (`tests/run.sh`).
 - `cmake/`, `build.sh`, `.github/workflows/build.yml`.
+- `.github/ISSUE_TEMPLATE/compatibility-report.yml`: formulario de *issue* para
+  reportar juegos probados (juego e ID PPSA, firmware, versión del ELF,
+  estabilidad). La tabla de compatibilidad de los README solo recoge lo
+  reportado; si se cambian los campos, actualizar los dos README.
 
 ## Compilar y probar
 
