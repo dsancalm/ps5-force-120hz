@@ -11,6 +11,12 @@ one it will be published under, for the version in progress).
 
 ## Español
 
+### v1.6.2 — 9 dic
+- Un commit: solo documentación de la licencia, sin cambios de código.
+- Los ELF compilados se distribuyen bajo GPLv3 porque llevan `sigqueue` y el
+  elfldr (GPLv3). Lo dicen `NOTICE`, los dos README y CLAUDE.md; `COPYING` (texto
+  de la GPLv3) entra en el repo y en los ficheros de la release.
+
 ### v1.6.1 — 9 dic
 - Commits: `483cb49`, `276c2a1`, `2fc69ee`, `aca9eb5`, `9b3c8e5` (arreglos de
   la revisión ponytail v1), `2fcc918`, `4f49339`, `e947ae3`, `f9351a9`
@@ -90,6 +96,12 @@ one it will be published under, for the version in progress).
 ---
 
 ## English
+
+### v1.6.2 — Dec 9
+- One commit: license documentation only, no code changes.
+- The compiled ELF files are distributed under the GPLv3 because they contain
+  `sigqueue` and elfldr (GPLv3). `NOTICE`, both READMEs and CLAUDE.md say so;
+  `COPYING` (the GPLv3 text) is added to the repository and the release files.
 
 ### v1.6.1 — Dec 9
 - Commits: `483cb49`, `276c2a1`, `2fc69ee`, `aca9eb5`, `9b3c8e5` (fixes from

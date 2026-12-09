@@ -8,7 +8,10 @@ Guía para trabajar en este repositorio con Claude Code.
 salida a 120 Hz en los juegos de PS5. Es un fork mínimo de
 [illusionyy/ps-patch-system](https://github.com/illusionyy/ps-patch-system)
 (Apache-2.0): se quitó todo lo que no es el camino de 120 Hz. Mantener la licencia
-Apache-2.0 y los créditos de `LICENSE` y `NOTICE`.
+Apache-2.0 y los créditos de `LICENSE` y `NOTICE`. Excepción: `shared/sigqueue.*` y
+el elfldr son GPLv3 y van enlazados en el ELF, así que los ELF compilados se
+distribuyen bajo GPLv3 (`COPYING`, que se publica con cada release). Si se añade
+más código GPL, reflejarlo en `NOTICE` y en los dos README.
 
 El 120 Hz son dos parches que trabajan juntos:
 
@@ -32,8 +35,8 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   ejecuta en el PC. Sus cabeceras salen en `host/generated/{release,debug}/` (no
   versionado).
 - `shared/`: librería común (proc, memoria, notificaciones, log, símbolos).
-- `extern/`: submódulos `prospero-elfldr` (GPLv3, por eso submódulo y no copia) y
-  `pugixml`.
+- `extern/`: submódulos `prospero-elfldr` (GPLv3: submódulo para no copiar su
+  fuente, pero se enlaza en el ELF) y `pugixml`.
 - `tests/`: tests en el PC de la lógica de detección (`tests/run.sh`).
 - `cmake/`, `build.sh`, `.github/workflows/build.yml`.
 

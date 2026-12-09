@@ -260,6 +260,10 @@ Ver [CHANGELOG.md](CHANGELOG.md) y las [releases](https://github.com/dsancalm/ps
 
 ## Licencia
 
-[Apache-2.0](LICENSE), igual que el proyecto del que deriva. Consulta
-[`NOTICE`](NOTICE) para la atribución.
+El código fuente es [Apache-2.0](LICENSE), igual que el proyecto del que
+deriva, salvo `shared/sigqueue.c`/`.h` y el submódulo
+[elfldr](https://github.com/ps5-payload-dev/elfldr), que son GPLv3. Los ELF
+compilados (`ps5120hz.elf` y `ps5120hz-debug.elf`) llevan ese código GPLv3, así
+que se distribuyen bajo la [GPLv3](COPYING); su código fuente completo es este
+repositorio con sus submódulos. Consulta [`NOTICE`](NOTICE) para la atribución.
 
