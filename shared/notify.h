@@ -110,9 +110,9 @@ __END_DECLS
 
 // Build variants (see README):
 //   debug   (default of the old build): every technical notification is shown.
-//   release (PS5120HZ_RELEASE): technical notifications are only printed to the
+//   release (FORCE120HZ_RELEASE): technical notifications are only printed to the
 //            console, and the user sees the short messages of notify_release().
-#if defined(PS5120HZ_RELEASE)
+#if defined(FORCE120HZ_RELEASE)
 #define NOTIFY_DEBUG_DISPLAY false
 #else
 #define NOTIFY_DEBUG_DISPLAY true

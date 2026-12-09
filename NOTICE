@@ -10,10 +10,10 @@ GPLv3 parts and the compiled ELF files:
   - shared/sigqueue.c and shared/sigqueue.h (John Törnblom), licensed under
     the GNU General Public License, version 3 or later.
   - elfldr (https://github.com/ps5-payload-dev/elfldr, John Törnblom), used
-    as a git submodule and linked into ps5120hz.elf, licensed under the GNU
+    as a git submodule and linked into 120hz-force.elf, licensed under the GNU
     General Public License, version 3.
 
-Because ps5120hz.elf and ps5120hz-debug.elf contain that GPLv3 code, the
+Because 120hz-force.elf and 120hz-force-debug.elf contain that GPLv3 code, the
 compiled ELF files are distributed under the GNU General Public License,
 version 3 (see COPYING). The complete source code is this repository,
 including its submodules: https://github.com/dsancalm/ps5-force-120hz
@@ -32,7 +32,7 @@ Acknowledgements (from the upstream project):
   - idlesauce (https://github.com/idlesauce)
       The proc_rw memory-write technique used on PS5 firmware 8.20+.
 
-pugixml (https://github.com/zeux/pugixml), built into ps5120hz.elf to read
+pugixml (https://github.com/zeux/pugixml), built into 120hz-force.elf to read
 ps-patch-system's settings file, is licensed under the MIT License:
 
 MIT License

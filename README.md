@@ -31,7 +31,7 @@ project:
    `sceVideoOutRegisterBuffers` that calls `sceVideoOutConfigureOutput` with the
    120 Hz mode when the TV supports it (`sceVideoOutIsOutputSupported`).
 
-The deployable payload (`ps5120hz.elf`) is a *bundle*: when it runs it
+The deployable payload (`120hz-force.elf`) is a *bundle*: when it runs it
 spawns its two internal components through the Prospero elfldr:
 
 - `patch-server.elf` — resident; receives the notifications and injects the video
@@ -39,12 +39,12 @@ spawns its two internal components through the Prospero elfldr:
 - `patch.elf` — runs once; patches `SceShellCore` (HFR attribute hook and
   new-process notification hook).
 
-`ps5120hz.elf` then stays as a watcher in case ps-patch-system starts (since
+`120hz-force.elf` then stays as a watcher in case ps-patch-system starts (since
 v1.6, see [If ps-patch-system starts later](#if-ps-patch-system-starts-later)).
 
 ## PS4 games are left alone
 
-Since v1.5, if the game being launched is a **PS4** title, ps5120hz **does
+Since v1.5, if the game being launched is a **PS4** title, 120hz-force **does
 nothing** to it: it neither sets `kHFR`/`kVRR` in its attributes nor injects the
 `sceVideoOut` patch. The game starts exactly as it would without the payload.
 
@@ -68,10 +68,10 @@ tell you differs:
 
 | File | For | On-screen notifications | Log file |
 |------|-----|-------------------------|----------|
-| **`ps5120hz.elf`** | Normal use (recommended) | Few and simple | Writes none |
-| `ps5120hz-debug.elf` | Troubleshooting | Detailed technical messages | `/data/user/patch_backup/ps5120hz.log` |
+| **`120hz-force.elf`** | Normal use (recommended) | Few and simple | Writes none |
+| `120hz-force-debug.elf` | Troubleshooting | Detailed technical messages | `/data/user/patch_backup/120hz-force.log` |
 
-The messages `ps5120hz.elf` can show are in Spanish:
+The messages `120hz-force.elf` can show are in Spanish:
 
 - `Activo. 120Hz forzado en los juegos compatibles.` — "Active, 120 Hz forced
   in supported games", after loading, when the patch was installed.
@@ -95,7 +95,7 @@ The messages `ps5120hz.elf` can show are in Spanish:
 - A notice starting with `ps-patch-system se ha activado` ("ps-patch-system has
   started") — see [If ps-patch-system starts later](#if-ps-patch-system-starts-later).
 
-If something does not work, load `ps5120hz-debug.elf` instead (not both) and
+If something does not work, load `120hz-force-debug.elf` instead (not both) and
 attach its log when you open an issue.
 
 ## Supported firmwares
@@ -121,8 +121,8 @@ your result so it can be added.
 
 The binary is built automatically by **GitHub Actions**
 (`.github/workflows/build.yml`) on every push; the ELF is uploaded as an artifact.
-Versions (`vX.Y.Z`) are published as a release with `ps5120hz.elf` and
-`ps5120hz-debug.elf` attached.
+Versions (`vX.Y.Z`) are published as a release with `120hz-force.elf` and
+`120hz-force-debug.elf` attached.
 
 To build locally you need:
 
@@ -135,8 +135,8 @@ To build locally you need:
 export PS5_PAYLOAD_SDK=/path/to/ps5-payload-sdk
 export PS4_PAYLOAD_SDK=/path/to/ps4-payload-sdk
 ./build.sh
-# output: build_ps5/ps5120hz/ps5120hz.elf              (normal)
-#         build_ps5_debug/ps5120hz/ps5120hz-debug.elf  (debug)
+# output: build_ps5/120hz-force/120hz-force.elf              (normal)
+#         build_ps5_debug/120hz-force/120hz-force-debug.elf  (debug)
 ```
 
 Or let `setup-local.sh` build all of that inside `.local/` (git-ignored, nothing
@@ -150,7 +150,7 @@ source .local/env.sh && bash build.sh
 ```
 
 The variant is chosen when configuring CMake: the normal one by default, the
-debug one with `-DPS5120HZ_DEBUG=ON` (use one build directory per variant).
+debug one with `-DFORCE120HZ_DEBUG=ON` (use one build directory per variant).
 `host/shellcode_build.sh` generates the shellcode of both into
 `host/generated/{release,debug}/`.
 
@@ -159,32 +159,32 @@ debug one with `-DPS5120HZ_DEBUG=ON` (use one build directory per variant).
 1. Run your kernel exploit and start an `elfldr` listening on port **9021**
    ([ps5-payload-dev/elfldr](https://github.com/ps5-payload-dev/elfldr)).
 2. Load your `kstuff` as usual.
-3. Send `ps5120hz.elf` to the loader (or `ps5120hz-debug.elf` to troubleshoot).
+3. Send `120hz-force.elf` to the loader (or `120hz-force-debug.elf` to troubleshoot).
 4. Launch a game: it should output at 120 Hz if your TV and the game allow it.
 
-All notifications of the normal build start with `ps5120hz.elf:`. In the debug
-build, the resident payload's ones start with `ps5120hz-debug.elf:` and the
+All notifications of the normal build start with `120hz-force.elf:`. In the debug
+build, the resident payload's ones start with `120hz-force-debug.elf:` and the
 technical in-game ones (`sceVideoOut…`) have no prefix, because they come from
 the injected code. Only the debug build writes the event log to
-`/data/user/patch_backup/ps5120hz.log`. Both keep a small cache of patched
+`/data/user/patch_backup/120hz-force.log`. Both keep a small cache of patched
 offsets in that folder (inherited from the original project) to speed up
 relaunches; it is not a log.
 
 ## If ps-patch-system is already running
 
-`ps5120hz.elf` does not run alongside
+`120hz-force.elf` does not run alongside
 [ps-patch-system](https://github.com/illusionyy/ps-patch-system): both hook the
-same functions in `SceShellCore` and in games. So on start-up `ps5120hz.elf` checks whether it is
+same functions in `SceShellCore` and in games. So on start-up `120hz-force.elf` checks whether it is
 running and, if it is (or it cannot rule it out), shows a notification and
 exits **without touching anything**. It is shown in both builds (the debug one
-prefixes it with `ps5120hz-debug.elf:`) and says what was found. The notices are
+prefixes it with `120hz-force-debug.elf:`) and says what was found. The notices are
 in Spanish and, except for the `patch-web.elf` one, end in "No se aplica nada y se
 cierra." (nothing applied, exiting):
 
 | What is found | Notice |
 |---|---|
-| the `patch-web.elf` process (ps-patch-system's web UI; ps5120hz doesn't use it) | the same notice as in [If ps-patch-system starts later](#if-ps-patch-system-starts-later), depending on its 120 Hz setting (since v1.6) |
-| a `patch-server.elf` process **without** ps5120hz's own mark (a thread named `ps5120hz-srv`, which our server has since v1.4) | `ps-patch-system (o ps5120hz <= v1.2) ya está activo (proceso patch-server.elf)…` — ps-patch-system (or ps5120hz <= v1.2) is running |
+| the `patch-web.elf` process (ps-patch-system's web UI; 120hz-force doesn't use it) | the same notice as in [If ps-patch-system starts later](#if-ps-patch-system-starts-later), depending on its 120 Hz setting (since v1.6) |
+| a `patch-server.elf` process **without** 120hz-force's own mark (a thread named `120hz-force-srv` since v1.6.3, `ps5120hz-srv` from v1.4 to v1.6.2) | `ps-patch-system (o ps5120hz <= v1.2) ya está activo (proceso patch-server.elf)…` — ps-patch-system (or ps5120hz <= v1.2) is running |
 | something listening on port **23900** (ps-patch-system's web UI port) | `El puerto 23900 (el de la web de ps-patch-system) ya está en uso: puede ser ps-patch-system u otro programa…` — the port is taken, by ps-patch-system or another program |
 | something listening on **23916** (its server) with no `patch-server.elf` around | the same, for `El puerto 23916…` |
 | one of these checks fails, so it cannot tell | `No se pudo comprobar …` — could not check |
@@ -194,19 +194,19 @@ inside another HEN that bundles it; since any program could use them, the
 notice then only says the port is taken.
 
 If the notice is about a port in use or a failed check, close the program using
-it or reboot the console and load only `ps5120hz.elf`. If it names
+it or reboot the console and load only `120hz-force.elf`. If it names
 ps-patch-system, you have two options: use ps-patch-system's own 120 Hz
 (the "Patch VideoOut for 120hz" option in its web UI, **off** by default), or
-reboot the console and load only `ps5120hz.elf`. Note that ps5120hz versions **up to v1.2** don't carry the
+reboot the console and load only `120hz-force.elf`. Note that versions **up to v1.2** (then called ps5120hz) don't carry the
 mark, so if you loaded one of them in this session, v1.4 takes it for
 ps-patch-system: reboot in that case too.
 
 ## If ps-patch-system starts later
 
-Since v1.6, `ps5120hz.elf` no longer exits after spawning its processes: it
+Since v1.6, `120hz-force.elf` no longer exits after spawning its processes: it
 stays as a watcher and checks every 2 seconds for `patch-web.elf`. If you load
-ps-patch-system while ps5120hz is running, ps-patch-system closes our server (it
-has the same name as theirs) and patches `SceShellCore` again, so ps5120hz
+ps-patch-system while 120hz-force is running, ps-patch-system closes our server (it
+has the same name as theirs) and patches `SceShellCore` again, so 120hz-force
 **turns itself off** and tells you. The notice depends on the "Patch VideoOut
 for 120hz" option of its web UI, read from `/data/user/patches/!_settings.xml`
 (read only; a missing or broken file, or one without the option, counts as off,
@@ -214,14 +214,14 @@ as it does for ps-patch-system):
 
 | Its 120 Hz option | Notice (in Spanish) |
 |---|---|
-| off | `ps-patch-system se ha activado. ps5120hz se desactiva por seguridad. Si quieres 120 Hz, actívalos en ps-patch-system (ajuste «Patch VideoOut for 120hz»).` — ps5120hz turns off for safety; turn that option on to get 120 Hz |
-| on | `ps-patch-system se ha activado y ya fuerza los 120 Hz. ps5120hz se desactiva para no interferir.` — ps-patch-system already forces 120 Hz; ps5120hz steps aside |
+| off | `ps-patch-system se ha activado. 120hz-force se desactiva por seguridad. Si quieres 120 Hz, actívalos en ps-patch-system (ajuste «Patch VideoOut for 120hz»).` — 120hz-force turns off for safety; turn that option on to get 120 Hz |
+| on | `ps-patch-system se ha activado y ya fuerza los 120 Hz. 120hz-force se desactiva para no interferir.` — ps-patch-system already forces 120 Hz; 120hz-force steps aside |
 
 It then checks that our server is gone; if it were still running and carries
 our mark, it closes it so ps-patch-system can use its port. Nothing of
-ps-patch-system and no running game is touched. If you load ps5120hz again,
+ps-patch-system and no running game is touched. If you load 120hz-force again,
 the new watcher replaces the old one (tracked in
-`/data/user/patch_backup/ps5120hz-watch.pid`; if that file can't be written,
+`/data/user/patch_backup/120hz-force-watch.pid`; if that file can't be written,
 both keep running and the notice may show twice).
 
 ## Limitations
@@ -232,12 +232,12 @@ both keep running and the notice may show twice).
   the firmware.
 - No exploit included: it requires an already-jailbroken PS5.
 - If the system refuses one of the ps-patch-system checks (reading a process's
-  threads or probing a port), ps5120hz exits touching nothing, to be safe; the
+  threads or probing a port), 120hz-force exits touching nothing, to be safe; the
   debug build writes the error code to its log.
 - ps-patch-system is detected through its processes and ports. If its server is
   no longer running but left `SceShellCore` patched, it is not detected; reboot
-  before loading ps5120hz in that case.
-- (v1.6) If ps-patch-system failed to close our server, ps5120hz closes it. If
+  before loading 120hz-force in that case.
+- (v1.6) If ps-patch-system failed to close our server, 120hz-force closes it. If
   that happens while the server is patching a game that is starting, that game
   may stay frozen: close it and open it again. ps-patch-system's own kill has
   the same risk.
@@ -263,7 +263,7 @@ See [CHANGELOG.md](CHANGELOG.md) and the [releases](https://github.com/dsancalm/
 
 The source code is [Apache-2.0](LICENSE), same as the project it derives from,
 except `shared/sigqueue.c`/`.h` and the [elfldr](https://github.com/ps5-payload-dev/elfldr)
-submodule, which are GPLv3. The compiled ELF files (`ps5120hz.elf` and
-`ps5120hz-debug.elf`) contain that GPLv3 code, so they are distributed under the
+submodule, which are GPLv3. The compiled ELF files (`120hz-force.elf` and
+`120hz-force-debug.elf`) contain that GPLv3 code, so they are distributed under the
 [GPLv3](COPYING); their full source is this repository with its submodules. See
 [`NOTICE`](NOTICE) for attribution.

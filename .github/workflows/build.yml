@@ -68,9 +68,9 @@ jobs:
           cmake --version | head -1
           clang++ --version | head -1
 
-      # Shellcode and both variants: release (ps5120hz.elf, short user messages,
-      # no log file) and debug (ps5120hz-debug.elf, technical notifications +
-      # ps5120hz.log).
+      # Shellcode and both variants: release (120hz-force.elf, short user messages,
+      # no log file) and debug (120hz-force-debug.elf, technical notifications +
+      # 120hz-force.log).
       - name: Build PS5 payload (release and debug)
         run: |
           source .local/env.sh
@@ -79,10 +79,10 @@ jobs:
       - name: Upload payload
         uses: actions/upload-artifact@main
         with:
-          name: ps5120hz
+          name: 120hz-force
           path: |
-            build_ps5/ps5120hz/ps5120hz.elf
-            build_ps5_debug/ps5120hz/ps5120hz-debug.elf
+            build_ps5/120hz-force/120hz-force.elf
+            build_ps5_debug/120hz-force/120hz-force-debug.elf
           if-no-files-found: error
 
       # Versioned releases: either push a tag v* , or run the workflow manually
@@ -96,11 +96,11 @@ jobs:
           TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.version }}
         run: |
           gh release create "$TAG" \
-            build_ps5/ps5120hz/ps5120hz.elf \
-            build_ps5_debug/ps5120hz/ps5120hz-debug.elf \
+            build_ps5/120hz-force/120hz-force.elf \
+            build_ps5_debug/120hz-force/120hz-force-debug.elf \
             NOTICE \
             COPYING \
             --target "$GITHUB_SHA" \
-            --title "$TAG — ps5120hz (PS5 120Hz)" \
+            --title "$TAG — 120hz-force (PS5 120Hz)" \
             --notes-file RELEASE_NOTES.md \
             --latest

@@ -1,5 +1,5 @@
 // PC tests for shared/ps4_title.h (v1.6.1). is_ps4_title_id decides which
-// games ps5120hz leaves alone: the SceShellCore hook skips their HFR/VRR bits
+// games 120hz-force leaves alone: the SceShellCore hook skips their HFR/VRR bits
 // and patch-server skips their 120Hz hook. is_system_title_id decides which
 // apps patch-server leaves alone. Run by tests/run.sh.
 

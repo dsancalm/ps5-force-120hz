@@ -66,8 +66,8 @@ compile_asm() {
 }
 
 # Generates the shellcode headers for both build variants:
-#   host/generated/debug/    technical notifications (ps5120hz-debug.elf)
-#   host/generated/release/  short user messages only (ps5120hz.elf)
+#   host/generated/debug/    technical notifications (120hz-force-debug.elf)
+#   host/generated/release/  short user messages only (120hz-force.elf)
 o=$PWD
 cd host
 
@@ -78,7 +78,7 @@ clang++ -std=c++17 shellcode_gen.cpp -o shellcode_gen.elf -lkeystone -lZydis
 
 for variant in debug release; do
     define=""
-    [ "$variant" = release ] && define="-DPS5120HZ_RELEASE"
+    [ "$variant" = release ] && define="-DFORCE120HZ_RELEASE"
     compile_asm $PS4_PAYLOAD_SDK/bin/orbis-clang++ shellcode/user_load_prx.cpp _ps4 "-O2 $define"
     compile_asm $PS4_PAYLOAD_SDK/bin/orbis-clang++ shellcode/shellcore.cpp _ps4 "-O2 $define"
     compile_asm $PS5_PAYLOAD_SDK/bin/prospero-clang++ shellcode/user_videoout_120hz.cpp _ps5 "-O2 $define"

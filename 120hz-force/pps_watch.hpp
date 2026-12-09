@@ -1,6 +1,6 @@
 #pragma once
 
-// ps5120hz v1.6: what to do once ps-patch-system has started.
+// 120hz-force v1.6: what to do once ps-patch-system has started.
 // No PS5-only headers here, so tests/pps_watch_test.cpp builds it on a PC.
 
 #include <sys/types.h>
@@ -31,7 +31,7 @@ enum pps_120hz
  **/
 pps_120hz pps_read_120hz(const char* settings_path);
 
-// The notice shown when ps5120hz turns itself off because of ps-patch-system,
+// The notice shown when 120hz-force turns itself off because of ps-patch-system,
 // in Spanish or English by lang_id (shared/lang.h).
 const char* pps_notice(pps_120hz setting, int lang_id);
 
@@ -49,3 +49,10 @@ enum own_server_action
  * failed, it may be ps-patch-system's server.
  **/
 own_server_action pps_own_server_action(pid_t server, check_result has_own_mark);
+
+/**
+ * True if tdname (a thread name, n bytes at most) is our server's mark:
+ * OWN_SERVER_MARK, or OLD_OWN_SERVER_MARK of v1.4 to v1.6.2 (then called
+ * ps5120hz), so a server of those versions is ours too.
+ **/
+bool pps_is_own_server_mark(const char* tdname, size_t n);

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build both variants: ps5120hz.elf (release) and ps5120hz-debug.elf (debug).
+# Build both variants: 120hz-force.elf (release) and 120hz-force-debug.elf (debug).
 #
 # Requirements:
 #   - PS5 payload SDK   (env PS5_PAYLOAD_SDK)   https://github.com/ps5-payload-dev/pacbrew-repo
@@ -26,9 +26,9 @@ b="$here/build_ps5"
 
 echo ">> building PS5 payload (debug)"
 bd="$here/build_ps5_debug"
-"$PS5_PAYLOAD_SDK/bin/prospero-cmake" -B "$bd" -DPS5120HZ_DEBUG=ON -DCMAKE_VERBOSE_MAKEFILE=OFF --fresh
+"$PS5_PAYLOAD_SDK/bin/prospero-cmake" -B "$bd" -DFORCE120HZ_DEBUG=ON -DCMAKE_VERBOSE_MAKEFILE=OFF --fresh
 "$PS5_PAYLOAD_SDK/bin/prospero-cmake" --build "$bd" -j "$(nproc)"
 
 echo ">> done:"
-echo "   $b/ps5120hz/ps5120hz.elf"
-echo "   $bd/ps5120hz/ps5120hz-debug.elf"
+echo "   $b/120hz-force/120hz-force.elf"
+echo "   $bd/120hz-force/120hz-force-debug.elf"

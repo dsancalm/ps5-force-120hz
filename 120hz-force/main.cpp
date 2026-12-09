@@ -89,13 +89,15 @@ static check_result port_in_use(const int port)
 }
 
 /**
- * CHECK_YES if one of pid's threads is named name. The listing is the
+ * CHECK_YES if one of pid's threads is named with our server's mark, the
+ * current or the old one (pps_is_own_server_mark). The listing is the
  * KERN_PROC_PID | KERN_PROC_INC_THREAD sysctl: one kinfo_proc per thread.
  * CHECK_UNKNOWN if the listing could not be read or does not look right.
  **/
 static_assert(sizeof(OWN_SERVER_MARK) <= TDNAMLEN + 1, "OWN_SERVER_MARK must fit in ki_tdname");
+static_assert(sizeof(OLD_OWN_SERVER_MARK) <= TDNAMLEN + 1, "OLD_OWN_SERVER_MARK must fit in ki_tdname");
 
-static check_result has_thread_named(const pid_t pid, const char* name)
+static check_result has_own_mark_thread(const pid_t pid)
 {
     int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID | KERN_PROC_INC_THREAD, pid};
     size_t buf_size = 0;
@@ -128,7 +130,7 @@ static check_result has_thread_named(const pid_t pid, const char* name)
                 result = CHECK_UNKNOWN;
                 break;
             }
-            if (strncmp(ki->ki_tdname, name, sizeof(ki->ki_tdname)) == 0)
+            if (pps_is_own_server_mark(ki->ki_tdname, sizeof(ki->ki_tdname)))
             {
                 result = CHECK_YES;
                 break;
@@ -150,22 +152,23 @@ static check_result has_thread_named(const pid_t pid, const char* name)
  * Returns the notice to show if ps-patch-system may be running, or 0 if
  * nothing points to it. Our own server is also "patch-server.elf"
  * (SceShellCore's hook finds it by that name), so it is told apart by its
- * OWN_SERVER_MARK listener thread. When a check fails we cannot tell, and
- * stop too: two copies hooking the same functions is the worse outcome.
+ * OWN_SERVER_MARK (or OLD_OWN_SERVER_MARK) listener thread. When a check
+ * fails we cannot tell, and stop too: two copies hooking the same functions
+ * is the worse outcome.
  **/
 static const char* detect_ps_patch_system(void)
 {
-    // ps-patch-system's web UI; ps5120hz never runs it
+    // ps-patch-system's web UI; 120hz-force never runs it
     if (findpid("patch-web.elf") > 0)
     {
         return pps_notice(pps_read_120hz(PPS_SETTINGS_PATH), console_lang_id());
     }
     // a server without our mark: ps-patch-system, a payload that bundles it,
-    // or ps5120hz v1.2 or older (those had no mark)
+    // or ps5120hz v1.2 or older, the old name (those had no mark)
     const pid_t server = findpid("patch-server.elf");
     if (server > 0)
     {
-        switch (has_thread_named(server, OWN_SERVER_MARK))
+        switch (has_own_mark_thread(server))
         {
             case CHECK_YES:
                 break;
@@ -207,11 +210,31 @@ static const char* detect_ps_patch_system(void)
     return 0;
 }
 
-// pid of the running watcher; a newer ps5120hz load takes over by writing its own
-#define WATCH_PID_FILE BACKUP_DATA_PATCH_PATH "/ps5120hz-watch.pid"
+// pid of the running watcher; a newer 120hz-force load takes over by writing its own
+#define WATCH_PID_FILE BACKUP_DATA_PATCH_PATH "/120hz-force-watch.pid"
 #define WATCH_PERIOD_S 2
 // ps-patch-system's server kills ours as it starts, give it this long first
 #define OWN_SERVER_GRACE_S 3
+
+// v1.6.3: the watcher of v1.6 to v1.6.2, then called ps5120hz
+#define OLD_WATCH_NAME "ps5120hz.elf"
+#define OLD_WATCH_PID_FILE BACKUP_DATA_PATCH_PATH "/ps5120hz-watch.pid"
+
+/**
+ * After an update the old watcher would keep running next to ours: it
+ * doesn't know our pid file. It only sleeps between checks and leaves
+ * SIGTERM to its default action, so SIGTERM ends it safely.
+ **/
+static void stop_old_watcher(void)
+{
+    const pid_t old = findpid(OLD_WATCH_NAME);
+    if (old > 0)
+    {
+        const int r = kill(old, SIGTERM);
+        evlog("old watcher " OLD_WATCH_NAME " pid %d: SIGTERM %s (errno %d)", old, r == 0 ? "sent" : "failed", r == 0 ? 0 : errno);
+    }
+    unlink(OLD_WATCH_PID_FILE);
+}
 
 /**
  * The pid in the watcher's pid file, or 0 if it can't be read.
@@ -249,8 +272,8 @@ static void reap_children(void)
 
 /**
  * Kills every "patch-server.elf" that is surely ours (has the OWN_SERVER_MARK
- * thread); one without the mark, or that can't be checked, may be
- * ps-patch-system's and is left alone. Walks the whole process list, since
+ * or OLD_OWN_SERVER_MARK thread); one without the mark, or that can't be
+ * checked, may be ps-patch-system's and is left alone. Walks the whole process list, since
  * findpid() only gives the lowest pid of a name.
  **/
 static void kill_own_servers(void)
@@ -288,7 +311,7 @@ static void kill_own_servers(void)
                 continue;
             }
             const pid_t server = ki->ki_pid;
-            const check_result mark = has_thread_named(server, OWN_SERVER_MARK);
+            const check_result mark = has_own_mark_thread(server);
             if (pps_own_server_action(server, mark) == OWN_SERVER_KILL)
             {
                 // its kill failed: free the port, its server retries the bind every second
@@ -311,8 +334,8 @@ static void kill_own_servers(void)
 
 /**
  * v1.6: stays resident after the sub-payloads are spawned. When ps-patch-system
- * starts (its patch-web.elf appears; ps5120hz never runs it), it takes over the
- * process name and port of our server, so ps5120hz tells the user and turns
+ * starts (its patch-web.elf appears; 120hz-force never runs it), it takes over the
+ * process name and port of our server, so 120hz-force tells the user and turns
  * itself off: our server must be gone, then the watcher ends. Nothing of
  * ps-patch-system and no game is touched.
  **/
@@ -340,7 +363,7 @@ static void watch_ps_patch_system(void)
             const pid_t owner = read_watch_pid();
             if (owner > 0 && owner != me)
             {
-                evlog("watcher: a newer ps5120hz watcher (pid %d) took over, exiting", owner);
+                evlog("watcher: a newer 120hz-force watcher (pid %d) took over, exiting", owner);
                 return;
             }
         }
@@ -373,6 +396,7 @@ int main()
         notify_(true, 0, "%s", notice);
         return 0;
     }
+    stop_old_watcher();
     notify(
         "start\n"
         "Built: " DATE_TIME "\n");

@@ -25,7 +25,7 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
 
 ## Estructura
 
-- `ps5120hz/`: lanzador desplegable (`ps5120hz.elf`). Lanza `patch.elf` y
+- `120hz-force/`: lanzador desplegable (`120hz-force.elf`). Lanza `patch.elf` y
   `patch-server.elf` con el elfldr de Prospero, detecta ps-patch-system y queda
   vigilando (`pps_watch.*`).
 - `patch/`: instala el hook en `SceShellCore` (onNewProcess y GetAppInfo/HFR).
@@ -64,10 +64,10 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
 
 ## Variantes, logs y notificaciones
 
-- `ps5120hz.elf` (por defecto, define `PS5120HZ_RELEASE`): avisos cortos en
+- `120hz-force.elf` (por defecto, define `FORCE120HZ_RELEASE`): avisos cortos en
   castellano con `notify_release()`, sin fichero de log.
-- `ps5120hz-debug.elf` (`-DPS5120HZ_DEBUG=ON`): avisos técnicos y log en
-  `patch_backup/ps5120hz.log` (`shared/evlog.h`). Un directorio de build por
+- `120hz-force-debug.elf` (`-DFORCE120HZ_DEBUG=ON`): avisos técnicos y log en
+  `patch_backup/120hz-force.log` (`shared/evlog.h`). Un directorio de build por
   variante.
 - `PAYLOAD_NAME` (CMake raíz) es el nombre del ELF; `shared/notify.c` prefija
   `"<PAYLOAD_NAME>: "` solo cuando está definido. El shellcode no lo define, así que
@@ -82,9 +82,10 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
 - No renombrar `patch-server.elf` (ni `patch.elf`) sin revisar el shellcode: el
   hook de `SceShellCore` busca el servidor por `ki_comm` `"patch-server.elf"`.
 - El servidor propio se distingue del de ps-patch-system por el nombre de su hilo,
-  `OWN_SERVER_MARK` (`"ps5120hz-srv"`, máximo 16 caracteres). Si se cambia, se
-  rompe la detección.
-- Si ps-patch-system está activo o arranca después, ps5120hz avisa y se
+  `OWN_SERVER_MARK` (`"120hz-force-srv"`, máximo 16 caracteres). Si se cambia, se
+  rompe la detección. El lanzador reconoce también `OLD_OWN_SERVER_MARK`
+  (`"ps5120hz-srv"`, v1.4–v1.6.2, cuando se llamaba ps5120hz): no cambiarla.
+- Si ps-patch-system está activo o arranca después, 120hz-force avisa y se
   desactiva; no conviven, porque los dos inyectan en el mismo sitio.
 - El vigilante solo mata procesos `patch-server.elf` que tienen la marca propia.
 

@@ -1,7 +1,7 @@
-// PC tests for ps5120hz/pps_watch.cpp (v1.6). Built and run by the CI job
+// PC tests for 120hz-force/pps_watch.cpp (v1.6). Built and run by the CI job
 // "host-tests": g++ with pugixml from extern/, no PS5 SDK.
 
-#include "../ps5120hz/pps_watch.hpp"
+#include "../120hz-force/pps_watch.hpp"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -70,7 +70,7 @@ static void test_notice(void)
     EXPECT(strcmp(off, on) != 0, "the user asked for a different notice when its 120Hz setting is on");
     EXPECT(strstr(off, "Patch VideoOut for 120hz") != 0,
            "with the setting off, the notice must name the setting to turn on");
-    EXPECT(strstr(off, "por seguridad") != 0, "with the setting off, ps5120hz says it turns off for safety");
+    EXPECT(strstr(off, "por seguridad") != 0, "with the setting off, 120hz-force says it turns off for safety");
     EXPECT(strstr(on, "ya fuerza los 120 Hz") != 0, "with the setting on, the notice says ps-patch-system already does it");
     // shared/notify.c prefixes PAYLOAD_NAME ": " into a 1024-byte message
     EXPECT(strlen(off) < 900 && strlen(on) < 900, "notices must fit a PS5 notification");

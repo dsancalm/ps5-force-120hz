@@ -72,8 +72,8 @@ static void send_signal_to_payload(const pid_t payload_pid, client_data& data)
     {
         unotify(FUNC_LINE ": timed out waiting for payload server.\nclient pid %d", data.clientPid);
         notify_release(L10N_BY(shellcode_lang(),
-                               "ps5120hz.elf: Sin respuesta, 120Hz no aplicado. Vuelve a cargar el payload.",
-                               "ps5120hz.elf: No response, 120Hz not applied. Load the payload again."));
+                               "120hz-force.elf: Sin respuesta, 120Hz no aplicado. Vuelve a cargar el payload.",
+                               "120hz-force.elf: No response, 120Hz not applied. Load the payload again."));
     }
 }
 
