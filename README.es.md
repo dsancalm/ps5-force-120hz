@@ -126,7 +126,7 @@ PPSA, firmware, versión del ELF y estabilidad) para añadirlo.
 
 | Juego | Firmware | Versiones probadas | Resultado | Probado por |
 |-------|----------|--------------------|-----------|-------------|
-| Pragmata | 13.60 | v1.0.0, v1.6.2 | ✅ Funciona | [@dsancalm](https://github.com/dsancalm) |
+| Pragmata | 13.60 | v1.0.0, v1.6.2 | ✅ Funciona sin problemas | [@dsancalm](https://github.com/dsancalm) |
 
 ## Compilar
 

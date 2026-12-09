@@ -12,8 +12,14 @@ body:
     id: game
     attributes:
       label: "Game / Juego"
-      description: "Title and its PPSA ID. / Título y su ID PPSA."
-      placeholder: "Pragmata (PPSAxxxxx)"
+      placeholder: "Pragmata"
+    validations:
+      required: true
+  - type: input
+    id: ppsa
+    attributes:
+      label: "Game ID (PPSA) / ID del juego (PPSA)"
+      placeholder: "PPSAxxxxx"
     validations:
       required: true
   - type: input

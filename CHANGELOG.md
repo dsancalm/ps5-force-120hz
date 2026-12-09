@@ -14,15 +14,18 @@ one it will be published under, for the version in progress).
 ### v1.6.7 — 9 dic
 - Commits: `2a114cd` (formulario de *issue*
   `.github/ISSUE_TEMPLATE/compatibility-report.yml`, enlazado desde la tabla de
-  compatibilidad de los dos README, y nota en CLAUDE.md) y un último commit con
-  estas notas. Sin cambios de código.
+  compatibilidad de los dos README, y nota en CLAUDE.md), otro con estas notas y
+  un último commit con los arreglos de la verificación (el ID PPSA en su propio
+  campo; la tabla usa los textos de estabilidad del formulario). Sin cambios de
+  código.
 - Campos obligatorios: juego e ID PPSA, firmware, versión del ELF y estabilidad
   (desplegable: funciona sin problemas / falla al poco tiempo / no arranca /
   kernel panic); notas opcionales. Los reportes llevan la etiqueta
   `compatibility`.
 
 ### v1.6.6
-- No existe: no hacía falta (el repo no tenía ficheros generados versionados).
+- No existe: iba a quitar del repo los ficheros que se regeneran al compilar,
+  pero no había ninguno versionado.
 
 ### v1.6.5 — 9 dic
 - Commits: `75e112c` (título de la release solo con la versión,
@@ -162,15 +165,16 @@ one it will be published under, for the version in progress).
 ### v1.6.7 — Dec 9
 - Commits: `2a114cd` (issue form
   `.github/ISSUE_TEMPLATE/compatibility-report.yml`, linked from the
-  compatibility table of both READMEs, and a note in CLAUDE.md) and a last
-  commit with these notes. No code changes.
+  compatibility table of both READMEs, and a note in CLAUDE.md), another with
+  these notes and a last commit with the verification fixes (the PPSA ID has
+  its own field; the table uses the form's stability texts). No code changes.
 - Required fields: game and PPSA ID, firmware, ELF version and stability
   (dropdown: works without problems / fails after a short time / does not
   start / kernel panic); optional notes. Reports get the `compatibility` label.
 
 ### v1.6.6
-- Does not exist: it was not needed (the repo had no generated files
-  committed).
+- Does not exist: it was going to remove from the repo the files that are
+  regenerated when building, but none were committed.
 
 ### v1.6.5 — Dec 9
 - Commits: `75e112c` (release title is just the version, short

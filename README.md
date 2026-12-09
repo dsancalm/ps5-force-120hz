@@ -123,7 +123,7 @@ version and stability) so it can be added.
 
 | Game | Firmware | Versions tested | Result | Tested by |
 |------|----------|-----------------|--------|-----------|
-| Pragmata | 13.60 | v1.0.0, v1.6.2 | ✅ Works | [@dsancalm](https://github.com/dsancalm) |
+| Pragmata | 13.60 | v1.0.0, v1.6.2 | ✅ Works without problems | [@dsancalm](https://github.com/dsancalm) |
 
 ## Building
 
