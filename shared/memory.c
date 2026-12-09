@@ -71,18 +71,6 @@ int32_t pid_write_call_(const pid_t pid, const uintptr_t addr, const uintptr_t d
     return 0;
 }
 
-int32_t pid_write_call2_(const pid_t pid, const uintptr_t addr, const uintptr_t dest, const bool jmp, const char* user)
-{
-    // beacuse of xom, i need to use `a` register, reading memory is not an option
-    userland_setchar_(pid, addr + 0, 0x48, user);
-    userland_setchar_(pid, addr + 1, 0xB8, user);  // rax
-    userland_setlong_(pid, addr + 2, dest, user);
-    userland_setchar_(pid, addr + 10, 0xFF, user);  // rax
-    userland_setchar_(pid, addr + 11, jmp ? 0xE0 : 0xD0, user);
-    printf("%s: write %s from %lx to %lx\n", user, jmp ? "jmp" : "call", addr, dest);
-    return 0;
-}
-
 uintptr_t pid_read_call_(const pid_t pid, const uintptr_t addr, const char* user)
 {
     const int32_t r = userland_getint_(pid, addr + 1, user);
