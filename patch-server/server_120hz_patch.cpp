@@ -4,30 +4,6 @@
 #include "../shared/notify.h"
 
 #if defined(__PROSPERO__)
-bool patch_120hz::patch_120hz_context::isUCC(const uint32_t name)
-{
-    switch (name)
-    {
-        case sid("CUSA01399"):
-        case sid("CUSA02320"):
-        case sid("CUSA02343"):
-        case sid("CUSA02344"):
-        case sid("CUSA02826"):
-        // PSN
-        case sid("CUSA03280"):
-        case sid("CUSA03281"):
-        case sid("CUSA03282"):
-        {
-            return true;
-        }
-        default:
-        {
-            break;
-        }
-    }
-    return false;
-}
-
 static void relocate_symbol_to_hook_(const int pid, const uintptr_t dst, const char* symbol, const dynlib_info& scan_mod, const uint32_t symbol_mod, const char* user)
 {
     const uintptr_t symbol_addr = kernel_dynlib_dlsym(pid, symbol_mod, symbol);
@@ -53,13 +29,12 @@ void patch_120hz::patch_120hz_context::apply_videoout_hooks()
 {
     notify(__FUNCSIG__ ": searching for functions, this will take sometime...");
     uint32_t modules[256] = {};
-    ssize_t mod_n = 0;
     dynlib_info info_first = {};
     const int rf = kernel_dynlib_info2(m_pid, 0, &info_first);
     const ssize_t module_count = (ssize_t)kernel_dynlib_handle_list(m_pid, modules, _countof(modules));
     if (rf == 0 && module_count > 0)
     {
-        for (ssize_t i = mod_n; i < module_count; i++)
+        for (ssize_t i = 0; i < module_count; i++)
         {
             const uint32_t module_handle = modules[i];
             if (module_handle == m_vo_handle)
@@ -72,20 +47,9 @@ void patch_120hz::patch_120hz_context::apply_videoout_hooks()
             {
                 relocate_symbol_to_hook(m_pid, sceVideoOutOpen, info, m_vo_handle);
                 relocate_symbol_to_hook(m_pid, sceVideoOutRegisterBuffers, info, m_vo_handle);
-                if (m_vdec2)
-                {
-                    relocate_symbol_to_hook(m_pid, sceVideodec2CreateDecoder, info, m_vdec2_handle);
-                    relocate_symbol_to_hook(m_pid, sceVideodec2DeleteDecoder, info, m_vdec2_handle);
-                }
             }
         }
     }
-    notify(__FUNCSIG__ ": finalize");
-}
-
-void patch_120hz::patch_120hz_context::apply_vdec2_hooks()
-{
-    notify(__FUNCSIG__ ": searching for functions, this will take sometime...");
     notify(__FUNCSIG__ ": finalize");
 }
 
@@ -97,7 +61,6 @@ void patch_120hz::patch_120hz_context::upload_symbols()
 
     static struct sym_entry usual_symlist[] = {
         sym(sceVideoOutOpen, 0),
-        sym(sceVideoOutSetFlipRate, 0),
         sym(sceVideoOutConfigureOutput, 0),
         sym(sceVideoOutIsOutputSupported, 0),
         sym(sceVideoOutRegisterBuffers, 0),
@@ -115,7 +78,6 @@ void patch_120hz::patch_120hz_context::upload_symbols()
         switch (sid(usual_symlist[i].name))
         {
             case sid("sceVideoOutOpen"):
-            case sid("sceVideoOutSetFlipRate"):
             case sid("sceVideoOutConfigureOutput"):
             case sid("sceVideoOutIsOutputSupported"):
             case sid("sceVideoOutRegisterBuffers"):
@@ -140,40 +102,6 @@ void patch_120hz::patch_120hz_context::upload_symbols()
         printf("failed to upload %d usual_symlist\n", sym_r);
         return;
     }
-    if (m_vdec2)
-    {
-        static struct sym_entry vdec2_symlist[] = {
-            sym(sceVideodec2CreateDecoder, 0),
-            sym(sceVideodec2DeleteDecoder, 0),
-        };
-        for (size_t i = 0; i < _countof(vdec2_symlist); i++)
-        {
-            switch (sid(vdec2_symlist[i].name))
-            {
-                case sid("sceVideodec2CreateDecoder"):
-                case sid("sceVideodec2DeleteDecoder"):
-                {
-                    const uint32_t h = (uint32_t)m_vdec2->obj.handle;
-                    vdec2_symlist[i].handle = h;
-                    break;
-                }
-                default:
-                {
-                    break;
-                }
-            }
-        }
-        sym_r = write_syms(m_pid, code_copy, vdec2_symlist, _countof(vdec2_symlist));
-        if (sym_r == 0)
-        {
-            printf("upload %ld vdec2_symlist okay!\n", _countof(vdec2_symlist));
-        }
-        else
-        {
-            printf("failed to upload %d vdec2_symlist\n", sym_r);
-            return;
-        }
-    }
     debugf("codebase: %lx\n", codebase);
     userland_copyin(m_pid, code_copy, codebase, sizeof(code_copy));
 }
@@ -183,15 +111,7 @@ void patch_120hz::patch_120hz_context::run_120hz_videoout_patch()
     const int pid = m_pid;
     const int kMaxProt = (PROT_EXEC | PROT_READ | PROT_WRITE);
     func_ret(kernel_mprotect(pid, m_videoout->obj.mapbase, m_videoout->obj.mapsize, kMaxProt));
-    if (m_vdec2)
-    {
-        func_ret(kernel_mprotect(pid, m_vdec2->obj.mapbase, m_vdec2->obj.mapsize, kMaxProt));
-    }
     upload_symbols();
     apply_videoout_hooks();
-    if (ucc.isUCC_TitleID && m_vdec2)
-    {
-        apply_vdec2_hooks();
-    }
 }
 #endif

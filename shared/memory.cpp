@@ -8,8 +8,6 @@
 #include <stdexcept>
 #include <cctype>
 
-#include <sstream>
-
 uint8_t hexCharVal(char c)
 {
     if (c >= '0' && c <= '9')
@@ -25,32 +23,6 @@ uint8_t hexCharVal(char c)
         return c - 'A' + 10;
     }
     throw std::invalid_argument(std::string(FILE_FUNC_LINE ": Invalid hex character: ") + c);
-}
-
-std::vector<uint8_t> split_hex(const char* src)
-{
-    std::vector<uint8_t> result;
-    const std::string s = src;
-
-    size_t i = 0;
-    while (i < s.size())
-    {
-        if (std::isspace((unsigned char)s[i]))
-        {
-            i += 1;
-            continue;
-        }
-
-        if (i + 1 >= s.size())
-        {
-            throw std::invalid_argument(FILE_FUNC_LINE ": Odd number of hex digits");
-        }
-
-        result.push_back((hexCharVal(s[i]) << 4) | hexCharVal(s[i + 1]));
-        i += 2;
-    }
-
-    return result;
 }
 
 static size_t pattern_to_bytes(const char* pattern, std::vector<int16_t>& bytes)
@@ -124,22 +96,4 @@ extern "C" uintptr_t PatternScan(const void* module_base, const uint64_t module_
     }
 
     return 0;
-}
-
-std::vector<std::string> split_ver(const char* s, const int delim)
-{
-    std::vector<std::string> tokens;
-    std::stringstream ss(s);
-    std::string token;
-    const char cdelim = (char)delim;
-    while (std::getline(ss, token, cdelim))
-    {
-        size_t start = token.find_first_not_of(" \t");
-        size_t end = token.find_last_not_of(" \t");
-        if (start != std::string::npos)
-        {
-            tokens.push_back(token.substr(start, end - start + 1));
-        }
-    }
-    return tokens;
 }

@@ -5,14 +5,9 @@ extern "C"
 {
 #include "../../shared/notify.c"
 int sceVideoOutOpen(const uint32_t param_1, const uint32_t param_2, const uint32_t param_3, const void* param_4);
-int sceVideoOutSetFlipRate(const uint32_t param_1, const uint32_t param_2);
 int sceVideoOutConfigureOutput(const uint32_t handle, const uint32_t request_type, const void* param_3, const void* param_4, const void* param_5);
 int sceVideoOutIsOutputSupported(const uint32_t handle, const uint32_t request_type, const void* param_3, const void* param_4, const void* param_5);
 int sceVideoOutRegisterBuffers(const uint32_t param_1, const uint32_t param_2, const void* param_3, const uint32_t param_4, const void* param_5);
-// vdec for big collection
-// but really, i should fix the game and not the module
-int sceVideodec2CreateDecoder(const void* param_1, const void* param_2, const void* param_3);
-int sceVideodec2DeleteDecoder(const void* param_1);
 }
 
 // wrapper for unused fields
@@ -25,9 +20,7 @@ static int sceVideoOutConfigureOutput2(const uint32_t h, const uint32_t r)
     return sceVideoOutConfigureOutput(h, r, 0, 0, 0);
 }
 
-bool g_isBigCollection = false;
 static bool print_debug_notify = true;
-static uint32_t g_handle = 0;
 static bool g_120hz_on = false;            // release build: "activated" shown once per game
 static bool g_120hz_off_notified = false;  // release build: "not activated" shown once per game
 
@@ -75,7 +68,6 @@ int __export_sceVideoOutOpen_hook(const uint32_t param_1, const uint32_t param_2
     {
         unotify("sceVideoOutOpen 0x%x", r);
     }
-    g_handle = r;
     // first try: may fail only because the output is not set up yet
     // (or r is an error code), so it never shows the "not activated" notice
     bool not_supported = false;
@@ -101,35 +93,5 @@ int __export_sceVideoOutRegisterBuffers_hook(const uint32_t param_1, const uint3
         notify_release("ps5120hz.elf: No se pudo activar 120Hz: el sistema no lo admite ahora en este juego (revisa TV, cable y ajustes de video).");
     }
     return sceVideoOutRegisterBuffers(param_1, param_2, param_3, param_4, param_5);
-}
-
-// Big collection fix, it should be possible to run video decoder at arbitrary rate
-// but I didn't bother looking into it
-int __export_sceVideodec2CreateDecoder_hook(const void* param_1, const void* param_2, const void* param_3)
-{
-    if (print_debug_notify)
-    {
-        notify(FILE_FUNC_LINE);
-    }
-    // half rate vsync, 120hz to 60hz
-    if (g_isBigCollection)
-    {
-        sceVideoOutSetFlipRate(g_handle, 1);
-    }
-    return sceVideodec2CreateDecoder(param_1, param_2, param_3);
-}
-
-int __export_sceVideodec2DeleteDecoder_hook(const void* param_1)
-{
-    if (print_debug_notify)
-    {
-        notify(FILE_FUNC_LINE);
-    }
-    if (g_isBigCollection)
-    {
-        // reset to full rate vsync
-        sceVideoOutSetFlipRate(g_handle, 0);
-    }
-    return sceVideodec2DeleteDecoder(param_1);
 }
 }

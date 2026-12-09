@@ -46,7 +46,6 @@
 
 void patch_prx_load_for_signal(patch_frame_context& ctx, const client_data& read_client);
 uintptr_t hook_handshake_addr(const uintptr_t codebase);
-void upload_init_env_ptr(const uint32_t i, const client_data& read_client);
 
 static bool is_forbidden_app(const uint32_t name)
 {
@@ -112,69 +111,43 @@ struct dynlib_list
     dynlib_info first;
 #if defined(__PROSPERO__)
     dynlib_info videoout;
-    dynlib_info vdec2;
 #endif
 };
 #if defined(__PROSPERO__)
 static void do_120hz_patch(const pid_t pid, dynlib_list& info_list, patch_120hz::patch_120hz_context& hfr)
 {
-    // ps5-force-120hz: this payload exists only to force 120Hz, so it is always on.
-    const bool enabled = true;
-    if (!g_patch_registry.m_hfr_patched && enabled)
+    if (!g_patch_registry.m_hfr_patched)
     {
         constexpr auto videoOut_h = sid("libSceVideoOut.sprx");
-        constexpr auto vdec2_h = sid("libSceVideodec2.sprx");
         const uint32_t videoOut_m = g_patch_registry.find_module(pid, videoOut_h);
-        const uint32_t vdec2_m = g_patch_registry.find_module(pid, vdec2_h);
         if (videoOut_m && !hfr.m_vo_handle)
         {
             kernel_dynlib_info2(pid, videoOut_m, &info_list.videoout);
             hfr.m_videoout = &info_list.videoout;
             hfr.m_vo_handle = (uint32_t)hfr.m_videoout->obj.handle;
         }
-        if (vdec2_m && !hfr.m_vdec2_handle)
-        {
-            kernel_dynlib_info2(pid, vdec2_m, &info_list.vdec2);
-            hfr.m_vdec2 = &info_list.vdec2;
-            hfr.m_vdec2_handle = (uint32_t)hfr.m_vdec2->obj.handle;
-        }
-        if (hfr.ucc.isUCC_TitleID && hfr.m_vo_handle && hfr.m_vdec2_handle)
+        if (hfr.m_videoout)
         {
             hfr.run_120hz_videoout_patch();
             g_patch_registry.m_hfr_patched = true;
         }
-        else if (!hfr.ucc.isUCC_TitleID && hfr.m_videoout)
-        {
-            hfr.run_120hz_videoout_patch();
-            g_patch_registry.m_hfr_patched = true;
-        }
-    }
-    if (!enabled)
-    {
-        // mark patched for this pid
-        g_patch_registry.m_hfr_patched = true;
     }
 }
 #endif
 
-static void run_prx_load_patch(const client_data& read_client, const uint32_t id_h)
+static void run_prx_load_patch(const client_data& read_client)
 {
     uint32_t modules[256] = {};
-    ssize_t mod_n = 0;
     dynlib_list info_list = {};
     const int rf = kernel_dynlib_info2(read_client.clientPid, 0, &info_list.first);
     const ssize_t module_count = (ssize_t)kernel_dynlib_handle_list(read_client.clientPid, modules, _countof(modules));
-    metadata_buf meta = {};
-    get_app_metadata(read_client.clientPid, &meta);
-    (void)meta;
     if (rf == 0 && module_count > 0)
     {
 #if defined(__PROSPERO__)
         patch_120hz::patch_120hz_context hfr = {};
         hfr.m_pid = read_client.clientPid;
-        hfr.ucc.isUCC_TitleID = hfr.isUCC(id_h);
 #endif
-        for (ssize_t i = mod_n; i < module_count; i++)  // 1 because already used by info_first
+        for (ssize_t i = 0; i < module_count; i++)
         {
             const uint32_t module_handle = modules[i];
             dynlib_info info = {};
@@ -190,20 +163,6 @@ static void run_prx_load_patch(const client_data& read_client, const uint32_t id
 #if defined(__PROSPERO__)
                         do_120hz_patch(read_client.clientPid, info_list, hfr);
 #endif
-                        {
-                            switch (prx_base_h)
-                            {
-                                case sid("libc.prx"):
-                                {
-                                    // upload_init_env_ptr(module_handle, read_client);
-                                    break;
-                                }
-                                case sid("libSceVideoOut.sprx"):
-                                {
-                                    break;
-                                }
-                            }
-                        }
                         g_patch_registry.mark_patched(read_client.clientPid, module_handle, prx_base_h);
                         // if (0)
                         {
@@ -306,7 +265,7 @@ void run_elf_user_patch(client_data& read_client)
             if (mr == 0 && mod_base && *mod_base)
             {
                 // ps5-force-120hz: no XML game patches here, only the 120Hz video-out patch.
-                run_prx_load_patch(read_client, id_hash);
+                run_prx_load_patch(read_client);
             }
         }
     }
@@ -377,8 +336,7 @@ void run_patch(int signo, pid_t pid)
     if (got_info)
     {
         read_client.appid = appinfo.app_id;
-        const auto id_hash = sid(appinfo.title_id);
-        run_prx_load_patch(read_client, id_hash);
+        run_prx_load_patch(read_client);
     }
     else
     {

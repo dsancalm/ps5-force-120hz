@@ -47,22 +47,12 @@ namespace patch_120hz
 #include "videoout_120hz.h"
 struct patch_120hz_context
 {
-    struct UCC_Context
-    {
-        bool isUCC_TitleID : 1;
-        bool hasVideoOut : 1;
-        bool hasVdec2 : 1;
-    } ucc;
     int m_pid;
     dynlib_info* m_videoout;
-    dynlib_info* m_vdec2;
     uint32_t m_vo_handle;
-    uint32_t m_vdec2_handle;
     uintptr_t codebase;
 
-    bool isUCC(const uint32_t name);
     void apply_videoout_hooks();
-    void apply_vdec2_hooks();
     void upload_symbols();
     void run_120hz_videoout_patch();
 };

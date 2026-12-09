@@ -78,48 +78,6 @@ struct config
     pid_t clientPid;
 };
 
-#define MiB(x) (x ? ((x) / (1024 * 1024)) : 0)
-
-static const char* state_abbrev(const size_t n)
-{
-    switch (n)
-    {
-        case 1:
-        {
-            return "START";
-        }
-        case 2:
-        {
-            return "RUN";
-        }
-        case 3:
-        {
-            return "SLEEP";
-        }
-        case 4:
-        {
-            return "STOP";
-        }
-        case 5:
-        {
-            return "ZA ZOMBIE";
-        }
-        case 6:
-        {
-            return "WAIT";
-        }
-        case 7:
-        {
-            return "LOCK";
-        }
-        default:
-        {
-            break;
-        }
-    }
-    return "";
-}
-
 static bool ignore_procname(const pid_t pid)
 {
     char cmd[32] = {};
@@ -180,51 +138,12 @@ static int patch_apps(config* param_3)
         free(buf);
         return -(__LINE__);
     }
-    printf(
-        "     PID"
-        "      PPID"
-        "     PGID"
-        "      SID"
-        "      UID"
-        "      State"
-        "      AppId"
-        "     TitleId"
-        "         Memory (MiB)"
-        "                                Command\n");
+    app_info_t appinfo = {};
+    sceKernelGetAppInfo(clientPid, &appinfo);
     for (uint8_t* ptr = buf; ptr < (buf + buf_size);)
     {
         struct kinfo_proc* ki = (struct kinfo_proc*)ptr;
         ptr += ki->ki_structsize;
-        app_info_t appinfo2 = {};
-        char cmd[32] = {};
-        sceKernelGetProcessName(ki->ki_pid, cmd, sizeof(cmd));
-
-        if (sceKernelGetAppInfo(ki->ki_pid, &appinfo2))
-        {
-            memset(&appinfo2, 0, sizeof(appinfo2));
-        }
-
-        const char* state_buf = state_abbrev(ki->ki_stat);
-        printf("%8u  %8u %8u %8u %8u %10s   %08x  %10s  %06ldmb / %06ldmb        %31s\n",
-               ki->ki_pid,
-               ki->ki_ppid,
-               ki->ki_pgid,
-               ki->ki_sid,
-               ki->ki_uid,
-               state_buf ? state_buf : "",
-               appinfo2.app_id,
-               appinfo2.title_id,
-               MiB(ki->ki_rssize * PAGE_SIZE),
-               MiB(ki->ki_size),
-               cmd);
-    }
-
-    for (uint8_t* ptr = buf; ptr < (buf + buf_size);)
-    {
-        app_info_t appinfo = {};
-        struct kinfo_proc* ki = (struct kinfo_proc*)ptr;
-        ptr += ki->ki_structsize;
-        sceKernelGetAppInfo(clientPid, &appinfo);
 
         bool okay = false;
         switch (sid(ki->ki_comm))

@@ -11,5 +11,4 @@ static constexpr double sz_to_mb(const double s)
         h("[" PAYLOAD_NAME "] loaded \"%s\" at pid %d image size %.2lfmb\n", proc, pid, d_mb); \
     }
 
-#define print_load_const(h, proc, pid, sz) print_load(h, proc, pid, sz, const)
 #define print_load_constexpr(h, proc, pid, sz) print_load(h, proc, pid, sz, constexpr)

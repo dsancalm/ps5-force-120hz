@@ -452,18 +452,6 @@ static int build_usercode(std::string& SOURCE)
     kill:
     movabs rax, -1
     jmp rax
-    payload_console_fd:
-    movabs rax, -1
-    ret
-    __sys_rdup:
-    movabs rax, -1
-    jmp rax
-    dup2:
-    movabs rax, -1
-    jmp rax
-    printf:
-    movabs rax, -1
-    jmp rax
     usleep:
     movabs rax, -1
     jmp rax
@@ -479,7 +467,8 @@ static int build_usercode(std::string& SOURCE)
     # magic, req, ack: read and written by patch-server
     # the magic is "1KSH": patch-server writes only if it is present
     # no .align here: pad until __export_handshake_offset % 4 == 0, so lock xadd is not a split lock
-    .byte 0, 0, 0
+    # (patch_signal.cpp checks it with a static_assert)
+    .byte 0, 0
     __export_handshake:
     .long 0x48534b31
     __export_handshake_req:
@@ -518,22 +507,10 @@ jmp rax
 sceKernelGetAppInfo:
 movabs rax, -1
 jmp rax
-getpid:
-movabs rax, -1
-jmp rax
-kill:
-movabs rax, -1
-jmp rax
 puts:
 movabs rax, -1
 jmp rax
 usleep:
-movabs rax, -1
-jmp rax
-fwrite:
-movabs rax, -1
-jmp rax
-stat:
 movabs rax, -1
 jmp rax
 memset:
@@ -592,26 +569,6 @@ jmp rax
 dynlib_get_obj_member:
 movabs rax, -1
 jmp rax
-__export_mount_root_original:
-PUSH RBP
-MOV RBP,RSP
-PUSH R15
-int3
-int3
-int3
-int3
-int3
-__export_PreLaunchCheck1:
-nop
-__export_PreLaunchCheck2:
-PUSH RBP
-MOV RBP,RSP
-PUSH R15
-int3
-int3
-int3
-int3
-int3
 )";
     try
     {
@@ -631,9 +588,6 @@ static int build_videoout(std::string& SOURCE)
 sceVideoOutOpen:
 movabs rax, -1
 jmp rax
-sceVideoOutSetFlipRate:
-movabs rax, -1
-jmp rax
 sceVideoOutConfigureOutput:
 movabs rax, -1
 jmp rax
@@ -641,12 +595,6 @@ sceVideoOutIsOutputSupported:
 movabs rax, -1
 jmp rax
 sceVideoOutRegisterBuffers:
-movabs rax, -1
-jmp rax
-sceVideodec2CreateDecoder:
-movabs rax, -1
-jmp rax
-sceVideodec2DeleteDecoder:
 movabs rax, -1
 jmp rax
 memset:

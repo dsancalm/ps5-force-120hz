@@ -27,10 +27,11 @@
 #include "../shared/shellcode_symbol.h"
 
 extern pid_t g_pid;
-static const int O_WRONLY_ = 2;
-extern "C" int open(const char* path, int mode);
 
 #include "usermode_prx_load.h"
+
+// the hook's lock xadd on the handshake must not be a split lock (see build_usercode in host/shellcode_gen.cpp)
+static_assert(__export_handshake_offset % 4 == 0, "__export_handshake must be 4-byte aligned");
 
 void patch_prx_load_for_signal(patch_frame_context& ctx, const client_data& read_client)
 {
@@ -58,19 +59,9 @@ void patch_prx_load_for_signal(patch_frame_context& ctx, const client_data& read
             {
                 const size_t pid_big = g_pid;
                 memcpy(code_copy + payload_pid_offset, &pid_big, sizeof(pid_big));
-                static ssize_t console_fd = 0;
-                if (!console_fd)
-                {
-                    console_fd = open("/dev/console", O_WRONLY_);
-                }
-                debugf("console_fd: %ld\n", console_fd);
-                memcpy(code_copy + payload_console_fd_offset, &console_fd, sizeof(console_fd));
                 static const struct sym_entry symlist[] = {
                     sym(kill, 0x2001),
                     sym(usleep, 0x2001),
-                    sym(__sys_rdup, 0x2001),
-                    sym(dup2, 0x2001),
-                    sym(printf, 0x2),
                 };
                 if (write_syms(read_client.clientPid, code_copy, symlist, _countof(symlist)) == 0)
                 {
@@ -100,22 +91,4 @@ void patch_prx_load_for_signal(patch_frame_context& ctx, const client_data& read
 uintptr_t hook_handshake_addr(const uintptr_t codebase)
 {
     return codebase + __export_handshake_offset;
-}
-
-void upload_init_env_ptr(const uint32_t i, const client_data& read_client)
-{
-    debugf("here\n");
-    dynlib_info f = {};
-    kernel_dynlib_obj(read_client.clientPid, 0x2001, &f.obj);
-    const uintptr_t init_env_ptr = kernel_dynlib_dlsym(read_client.clientPid, i, "_init_env");
-    printf("init_env_ptr(%u): %lx\n", i, init_env_ptr);
-    if (init_env_ptr)
-    {
-        const uintptr_t target_ptr = f.obj.eh_frame + __export_init_env_hook_offset;
-
-        printf("init_env_ptr: %lx\n", init_env_ptr);
-        printf("target_ptr: %lx\n", target_ptr);
-        const bool is_jmp = true;
-        pid_write_call2(read_client.clientPid, init_env_ptr, target_ptr, is_jmp);
-    }
 }
