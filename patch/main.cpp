@@ -97,7 +97,7 @@ int main(void)
         "Built: " DATE_TIME "\n",
         ELF_NAME);
     func_ret(patch_apps());
-    notify_release(g_shellcore_patched ? L10N("Activo. 120Hz forzado en los juegos compatibles.", "Active. 120Hz forced in compatible games.")
+    notify_release(g_shellcore_patched ? L10N("Activo. 120 Hz forzado en los juegos de PS5.", "Active. 120 Hz forced in PS5 games.")
                                        : L10N("No se pudo activar (¿firmware no compatible?).", "Could not be activated (unsupported firmware?)."));
     return 0;
 }

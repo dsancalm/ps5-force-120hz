@@ -73,7 +73,7 @@ que te cuentan:
 
 Mensajes que puede mostrar `120hz-force.elf` (en castellano):
 
-- `Activo. 120Hz forzado en los juegos compatibles.` — al cargarlo, si el
+- `Activo. 120 Hz forzado en los juegos de PS5.` — al cargarlo, si el
   parche se instaló bien.
 - `No se pudo activar (¿firmware no compatible?).` — si no se pudo parchear el
   sistema.

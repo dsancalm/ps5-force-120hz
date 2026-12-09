@@ -73,8 +73,8 @@ tell you differs:
 
 The messages `120hz-force.elf` can show are in Spanish:
 
-- `Activo. 120Hz forzado en los juegos compatibles.` — "Active, 120 Hz forced
-  in supported games", after loading, when the patch was installed.
+- `Activo. 120 Hz forzado en los juegos de PS5.` — "Active, 120 Hz forced in
+  PS5 games", after loading, when the patch was installed.
 - `No se pudo activar (¿firmware no compatible?).` — "Could not activate
   (unsupported firmware?)".
 - Once per game launch: `120Hz activado en este juego.` (120 Hz on).
