@@ -6,20 +6,24 @@ Descarga / Download: **`ps5120hz.elf`** (normal) · `ps5120hz-debug.elf` (debug)
 
 ## Español
 
-### Novedades en v1.6.0
-- **Si ps-patch-system arranca después**, `ps5120hz.elf` se desactiva y te
-  avisa. Ahora se queda vigilando tras cargarlo y, cuando aparece ps-patch-system,
-  muestra uno de estos avisos según su opción «Patch VideoOut for 120hz»:
-  - desactivada: `ps-patch-system se ha activado. ps5120hz se desactiva por
-    seguridad. Si quieres 120 Hz, actívalos en ps-patch-system (ajuste «Patch
-    VideoOut for 120hz»).`
-  - activada: `ps-patch-system se ha activado y ya fuerza los 120 Hz. ps5120hz se
-    desactiva para no interferir.`
-- La opción se lee de `/data/user/patches/!_settings.xml` (solo lectura; si el
-  fichero falta, está roto o no tiene la opción, cuenta como desactivada, igual
-  que para ps-patch-system). No se toca nada de ps-patch-system.
-- Si cargas ps5120hz con ps-patch-system ya activo, sale el mismo aviso.
-- El parche de 120 Hz no cambia.
+### Novedades en v1.6.1
+Arreglos de una revisión de código completa. No hay funciones nuevas.
+- **Juegos que podían quedarse sin 120 Hz**: la búsqueda en la memoria del juego no
+  miraba el final de cada módulo, y un único indicador de «ya parcheado» para
+  todos los procesos podía dejar sin parche a un juego si otra app se adelantaba.
+  Ahora se busca en el módulo entero y el indicador es por proceso. El parche
+  también entra en cuanto el juego carga `libSceVideoOut`, sin esperar a otra
+  carga de módulo.
+- **Más seguro**: si una parte del parche no se puede escribir (por ejemplo, en
+  un firmware no soportado), no se activa a medias. Antes eso podía cerrar
+  `SceShellCore` o el juego, y `patch.elf` decía «Activo» aunque no lo estuviera.
+- Las apps del sistema (title ID `NPXS`) ya no reciben el parche de VideoOut ni
+  el aviso de 120 Hz.
+- Ya no se toca el modo PS4 Pro de los juegos de PS4 listados en
+  `disable_ps4_pro.txt` (función heredada de ps-patch-system).
+- Fuera código heredado que no se usaba (ruta vdec2, consola, mount-root, código
+  de PS4, volcado de procesos en cada arranque de app).
+- Tests en el PC del escaneo de memoria y de los title ID.
 
 ### Instrucciones
 1. Ejecuta tu exploit de kernel y arranca un `elfldr` escuchando en el puerto **9021** ([elfldr](https://github.com/ps5-payload-dev/elfldr)).
@@ -30,29 +34,29 @@ Descarga / Download: **`ps5120hz.elf`** (normal) · `ps5120hz-debug.elf` (debug)
 ### Avisos
 - Solo para PS5 **ya con jailbreak**; **no** incluye exploit.
 - Firmwares: 3.00 – 12.70 heredados de ps-patch-system; **13.60 probado** con Pragmata (en v1.0.0). Otros 13.xx sin confirmar.
-- La v1.6.0 no se ha probado aún en hardware real; si algo falla, carga `ps5120hz-debug.elf` y adjunta su log en un *issue*.
+- La v1.6.1 no se ha probado aún en hardware real; si algo falla, carga `ps5120hz-debug.elf` y adjunta su log en un *issue*.
 
 ---
 
 ## English
 
-### What's new in v1.6.0
-- **If ps-patch-system starts later**, `ps5120hz.elf` turns itself off and tells
-  you. It now stays as a watcher after loading and, when ps-patch-system shows
-  up, shows one of these notices (in Spanish) depending on its "Patch VideoOut
-  for 120hz" option:
-  - off: `ps-patch-system se ha activado. ps5120hz se desactiva por seguridad. Si
-    quieres 120 Hz, actívalos en ps-patch-system (ajuste «Patch VideoOut for
-    120hz»).` — "ps-patch-system has started. ps5120hz turns off for safety. If
-    you want 120 Hz, turn them on in ps-patch-system."
-  - on: `ps-patch-system se ha activado y ya fuerza los 120 Hz. ps5120hz se
-    desactiva para no interferir.` — "ps-patch-system has started and already
-    forces 120 Hz. ps5120hz turns off so as not to interfere."
-- The option is read from `/data/user/patches/!_settings.xml` (read only; a
-  missing or broken file, or one without the option, counts as off, as it does
-  for ps-patch-system). Nothing of ps-patch-system is touched.
-- Loading ps5120hz while ps-patch-system is already running shows the same notice.
-- The 120 Hz patch is unchanged.
+### What's new in v1.6.1
+Fixes from a full code review. No new features.
+- **Games that could miss 120 Hz**: the search in the game's memory skipped the end of
+  each module, and a single "already patched" flag for every process could
+  leave a game unpatched if another app got there first. The whole module is
+  searched now and the flag is per process. The patch also goes in as soon as
+  the game loads `libSceVideoOut`, without waiting for another module load.
+- **Safer**: if part of the patch cannot be written (for example on an
+  unsupported firmware), it is not turned on halfway. Before, that could crash
+  `SceShellCore` or the game, and `patch.elf` said "Activo" when it was not.
+- System apps (title ID `NPXS`) no longer get the VideoOut patch or the 120 Hz
+  notice.
+- The PS4 Pro mode of PS4 games listed in `disable_ps4_pro.txt` is no longer
+  touched (a function inherited from ps-patch-system).
+- Unused inherited code removed (vdec2 path, console, mount-root, PS4 code,
+  process dump on every app start).
+- PC tests for the memory scan and the title IDs.
 
 ### Instructions
 1. Run your kernel exploit and start an `elfldr` listening on port **9021** ([elfldr](https://github.com/ps5-payload-dev/elfldr)).
@@ -63,7 +67,7 @@ Descarga / Download: **`ps5120hz.elf`** (normal) · `ps5120hz-debug.elf` (debug)
 ### Notes
 - For **already jailbroken** PS5 only; it includes **no** exploit.
 - Firmwares: 3.00 – 12.70 inherited from ps-patch-system; **13.60 tested** with Pragmata (on v1.0.0). Other 13.xx unconfirmed.
-- v1.6.0 has not been tested on real hardware yet; if something fails, load `ps5120hz-debug.elf` and attach its log to an issue.
+- v1.6.1 has not been tested on real hardware yet; if something fails, load `ps5120hz-debug.elf` and attach its log to an issue.
 
 ---
 

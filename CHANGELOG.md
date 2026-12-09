@@ -11,6 +11,23 @@ one it will be published under, for the version in progress).
 
 ## Español
 
+### v1.6.1 — 9 dic
+- Commits: `483cb49`, `276c2a1`, `2fc69ee`, `aca9eb5`, `9b3c8e5` (arreglos de
+  la revisión ponytail v1), `2fcc918`, `4f49339`, `e947ae3`, `f9351a9`
+  (arreglos de la revisión v2) y un último commit con esta documentación.
+- El escaneo de memoria recorre el módulo entero (último bloque, bordes entre
+  bloques) y descarta lecturas fallidas.
+- El indicador de 120 Hz es por proceso, con un mutex para que dos hilos no
+  parcheen a la vez; el parche se aplica en la misma ronda en que carga
+  `libSceVideoOut`.
+- No se redirige GetAppInfo, la GOT del juego ni el hook de carga de módulos si
+  el shellcode no se escribió; `patch.elf` ya no dice «Activo» en ese caso.
+- Las apps del sistema (`NPXS`) no reciben el hook (`is_system_title_id`).
+- Fuera `checkPS4Pro`, el código de PS4, la ruta vdec2, el shellcode de
+  mount-root/PreLaunchCheck, los restos de consola/`init_env` y el volcado de
+  procesos de `onNewProcess`.
+- Tests en el PC de `memory_scan` y de los title ID.
+
 ### v1.6.0 — 8 dic
 - Commits: `baae095` (lectura del ajuste y tests en el PC), `e2ec851`
   (vigilante), `ba238a2` (documentación), y `39664f7` y `b7b44bb` con los
@@ -73,6 +90,22 @@ one it will be published under, for the version in progress).
 ---
 
 ## English
+
+### v1.6.1 — Dec 9
+- Commits: `483cb49`, `276c2a1`, `2fc69ee`, `aca9eb5`, `9b3c8e5` (fixes from
+  ponytail review v1), `2fcc918`, `4f49339`, `e947ae3`, `f9351a9` (fixes from
+  review v2) and a last commit with this documentation.
+- The memory scan covers the whole module (last chunk, chunk edges) and skips
+  failed reads.
+- The 120 Hz flag is per process, with a mutex so two threads never patch at
+  once; the patch goes in on the same round `libSceVideoOut` loads.
+- GetAppInfo, the game's GOT and the module-load hook are not redirected if the
+  shellcode was not written; `patch.elf` no longer says "Activo" then.
+- System apps (`NPXS`) get no hook (`is_system_title_id`).
+- Removed `checkPS4Pro`, the PS4 code, the vdec2 path, the
+  mount-root/PreLaunchCheck shellcode, the console/`init_env` leftovers and the
+  `onNewProcess` process dump.
+- PC tests for `memory_scan` and the title IDs.
 
 ### v1.6.0 — Dec 8
 - Commits: `baae095` (setting reader and PC tests), `e2ec851` (watcher),

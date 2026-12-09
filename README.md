@@ -58,6 +58,9 @@ longer applies. A PS4 game whose title ID is outside that list (for example
 homebrew or an fPKG with a made-up ID) is not recognised as PS4 and is treated
 as a PS5 game.
 
+Since v1.6.1, system apps (title ID `NPXS`) don't get the `sceVideoOut` patch
+or the 120 Hz notice either.
+
 ## Builds: normal and debug
 
 Every version ships **two ELFs** with the same 120 Hz patch; only what they
