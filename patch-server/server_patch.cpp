@@ -124,8 +124,7 @@ struct dynlib_list
 static void do_120hz_patch(const pid_t pid, dynlib_list& info_list, patch_120hz::patch_120hz_context& hfr)
 {
     constexpr auto hfr_h = sid("#hfr");
-    // hfr.m_videoout: already tried in this run_prx_load_patch
-    if (hfr.m_videoout || g_patch_registry.is_patched(pid, 1, hfr_h))
+    if (g_patch_registry.is_patched(pid, 1, hfr_h))
     {
         return;
     }
@@ -177,9 +176,6 @@ static void run_prx_load_patch(const client_data& read_client)
                     const auto prx_base_h = sid(prx_base);
                     if (!g_patch_registry.is_patched(read_client.clientPid, module_handle, prx_base_h))
                     {
-#if defined(__PROSPERO__)
-                        do_120hz_patch(read_client.clientPid, info_list, hfr);
-#endif
                         g_patch_registry.mark_patched(read_client.clientPid, module_handle, prx_base_h);
                         // if (0)
                         {
@@ -208,6 +204,10 @@ static void run_prx_load_patch(const client_data& read_client)
                 printf("kernel_dynlib_info2 failed %d\n", r);
             }
         }
+#if defined(__PROSPERO__)
+        // v1.6.1: after marking this round's modules, so a libSceVideoOut loaded last is found now
+        do_120hz_patch(read_client.clientPid, info_list, hfr);
+#endif
     }
 }
 
