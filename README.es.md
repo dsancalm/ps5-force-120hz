@@ -83,6 +83,11 @@ mensajes, en castellano / inglés:
   (unsupported firmware?).` — si no se pudo parchear el sistema.
 - Al arrancar cada juego, una sola vez: `120Hz activado en este juego.` /
   `120Hz on in this game.`
+- `120Hz desactivado al cerrar el juego.` / `120Hz off: the game was closed.` —
+  unos segundos (hasta unos 5) después de cerrar un juego que tenía los 120 Hz
+  activos (desde la v1.6.4). 120hz-force no deshace nada: la consola deja los
+  120 Hz por sí sola al cerrarse el juego; este aviso solo te lo dice. Si en ese
+  juego no llegaron a activarse los 120 Hz, no sale.
 - `No se pudo activar 120Hz: el sistema no lo admite ahora en este juego (revisa
   TV, cable y ajustes de video).` / `Could not turn on 120Hz: the system does
   not allow it now in this game (check TV, cable and video settings).` — una

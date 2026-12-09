@@ -11,6 +11,16 @@ one it will be published under, for the version in progress).
 
 ## Español
 
+### v1.6.4 — 9 dic
+- Commits: `f6d6f1c` (aviso al cerrar un juego con 120 Hz) y un último commit
+  con la documentación.
+- El shellcode de VideoOut exporta su indicador `__export_g_120hz_on`;
+  `patch-server` lo lee mientras el juego sigue abierto, cada vez que despierta
+  su hilo principal (como mucho cada 5 s), y cuando el juego ya no existe avisa
+  «120Hz desactivado al cerrar el juego.» / «120Hz off: the game was closed.»,
+  solo si los 120 Hz llegaron a activarse. No se desaplica nada: lo hace el
+  sistema.
+
 ### v1.6.3 — 9 dic
 - Commits: `ec5f0a9` (avisos en castellano o inglés según el idioma de la
   consola), `532c94c` (ps5120hz pasa a llamarse 120hz-force), `b45ec15` (aviso
@@ -117,6 +127,15 @@ one it will be published under, for the version in progress).
 ---
 
 ## English
+
+### v1.6.4 — Dec 9
+- Commits: `f6d6f1c` (notice when a game with 120 Hz closes) and a last commit
+  with the documentation.
+- The VideoOut shellcode exports its `__export_g_120hz_on` flag;
+  `patch-server` reads it while the game is still open, each time its main
+  thread wakes (at most every 5 s), and once the game is gone it shows
+  "120Hz desactivado al cerrar el juego." / "120Hz off: the game was closed.",
+  only if 120 Hz was really on. Nothing is undone: the system does that.
 
 ### v1.6.3 — Dec 9
 - Commits: `ec5f0a9` (notices in Spanish or English by the console's

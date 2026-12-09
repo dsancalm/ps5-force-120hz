@@ -76,6 +76,11 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   VideoOut, que `patch.elf` y `patch-server` escriben antes de copiar el
   shellcode (`L10N_BY(shellcode_lang(), es, en)`); sin escribir (-1) es inglés.
   No meter stubs antes de `__export_handshake` en el prelude de `build_usercode`.
+- Aviso al cerrar (v1.6.4): el shellcode de VideoOut exporta su indicador
+  `__export_g_120hz_on`; `patch-server` lo lee en el juego (`watch_120hz_games`,
+  cada vez que despierta el hilo principal, como mucho cada 5 s) y, si estaba
+  activo, avisa cuando el juego ya no existe. No se desaplica nada: lo hace el
+  sistema al cerrarse el juego.
 - `120hz-force-debug.elf` (`-DFORCE120HZ_DEBUG=ON`): avisos técnicos y log en
   `patch_backup/120hz-force.log` (`shared/evlog.h`). Un directorio de build por
   variante.
