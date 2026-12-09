@@ -83,29 +83,6 @@ static bool is_forbidden_app(const uint32_t name)
     return false;
 }
 
-static bool is_forbidden_titleid(const uint32_t name)
-{
-    switch (name)
-    {
-        case sid("NPXS22010"):  // common dialog, SceCdlgApp ps4
-        case sid("NPXS40093"):  // common dialog, SceCdlgApp ps5
-        case sid("NPXS21016"):  // SceSpZeroConf ps4
-        case sid("NPXS40112"):  // SceSpZeroConf ps5
-        case sid("NPXS40146"):  // SceShareVideoTranscoder ps5
-        case sid("NPXS40039"):  // SceVideoCore2K ps5
-        case sid("NPXS40102"):  // SceRemotePlay ps5
-            // case sid("CUSA00960"):  // Vue
-            {
-                return true;
-            }
-        default:
-        {
-            break;
-        }
-    }
-    return false;
-}
-
 static PatchRegistry g_patch_registry;
 
 struct dynlib_list
@@ -250,7 +227,6 @@ void run_elf_user_patch(client_data& read_client)
         printf("%d %s %s %s\n", read_client.clientPid, info.name, appinfo.title_id, info.path);
 
         const auto name_hash = sid(info.name);
-        const auto id_hash = sid(appinfo.title_id);
 
         if (g_patch_registry.clear_if_exists(read_client.clientPid))
         {
@@ -262,12 +238,12 @@ void run_elf_user_patch(client_data& read_client)
             // v1.5: PS4 titles are left alone, no hook and no 120Hz video-out patch
             evlog("%s is a PS4 title, not patching", appinfo.title_id);
         }
-        else if (strncmp(appinfo.title_id, "NPXS", 4) == 0)
+        else if (is_system_title_id(appinfo.title_id))
         {
             // v1.6.1: system apps are not games; leave them alone, so no "120Hz activado" in them
             evlog("%s is a system app, not patching", appinfo.title_id);
         }
-        else if (!is_forbidden_app(name_hash) && !is_forbidden_titleid(id_hash))
+        else if (!is_forbidden_app(name_hash))
         {
             if (enable_prx_patch)
             {

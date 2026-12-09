@@ -37,3 +37,19 @@ static inline bool is_ps4_title_id(const char* id)
     }
     return false;
 }
+
+/**
+ * ps5-force-120hz v1.6.1: true if title_id is a system app (NPXS...), not a game.
+ * patch-server leaves them alone, so no 120Hz hook and no "120Hz activado" in them.
+ * The SceShellCore GetAppInfo hook still sets their HFR/VRR bits, as every tested
+ * version did since v1.0; changing that needs a test on a PS5.
+ * No libc, like is_ps4_title_id.
+ **/
+static inline bool is_system_title_id(const char* id)
+{
+    if (!id || !id[0] || !id[1] || !id[2] || !id[3])
+    {
+        return false;
+    }
+    return id[0] == 'N' && id[1] == 'P' && id[2] == 'X' && id[3] == 'S';
+}

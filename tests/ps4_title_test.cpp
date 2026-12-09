@@ -1,6 +1,7 @@
 // PC tests for shared/ps4_title.h (v1.6.1). is_ps4_title_id decides which
 // games ps5120hz leaves alone: the SceShellCore hook skips their HFR/VRR bits
-// and patch-server skips their 120Hz hook. Run by tests/run.sh.
+// and patch-server skips their 120Hz hook. is_system_title_id decides which
+// apps patch-server leaves alone. Run by tests/run.sh.
 
 #include "../shared/ps4_title.h"
 
@@ -41,6 +42,15 @@ int main(void)
     EXPECT(!is_ps4_title_id(nullptr), "no title id is not PS4");
     EXPECT(!is_ps4_title_id(""), "an empty title id is not PS4");
     EXPECT(!is_ps4_title_id("CUS"), "a 3-character title id is not PS4");
+
+    // a system app taken for a game gets the 120Hz hook and "120Hz activado"
+    EXPECT(is_system_title_id("NPXS40093"), "NPXS is a system app");
+    // a game taken for a system app silently loses 120Hz
+    EXPECT(!is_system_title_id("PPSA01234"), "a PS5 game is not a system app");
+    EXPECT(!is_system_title_id("npxs40093"), "prefixes are upper case only");
+    EXPECT(!is_system_title_id(nullptr), "no title id is not a system app");
+    EXPECT(!is_system_title_id(""), "an empty title id is not a system app");
+    EXPECT(!is_system_title_id("NPX"), "a 3-character title id is not a system app");
 
     if (failures)
     {
