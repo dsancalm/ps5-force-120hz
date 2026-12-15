@@ -58,7 +58,7 @@ static void patchAppTimeoutForMonitoredProcs(const dynlib_info* obj, const pid_t
     gen_backup_path(FUNC_N(0), patten, patten_offset, patch_buf, _countof_1(patch_buf));
     make_backup_buf(sfo_backup, 2);
     const bool is_ptr = false;
-    if (restore_cached_backup(pid, mapbase, patch_buf, &sfo_backup, sizeof(sfo_backup), sizeof(sfo_backup.bytes), &timeout_branch, is_ptr) == 1)
+    if (restore_cached_backup(pid, mapbase, mapsize, patch_buf, &sfo_backup, sizeof(sfo_backup), sizeof(sfo_backup.bytes), &timeout_branch, is_ptr) == 1)
     {
         debugf("timeout_branch cached %lx\n", timeout_branch);
     }
@@ -139,7 +139,7 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
         uintptr_t pOriginalNewProc = 0;
         make_backup_buf(OnNewProcPtrBackup, sizeof(pOriginalNewProc));
         const bool is_ptr = true;
-        if (restore_cached_backup(pid, mapbase, patch_buf, &OnNewProcPtrBackup, sizeof(OnNewProcPtrBackup), sizeof(OnNewProcPtrBackup.bytes), &pOriginalNewProc, is_ptr) == 1)
+        if (restore_cached_backup(pid, mapbase, mapsize, patch_buf, &OnNewProcPtrBackup, sizeof(OnNewProcPtrBackup), sizeof(OnNewProcPtrBackup.bytes), &pOriginalNewProc, is_ptr) == 1)
         {
             debugf("pOriginalNewProc cached %lx\n", pOriginalNewProc);
         }
@@ -273,7 +273,7 @@ static void patchGetAppInfoSfo(patch_frame_context* frame, const dynlib_info* ob
         gen_backup_path(FUNC_N(0), patten, patten_offset, patch_buf, _countof_1(patch_buf));
 
         const bool is_ptr = false;
-        if (restore_cached_backup(pid, mapbase, patch_buf, &sfo_backup, sizeof(sfo_backup), sizeof(sfo_backup.bytes), &call_to_getappinfo, is_ptr) == 1)
+        if (restore_cached_backup(pid, mapbase, mapsize, patch_buf, &sfo_backup, sizeof(sfo_backup), sizeof(sfo_backup.bytes), &call_to_getappinfo, is_ptr) == 1)
         {
             debugf("call_to_getappinfo cached %lx\n", call_to_getappinfo);
         }

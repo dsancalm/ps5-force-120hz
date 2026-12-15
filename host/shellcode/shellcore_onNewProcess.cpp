@@ -28,7 +28,55 @@
 extern "C" int sceKernelGetProcessName(int pid, char* buf, const size_t nbuf);
 extern "C" int shellcode_lang();  // a value stub in the prelude, written by patch.elf
 
-static void send_signal_to_payload(const pid_t payload_pid, client_data& data)
+static bool shellcode_send_all(const int fd, const void* buf, const size_t len)
+{
+    const uint8_t* p = (const uint8_t*)buf;
+    size_t sent = 0;
+    while (sent < len)
+    {
+        const ssize_t n = send(fd, p + sent, len - sent, 0);
+        if (n < 0)
+        {
+            if (errno == EINTR)
+            {
+                continue;
+            }
+            return false;
+        }
+        if (n == 0)
+        {
+            return false;
+        }
+        sent += (size_t)n;
+    }
+    return true;
+}
+
+static bool shellcode_recv_all(const int fd, void* buf, const size_t len)
+{
+    uint8_t* p = (uint8_t*)buf;
+    size_t got = 0;
+    while (got < len)
+    {
+        const ssize_t n = recv(fd, p + got, len - got, 0);
+        if (n < 0)
+        {
+            if (errno == EINTR)
+            {
+                continue;
+            }
+            return false;
+        }
+        if (n == 0)
+        {
+            return false;
+        }
+        got += (size_t)n;
+    }
+    return true;
+}
+
+static void send_signal_to_payload(client_data& data)
 {
     size_t retry = 0;
     const size_t max_retry = 15;
@@ -56,14 +104,26 @@ static void send_signal_to_payload(const pid_t payload_pid, client_data& data)
             continue;
         }
 
-        send(fd, &data, sizeof(data), 0);
-        data.res = client_data::res_none;
-        recv(fd, &data, sizeof(data), 0);
-        const uint32_t res = data.res;
-        printf("[shellcore] received: %d\n", res);
-        if (res == client_data::res_okay)
+        if (!shellcode_send_all(fd, &data, sizeof(data)))
         {
-            printf("[shellcore] server said okay!\n");
+            printf("[shellcore] failed to send client data, retrying...\n");
+            close(fd);
+            usleep(200 * 1000);
+            continue;
+        }
+        data.res = client_data::res_none;
+        if (shellcode_recv_all(fd, &data, sizeof(data)))
+        {
+            const uint32_t res = data.res;
+            printf("[shellcore] received: %d\n", res);
+            if (res == client_data::res_okay)
+            {
+                printf("[shellcore] server said okay!\n");
+            }
+        }
+        else
+        {
+            printf("[shellcore] incomplete response from server\n");
         }
         close(fd);
         break;
@@ -121,32 +181,53 @@ static int patch_apps(config* param_3)
     size_t buf_size = 0;
     uint8_t* buf = 0;
 
-    // determine size of query response
-    if (sysctl(mib, _countof(mib), NULL, &buf_size, NULL, 0))
+    for (int attempt = 0; attempt < 3; attempt++)
     {
-        perror("sysctl");
-        return -(__LINE__);
-    }
-
-    // allocate memory for query response
-    if (!(buf = (uint8_t*)malloc(buf_size)))
-    {
-        perror("malloc");
-        return -(__LINE__);
-    }
-
-    // query the kernel for proc info
-    if (sysctl(mib, _countof(mib), buf, &buf_size, NULL, 0))
-    {
-        perror("sysctl");
+        buf_size = 0;
+        if (sysctl(mib, _countof(mib), NULL, &buf_size, NULL, 0) || buf_size == 0)
+        {
+            perror("sysctl");
+            return -(__LINE__);
+        }
+        const size_t alloc_size = buf_size * 2;
+        if (alloc_size < buf_size || !(buf = (uint8_t*)malloc(alloc_size)))
+        {
+            perror("malloc");
+            return -(__LINE__);
+        }
+        buf_size = alloc_size;
+        if (sysctl(mib, _countof(mib), buf, &buf_size, NULL, 0) == 0)
+        {
+            break;
+        }
+        const int err = errno;
         free(buf);
+        buf = 0;
+        if (err != ENOMEM)
+        {
+            errno = err;
+            perror("sysctl");
+            return -(__LINE__);
+        }
+    }
+    if (!buf)
+    {
         return -(__LINE__);
     }
     app_info_t appinfo = {};
     sceKernelGetAppInfo(clientPid, &appinfo);
-    for (uint8_t* ptr = buf; ptr < (buf + buf_size);)
+    const uint8_t* const end = buf + buf_size;
+    for (uint8_t* ptr = buf; ptr < end;)
     {
+        if ((size_t)(end - ptr) < sizeof(struct kinfo_proc))
+        {
+            break;
+        }
         struct kinfo_proc* ki = (struct kinfo_proc*)ptr;
+        if (ki->ki_structsize <= 0 || (size_t)ki->ki_structsize > (size_t)(end - ptr))
+        {
+            break;
+        }
         ptr += ki->ki_structsize;
 
         bool okay = false;
@@ -158,7 +239,7 @@ static int patch_apps(config* param_3)
                 data.clientPid = clientPid;
                 data.appid = appinfo.app_id;
                 printf("shellcore sending to server: pid %d appid 0x%x\n", data.clientPid, data.appid);
-                send_signal_to_payload(ki->ki_pid, data);
+                send_signal_to_payload(data);
                 okay = true;
                 break;
             }

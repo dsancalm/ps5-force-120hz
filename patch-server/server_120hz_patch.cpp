@@ -35,47 +35,6 @@ void patch_120hz::patch_120hz_context::apply_videoout_hooks_for_module(const dyn
     relocate_symbol_to_hook_(m_pid, codebase + sym_hook(sceVideoOutRegisterBuffers), "sceVideoOutRegisterBuffers", regbuf_addr, scan_mod);
 }
 
-void patch_120hz::patch_120hz_context::apply_videoout_hooks()
-{
-    notify(__FUNCSIG__ ": searching for functions, this will take sometime...");
-    const uintptr_t open_addr = kernel_dynlib_dlsym(m_pid, m_vo_handle, "sceVideoOutOpen");
-    const uintptr_t regbuf_addr = kernel_dynlib_dlsym(m_pid, m_vo_handle, "sceVideoOutRegisterBuffers");
-    if (!open_addr)
-    {
-        printf("can't find symbol sceVideoOutOpen with handle 0x%08x\n", m_vo_handle);
-    }
-    if (!regbuf_addr)
-    {
-        printf("can't find symbol sceVideoOutRegisterBuffers with handle 0x%08x\n", m_vo_handle);
-    }
-    if (!open_addr && !regbuf_addr)
-    {
-        return;
-    }
-    uint32_t modules[256] = {};
-    dynlib_info info_first = {};
-    const int rf = kernel_dynlib_info2(m_pid, 0, &info_first);
-    const ssize_t module_count = (ssize_t)kernel_dynlib_handle_list(m_pid, modules, _countof(modules));
-    if (rf == 0 && module_count > 0)
-    {
-        for (ssize_t i = 0; i < module_count; i++)
-        {
-            const uint32_t module_handle = modules[i];
-            if (module_handle == m_vo_handle)
-            {
-                continue;
-            }
-            dynlib_info info = {};
-            int r = kernel_dynlib_info2(m_pid, module_handle, &info);
-            if (r == 0)
-            {
-                apply_videoout_hooks_for_module(info, open_addr, regbuf_addr);
-            }
-        }
-    }
-    notify(__FUNCSIG__ ": finalize");
-}
-
 bool patch_120hz::patch_120hz_context::upload_symbols()
 {
     codebase = m_videoout->obj.eh_frame;
@@ -154,15 +113,5 @@ bool patch_120hz::patch_120hz_context::install_videoout_shellcode()
         return false;
     }
     return upload_symbols();
-}
-
-bool patch_120hz::patch_120hz_context::run_120hz_videoout_patch()
-{
-    if (!install_videoout_shellcode())
-    {
-        return false;
-    }
-    apply_videoout_hooks();
-    return true;
 }
 #endif

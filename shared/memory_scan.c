@@ -39,6 +39,10 @@ static size_t read_chunk(const int pid, const uintptr_t mem_start, const uintptr
 
 uintptr_t pid_chunk_scan_data(const int pid, const uintptr_t mem_start, const uintptr_t mem_sz, const void* data, const size_t data_sz, const size_t pattern_offset)
 {
+    if (!data || !data_sz)
+    {
+        return 0;
+    }
     uintptr_t found = 0;
     for (size_t i = 0; i < mem_sz; i += chunk_size)
     {
@@ -75,19 +79,25 @@ uintptr_t pid_chunk_scan_data(const int pid, const uintptr_t mem_start, const ui
 
 uintptr_t pid_chunk_scan(const int pid, const uintptr_t mem_start, const uintptr_t mem_sz, const char* pattern, const size_t pattern_offset)
 {
+    int16_t compiled[PATTERN_MAX_BYTES];
+    const size_t compiled_len = PatternCompile(pattern, compiled, PATTERN_MAX_BYTES);
+    if (!compiled_len)
+    {
+        debugf("invalid pattern for pid %d\n", pid);
+        return 0;
+    }
     uintptr_t found = 0;
     for (size_t i = 0; i < mem_sz; i += chunk_size)
     {
         uint8_t mem[chunk_size + chunk_overlap];
         const uintptr_t chunk_start = mem_start + i;
         const size_t n = read_chunk(pid, mem_start, mem_sz, i, mem);
-        // sys_proc_rw(pid, chunk_start, (const void*)mem, chunk_size, 0);
-        const uintptr_t mem_start = (uintptr_t)mem;
+        const uintptr_t local_start = (uintptr_t)mem;
         // the first match wins: one in the overlap is also the first of the next chunk
-        const uintptr_t found_pattern = PatternScan(mem, n, pattern, pattern_offset);
+        const uintptr_t found_pattern = PatternScanCompiled(mem, n, compiled, compiled_len, pattern_offset);
         if (found_pattern)
         {
-            const uintptr_t chunk_offset = found_pattern - mem_start;
+            const uintptr_t chunk_offset = found_pattern - local_start;
             const uintptr_t chunk_found = chunk_start + chunk_offset;
             found = chunk_found;
             debugf("found data at 0x%lx 0x%lx chunk loc 0x%lx offset 0x%lx\n", found_pattern, chunk_offset, chunk_start, chunk_found);

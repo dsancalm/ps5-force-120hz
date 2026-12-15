@@ -11,19 +11,13 @@
 
 extern "C" int __export_GetAppInfoHook(const char* title_id, const void* param_2, const void* param_3, const void* param_4 = 0);
 
-enum
-{
-    is_ps4 = 1,
-    is_ps5,
-};
-
 static bool disable_debug_print = true;
 
 #define dprintf(...) (disable_debug_print ? (void)0 : (void)printf(__VA_ARGS__))
 
 extern "C" int dynlib_get_obj_member(const uint32_t module_id, const size_t which, void** out);
 
-static int get_firmware_version_from_disk(const int platform, uint32_t& out)
+static int get_ps5_firmware_version_from_disk(uint32_t& out)
 {
     static uint32_t cached = 0;
     if (!cached)
@@ -38,28 +32,31 @@ static int get_firmware_version_from_disk(const int platform, uint32_t& out)
         }
         const uint32_t* spp = (uint32_t*)sce_proc_param;
         // on ps5, 4 is ps4 ver, 5 is ps5 ver
-        const size_t fw_idx = platform == is_ps4 ? 4 : 5;
-        out = cached = spp[fw_idx];
+        out = cached = spp[5];
         return 0;
     }
-    else
-    {
-        out = cached;
-        return 0;
-    }
-    return -__LINE__;
+    out = cached;
+    return 0;
 }
 
-static uint32_t get_fw(const int p)
+static uint32_t get_fw()
 {
     uint32_t c = 0;
-    get_firmware_version_from_disk(p, c);
+    if (get_ps5_firmware_version_from_disk(c) != 0)
+    {
+        return 0;
+    }
     return c >> 16;
 }
 
 static uintptr_t get_ps5_attr()
 {
-    switch (get_fw(is_ps5))
+    const uint32_t fw = get_fw();
+    if (!fw)
+    {
+        return 0;
+    }
+    switch (fw)
     {
         case 0x100 ... 0x114:
         {
@@ -79,11 +76,6 @@ static uintptr_t get_ps5_attr()
             return 0x214;
         }
     }
-}
-
-static attr& get_attr_field(const uintptr_t pInfoAddr)
-{
-    return *(attr*)(pInfoAddr + get_ps5_attr());
 }
 
 static void enableHFR(const char* title_id, ATTRIBUTE3& a3)
@@ -109,24 +101,34 @@ int __export_PS5_GetAppInfoHook(const char* title_id, const void* param_2, uintp
 {
     printf(FILE_FUNC_LINE ": (%p,%p,%lx)\n", title_id, param_2, pInfo);
     const int r = __export_GetAppInfoHook(title_id, param_2, (void*)pInfo);
-    if (!pInfo || !title_id)
+    if (r < 0 || !pInfo || !title_id)
     {
         return r;
     }
-    attr& attr_f = get_attr_field(pInfo);
-    enableHFR(title_id, attr_f.ATTRIBUTE3);
+    const uintptr_t attr_off = get_ps5_attr();
+    if (!attr_off)
+    {
+        return r;
+    }
+    attr* attr_f = (attr*)(pInfo + attr_off);
+    enableHFR(title_id, attr_f->ATTRIBUTE3);
     return r;
 }
 int __export_PS5_GetAppInfoHook2(const char* title_id, const void* param_2, const void* param_3, uintptr_t pInfo)
 {
     printf(FILE_FUNC_LINE ": (%p,%p,%p,%lx)\n", title_id, param_2, param_3, pInfo);
     const int r = __export_GetAppInfoHook(title_id, param_2, param_3, (void*)pInfo);
-    if (!pInfo || !title_id)
+    if (r < 0 || !pInfo || !title_id)
     {
         return r;
     }
-    attr& attr_f = get_attr_field(pInfo);
-    enableHFR(title_id, attr_f.ATTRIBUTE3);
+    const uintptr_t attr_off = get_ps5_attr();
+    if (!attr_off)
+    {
+        return r;
+    }
+    attr* attr_f = (attr*)(pInfo + attr_off);
+    enableHFR(title_id, attr_f->ATTRIBUTE3);
     return r;
 }
 }
