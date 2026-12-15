@@ -1,53 +1,11 @@
 #include "patch_reg.hpp"
-#include "../shared/macro.h"
-#include "../shared/stringid.hpp"
+#include "../shared/proc.h"
 
-static bool is_pid_alive(const pid_t pid)
-{
-    int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0};
-    size_t buf_size = 0;
-
-    if (sysctl(mib, _countof(mib), 0, &buf_size, 0, 0))
-    {
-        perror("sysctl size");
-        return false;
-    }
-
-    uint8_t* buf = (uint8_t*)malloc(buf_size);
-    if (!buf)
-    {
-        perror("malloc");
-        return false;
-    }
-
-    if (sysctl(mib, _countof(mib), buf, &buf_size, 0, 0))
-    {
-        perror("sysctl query");
-        free(buf);
-        return false;
-    }
-
-    bool alive = false;
-    for (uint8_t* ptr = buf; ptr < (buf + buf_size);)
-    {
-        kinfo_proc* ki = (kinfo_proc*)ptr;
-        if (ki->ki_pid == pid)
-        {
-            alive = true;
-            break;
-        }
-        ptr = ptr + ki->ki_structsize;
-    }
-
-    free(buf);
-    return alive;
-}
-
-void PatchRegistry::remove_stale_pids()
+void PatchRegistry::remove_stale_pids_locked()
 {
     for (auto it = patched.begin(); it != patched.end();)
     {
-        if (!is_pid_alive(it->first))
+        if (proc_gone(it->first))
         {
             printf("Removing stale pid %d\n", it->first);
             it = patched.erase(it);
@@ -100,7 +58,7 @@ uint32_t PatchRegistry::find_module(const pid_t pid, const uint32_t path_hash)
 bool PatchRegistry::clear_if_exists(const pid_t pid)
 {
     std::lock_guard<std::mutex> lock(mtx);
-    remove_stale_pids();
+    remove_stale_pids_locked();
     auto it = patched.find(pid);
     if (it == patched.end())
     {

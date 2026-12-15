@@ -76,7 +76,11 @@ int main(void)
         "server (%s) start\n"
         "Built: " DATE_TIME "\n",
         ELF_NAME);
-    kill_last_pid(ELF_NAME);
+    if (!kill_last_marked_pid(ELF_NAME, OWN_SERVER_MARK, OLD_OWN_SERVER_MARK))
+    {
+        evlog(PAYLOAD_NAME " server (" ELF_NAME "): foreign or unreadable " ELF_NAME " running, exiting");
+        return 0;
+    }
     g_pid = getpid();
     printf("[" PAYLOAD_NAME "] this elf pid %d\n", g_pid);
     evlog(PAYLOAD_NAME " server (" ELF_NAME ") start, pid %d, built " DATE_TIME, g_pid);

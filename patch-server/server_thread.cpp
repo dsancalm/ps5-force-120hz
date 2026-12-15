@@ -128,7 +128,7 @@ static void run_server(void)
         struct sockaddr_in addr = {};
         addr.sin_family = AF_INET;
         addr.sin_port = htons(SERVER_PORT);
-        addr.sin_addr.s_addr = INADDR_ANY;
+        addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
         perror_on_less_zero(r = bind(lfd, (struct sockaddr*)&addr, sizeof(addr)), r);
         if (r < 0)
         {

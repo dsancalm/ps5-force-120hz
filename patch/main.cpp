@@ -1,6 +1,5 @@
 #include <sys/types.h>
 #include <sys/user.h>
-#include <sys/sysctl.h>  // kinfo_proc and stuff
 #include <unistd.h>
 #include <sys/syscall.h>
 
@@ -13,17 +12,13 @@
 #include <stdint.h>
 
 #include "../shared/debug.h"
-
 #include "../shared/platform_kernel.h"
 #include "../shared/dynlib.h"
-
-#include "../shared/debug.h"
 #include "../shared/memory.h"
 #include "../shared/macro.h"
 #include "../shared/notify.h"
 #include "../shared/lang.h"
-
-#include "../shared/stringid.hpp"
+#include "../shared/proc.h"
 
 extern "C"
 {
@@ -32,56 +27,23 @@ extern int g_console_lang;
 void patchShellcore(const pid_t pid);
 }
 
+static bool patch_shellcore_cb(const struct kinfo_proc* ki, void*)
+{
+    if (strncmp(ki->ki_comm, "SceShellCore", sizeof(ki->ki_comm)) == 0)
+    {
+        patchShellcore(ki->ki_pid);
+        return false;
+    }
+    return true;
+}
+
 static int patch_apps(void)
 {
-    int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0};
-    size_t buf_size = 0;
-
-    if (sysctl(mib, _countof(mib), 0, &buf_size, 0, 0))
+    if (proc_foreach(patch_shellcore_cb, 0) != 0)
     {
-        perror("sysctl size");
+        perror("proc_foreach");
         return -(__LINE__);
     }
-
-    uint8_t* buf = (uint8_t*)malloc(buf_size);
-    if (!buf)
-    {
-        perror("malloc");
-        return -(__LINE__);
-    }
-
-    if (sysctl(mib, _countof(mib), buf, &buf_size, 0, 0))
-    {
-        perror("sysctl query");
-        free(buf);
-        return -(__LINE__);
-    }
-
-    bool found = false;
-    for (uint8_t* ptr = buf; ptr < (buf + buf_size);)
-    {
-        struct kinfo_proc* ki = (struct kinfo_proc*)ptr;
-        switch (sid(ki->ki_comm))
-        {
-            case sid("SceShellCore"):
-            {
-                patchShellcore(ki->ki_pid);
-                found = true;
-                break;
-            }
-            default:
-            {
-                break;
-            }
-        }
-        if (found)
-        {
-            break;
-        }
-        ptr = ptr + ki->ki_structsize;
-    }
-
-    free(buf);
     return 0;
 }
 

@@ -13,7 +13,7 @@
 #include <stdio.h>
 #include <stdint.h>  // need this order nya
 #include <unistd.h>  // need this order nya
-#include <sys/sysctl.h>
+#include <fcntl.h>
 #include <sys/user.h>
 #include <sys/syscall.h>
 #include <sys/socket.h>
@@ -38,15 +38,18 @@ extern "C"
 #include "../shared/proc.h"
 #include "../shared/path.h"
 #include "../shared/server_data.h"
+#include "../shared/sigqueue.h"
 #include "pps_watch.hpp"
 #include "utils.hpp"
 
 #include <generated/patch_elf.inc.h>
 #include <generated/patch_server_elf.inc.h>
 
-static const int O_WRONLY_ = 2;
-extern "C" int open(const char* path, int mode);
-extern "C" const char* basename(const char* path);
+static const char* path_basename(const char* path)
+{
+    const char* slash = strrchr(path, '/');
+    return slash ? slash + 1 : path;
+}
 
 static void __attribute__((constructor)) set_thread_name(void)
 {
@@ -54,12 +57,7 @@ static void __attribute__((constructor)) set_thread_name(void)
     puts("set thread name to " ELF_NAME);
 }
 
-/**
- * CHECK_YES if something already listens on 0.0.0.0:port (bind fails with
- * EADDRINUSE), CHECK_NO if the port is free, CHECK_UNKNOWN on any other error.
- * SO_REUSEADDR only skips TIME_WAIT leftovers; it does not allow binding next to a listener.
- **/
-static check_result port_in_use(const int port)
+static check_result port_in_use_addr(const int port, const uint32_t host_addr)
 {
     const int fd = socket(AF_INET, SOCK_STREAM, 0);
     if (fd < 0)
@@ -72,7 +70,7 @@ static check_result port_in_use(const int port)
     struct sockaddr_in addr = {};
     addr.sin_family = AF_INET;
     addr.sin_port = htons(port);
-    addr.sin_addr.s_addr = INADDR_ANY;
+    addr.sin_addr.s_addr = htonl(host_addr);
     const int rc = bind(fd, (struct sockaddr*)&addr, sizeof(addr));
     const int err = errno;  // before close() can change it
     close(fd);
@@ -89,57 +87,49 @@ static check_result port_in_use(const int port)
 }
 
 /**
+ * CHECK_YES if something already listens on 0.0.0.0:port or 127.0.0.1:port
+ * (bind fails with EADDRINUSE), CHECK_NO if both are free, CHECK_UNKNOWN on
+ * any other error. SO_REUSEADDR skips TIME_WAIT leftovers; probing both
+ * addresses covers listeners bound strictly to loopback on BSD as well as
+ * wildcard listeners.
+ **/
+static check_result port_in_use(const int port)
+{
+    const check_result any = port_in_use_addr(port, INADDR_ANY);
+    if (any != CHECK_NO)
+    {
+        return any;
+    }
+    return port_in_use_addr(port, INADDR_LOOPBACK);
+}
+
+/**
  * CHECK_YES if one of pid's threads is named with our server's mark, the
- * current or the old one (pps_is_own_server_mark). The listing is the
- * KERN_PROC_PID | KERN_PROC_INC_THREAD sysctl: one kinfo_proc per thread.
- * CHECK_UNKNOWN if the listing could not be read or does not look right.
+ * current or the old one (pps_is_own_server_mark). CHECK_UNKNOWN if the
+ * listing could not be read or does not look right.
  **/
 static_assert(sizeof(OWN_SERVER_MARK) <= TDNAMLEN + 1, "OWN_SERVER_MARK must fit in ki_tdname");
 static_assert(sizeof(OLD_OWN_SERVER_MARK) <= TDNAMLEN + 1, "OLD_OWN_SERVER_MARK must fit in ki_tdname");
 
+static bool own_mark_thread_cb(const struct kinfo_proc* ki, void* arg)
+{
+    bool* matched = (bool*)arg;
+    if (pps_is_own_server_mark(ki->ki_tdname, sizeof(ki->ki_tdname)))
+    {
+        *matched = true;
+        return false;
+    }
+    return true;
+}
+
 static check_result has_own_mark_thread(const pid_t pid)
 {
-    int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID | KERN_PROC_INC_THREAD, pid};
-    size_t buf_size = 0;
-    if (sysctl(mib, 4, 0, &buf_size, 0, 0) || buf_size == 0)
+    bool matched = false;
+    if (proc_foreach_thread(pid, own_mark_thread_cb, &matched) != 0)
     {
         return CHECK_UNKNOWN;
     }
-    buf_size *= 2;  // threads may appear between the two calls
-    uint8_t* buf = (uint8_t*)malloc(buf_size);
-    if (!buf)
-    {
-        return CHECK_UNKNOWN;
-    }
-    check_result result = CHECK_UNKNOWN;
-    if (sysctl(mib, 4, buf, &buf_size, 0, 0) == 0)
-    {
-        result = CHECK_NO;
-        const uint8_t* const end = buf + buf_size;
-        for (const uint8_t* ptr = buf; ptr < end;)
-        {
-            // a whole kinfo_proc must fit, and ki_structsize must move us forward
-            if ((size_t)(end - ptr) < sizeof(struct kinfo_proc))
-            {
-                result = CHECK_UNKNOWN;
-                break;
-            }
-            const struct kinfo_proc* ki = (const struct kinfo_proc*)ptr;
-            if (ki->ki_structsize <= 0)
-            {
-                result = CHECK_UNKNOWN;
-                break;
-            }
-            if (pps_is_own_server_mark(ki->ki_tdname, sizeof(ki->ki_tdname)))
-            {
-                result = CHECK_YES;
-                break;
-            }
-            ptr += ki->ki_structsize;
-        }
-    }
-    free(buf);
-    return result;
+    return matched ? CHECK_YES : CHECK_NO;
 }
 
 // ps-patch-system's settings file, see pps_watch.hpp
@@ -148,37 +138,80 @@ static check_result has_own_mark_thread(const pid_t pid)
 #define NOT_APPLIED_ES " No se aplica nada y se cierra."
 #define NOT_APPLIED_EN " Nothing is applied and it closes."
 
+struct detect_ctx
+{
+    pid_t mypid;
+    bool has_web;
+    bool has_foreign_server;
+    bool has_unknown_server;
+    bool has_own_server;
+};
+
+static bool detect_proc_cb(const struct kinfo_proc* ki, void* arg)
+{
+    detect_ctx* c = (detect_ctx*)arg;
+    if (ki->ki_pid == c->mypid)
+    {
+        return true;
+    }
+    if (strncmp(ki->ki_comm, "patch-web.elf", sizeof(ki->ki_comm)) == 0)
+    {
+        c->has_web = true;
+        return false;  // patch-web.elf always takes priority
+    }
+    if (strncmp(ki->ki_comm, "patch-server.elf", sizeof(ki->ki_comm)) == 0)
+    {
+        switch (has_own_mark_thread(ki->ki_pid))
+        {
+            case CHECK_YES:
+                c->has_own_server = true;
+                break;
+            case CHECK_NO:
+                c->has_foreign_server = true;
+                break;
+            case CHECK_UNKNOWN:
+                if (!proc_gone(ki->ki_pid))
+                {
+                    c->has_unknown_server = true;
+                }
+                break;
+        }
+    }
+    return true;
+}
+
 /**
  * Returns the notice to show if ps-patch-system may be running, or 0 if
- * nothing points to it. Our own server is also "patch-server.elf"
- * (SceShellCore's hook finds it by that name), so it is told apart by its
- * OWN_SERVER_MARK (or OLD_OWN_SERVER_MARK) listener thread. When a check
- * fails we cannot tell, and stop too: two copies hooking the same functions
- * is the worse outcome.
+ * nothing points to it. Walks the whole process list (not only the lowest pid)
+ * so a foreign patch-server.elf next to our own is never missed, and fails
+ * closed if the process list itself cannot be read.
  **/
 static const char* detect_ps_patch_system(void)
 {
+    detect_ctx c = {};
+    c.mypid = getpid();
+    if (proc_foreach(detect_proc_cb, &c) != 0)
+    {
+        evlog("detect: could not list processes (errno %d)", errno);
+        return L10N("No se pudieron comprobar los procesos activos (¿ps-patch-system?)." NOT_APPLIED_ES,
+                    "Could not check running processes (ps-patch-system?)." NOT_APPLIED_EN);
+    }
     // ps-patch-system's web UI; 120hz-force never runs it
-    if (findpid("patch-web.elf") > 0)
+    if (c.has_web)
     {
         return pps_notice(pps_read_120hz(PPS_SETTINGS_PATH), console_lang_id());
     }
     // a server without our mark: ps-patch-system, a payload that bundles it,
     // or ps5120hz v1.2 or older, the old name (those had no mark)
-    const pid_t server = findpid("patch-server.elf");
-    if (server > 0)
+    if (c.has_foreign_server)
     {
-        switch (has_own_mark_thread(server))
-        {
-            case CHECK_YES:
-                break;
-            case CHECK_NO:
-                return L10N("ps-patch-system (o ps5120hz <= v1.2) ya está activo (proceso patch-server.elf)." NOT_APPLIED_ES,
-                            "ps-patch-system (or ps5120hz <= v1.2) is already running (process patch-server.elf)." NOT_APPLIED_EN);
-            case CHECK_UNKNOWN:
-                return L10N("No se pudo comprobar de quién es el proceso patch-server.elf (¿ps-patch-system?)." NOT_APPLIED_ES,
-                            "Could not check whose process patch-server.elf is (ps-patch-system?)." NOT_APPLIED_EN);
-        }
+        return L10N("ps-patch-system (o ps5120hz <= v1.2) ya está activo (proceso patch-server.elf)." NOT_APPLIED_ES,
+                    "ps-patch-system (or ps5120hz <= v1.2) is already running (process patch-server.elf)." NOT_APPLIED_EN);
+    }
+    if (c.has_unknown_server)
+    {
+        return L10N("No se pudo comprobar de quién es el proceso patch-server.elf (¿ps-patch-system?)." NOT_APPLIED_ES,
+                    "Could not check whose process patch-server.elf is (ps-patch-system?)." NOT_APPLIED_EN);
     }
     // its ports, in case it runs under other process names. Any program could
     // use them, so the notice only says the port is taken.
@@ -193,18 +226,18 @@ static const char* detect_ps_patch_system(void)
             return L10N("No se pudo comprobar el puerto " xstr(WEB_PORT) " (¿ps-patch-system activo?)." NOT_APPLIED_ES,
                         "Could not check port " xstr(WEB_PORT) " (ps-patch-system running?)." NOT_APPLIED_EN);
     }
-    if (server <= 0)
+    if (!c.has_own_server)
     {
         switch (port_in_use(SERVER_PORT))
         {
             case CHECK_NO:
                 break;
             case CHECK_YES:
-                return L10N("El puerto 23916 (el del servidor de ps-patch-system) ya está en uso: puede ser ps-patch-system u otro programa." NOT_APPLIED_ES,
-                            "Port 23916 (ps-patch-system's server) is already in use: it may be ps-patch-system or another program." NOT_APPLIED_EN);
+                return L10N("El puerto " xstr(SERVER_PORT) " (el del servidor de ps-patch-system) ya está en uso: puede ser ps-patch-system u otro programa." NOT_APPLIED_ES,
+                            "Port " xstr(SERVER_PORT) " (ps-patch-system's server) is already in use: it may be ps-patch-system or another program." NOT_APPLIED_EN);
             case CHECK_UNKNOWN:
-                return L10N("No se pudo comprobar el puerto 23916 (¿ps-patch-system activo?)." NOT_APPLIED_ES,
-                            "Could not check port 23916 (ps-patch-system running?)." NOT_APPLIED_EN);
+                return L10N("No se pudo comprobar el puerto " xstr(SERVER_PORT) " (¿ps-patch-system activo?)." NOT_APPLIED_ES,
+                            "Could not check port " xstr(SERVER_PORT) " (ps-patch-system running?)." NOT_APPLIED_EN);
         }
     }
     return 0;
@@ -282,12 +315,18 @@ static void reap_children(void)
 /**
  * v1.6.3: SIGTERM to our server, which finishes the patch in progress (it
  * resumes the game) and exits. With wait, SIGKILL if it is still running
- * SERVER_TERM_WAIT_MS later. False if a signal could not be sent.
+ * SERVER_TERM_WAIT_MS later. False only if a signal could not be sent to a
+ * still-living server (ESRCH means it already exited).
  **/
 static bool stop_own_server(const pid_t server, const bool wait)
 {
     if (kill(server, SIGTERM) != 0)
     {
+        if (errno == ESRCH)
+        {
+            evlog("watcher: our server pid %d already gone before SIGTERM", server);
+            return true;
+        }
         evlog("watcher: SIGTERM to our server pid %d failed (errno %d)", server, errno);
         return false;
     }
@@ -306,90 +345,105 @@ static bool stop_own_server(const pid_t server, const bool wait)
         }
     }
     const int r = kill(server, SIGKILL);
+    if (r != 0 && errno == ESRCH)
+    {
+        return true;
+    }
     evlog("watcher: our server pid %d still running after SIGTERM, SIGKILL %s (errno %d)", server, r == 0 ? "sent" : "failed", r == 0 ? 0 : errno);
     return r == 0;
+}
+
+struct kill_own_ctx
+{
+    bool wait;
+    bool all_ours_stopped;
+};
+
+static bool kill_own_cb(const struct kinfo_proc* ki, void* arg)
+{
+    kill_own_ctx* c = (kill_own_ctx*)arg;
+    if (strncmp(ki->ki_comm, "patch-server.elf", sizeof(ki->ki_comm)) != 0)
+    {
+        return true;
+    }
+    const pid_t server = ki->ki_pid;
+    const check_result mark = has_own_mark_thread(server);
+    if (pps_own_server_action(server, mark) == OWN_SERVER_KILL)
+    {
+        // ours. After ps-patch-system started this frees the port: its server retries the bind every second
+        if (!stop_own_server(server, c->wait))
+        {
+            c->all_ours_stopped = false;
+        }
+    }
+    else if (mark == CHECK_UNKNOWN && proc_gone(server))
+    {
+        // exited between proc_foreach and thread lookup
+    }
+    else
+    {
+        c->all_ours_stopped = false;
+        if (mark == CHECK_UNKNOWN)
+        {
+            evlog("watcher: could not tell whose patch-server.elf pid %d is, leaving it", server);
+        }
+    }
+    return true;
 }
 
 /**
  * Stops every "patch-server.elf" that is surely ours (has the OWN_SERVER_MARK
  * or OLD_OWN_SERVER_MARK thread) with stop_own_server(); one without the mark,
  * or that can't be checked, may be ps-patch-system's and is left alone. Walks
- * the whole process list, since findpid() only gives the lowest pid of a name.
- * True only if the list was read, every "patch-server.elf" in it was ours and
- * each one got its signal.
+ * the whole process list. True only if the list was read cleanly, every live
+ * "patch-server.elf" in it was ours and each one got its signal (or exited).
  **/
 static bool kill_own_servers(const bool wait)
 {
     reap_children();  // an exited server of ours must not show up as one that can't be checked
-    int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0};
-    size_t buf_size = 0;
-    if (sysctl(mib, 4, 0, &buf_size, 0, 0) || buf_size == 0)
+    kill_own_ctx c = {.wait = wait, .all_ours_stopped = true};
+    if (proc_foreach(kill_own_cb, &c) != 0)
     {
         evlog("watcher: could not list processes (errno %d), not checking our server", errno);
-        return false;
+        c.all_ours_stopped = false;
     }
-    buf_size *= 2;  // processes may appear between the two calls
-    uint8_t* buf = (uint8_t*)malloc(buf_size);
-    if (!buf)
-    {
-        return false;
-    }
-    bool all_ours_stopped = false;
-    if (sysctl(mib, 4, buf, &buf_size, 0, 0) == 0)
-    {
-        all_ours_stopped = true;
-        const uint8_t* const end = buf + buf_size;
-        for (const uint8_t* ptr = buf; ptr < end;)
-        {
-            if ((size_t)(end - ptr) < sizeof(struct kinfo_proc))
-            {
-                break;
-            }
-            const struct kinfo_proc* ki = (const struct kinfo_proc*)ptr;
-            if (ki->ki_structsize <= 0)
-            {
-                break;
-            }
-            ptr += ki->ki_structsize;
-            if (strncmp(ki->ki_comm, "patch-server.elf", sizeof(ki->ki_comm)) != 0)
-            {
-                continue;
-            }
-            const pid_t server = ki->ki_pid;
-            const check_result mark = has_own_mark_thread(server);
-            if (pps_own_server_action(server, mark) == OWN_SERVER_KILL)
-            {
-                // ours. After ps-patch-system started this frees the port: its server retries the bind every second
-                if (!stop_own_server(server, wait))
-                {
-                    all_ours_stopped = false;
-                }
-            }
-            else
-            {
-                all_ours_stopped = false;
-                if (mark == CHECK_UNKNOWN)
-                {
-                    evlog("watcher: could not tell whose patch-server.elf pid %d is, leaving it", server);
-                }
-            }
-        }
-    }
-    else
-    {
-        evlog("watcher: could not list processes (errno %d), not checking our server", errno);
-    }
-    free(buf);
     reap_children();
-    return all_ours_stopped;
+    return c.all_ours_stopped;
 }
 
 // v1.6.3: set by SIGTERM; the watcher stops our servers and exits
 static volatile sig_atomic_t g_sigterm = 0;
+static bool g_use_sigqueue = false;
 
-static void on_sigterm(int)
+static void on_sigterm_event(const siginfo_t* si)
+{
+    if (si->si_signo == SIGTERM)
+    {
+        g_sigterm = 1;
+    }
+}
+
+static void on_sigterm_fallback(int)
 {
     g_sigterm = 1;
+}
+
+static void setup_sigterm(void)
+{
+    // Prefer sigqueue (self-pipe + poll) to avoid a check-then-sleep race against
+    // ps5-payload-manager's ~1.5 s SIGKILL timeout.
+    if (sigqueue_init() == 0 && sigqueue_subscribe(SIGTERM) == 0)
+    {
+        g_use_sigqueue = true;
+        return;
+    }
+    evlog("watcher: sigqueue unavailable (errno %d), falling back to sigaction", errno);
+    sigqueue_fini();
+    struct sigaction sa = {};
+    sa.sa_handler = on_sigterm_fallback;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = 0;  // no SA_RESTART so sleep wakes promptly
+    sigaction(SIGTERM, &sa, 0);
 }
 
 /**
@@ -440,7 +494,18 @@ static void watch_ps_patch_system(void)
     {
         if (!g_sigterm)
         {
-            sleep(WATCH_PERIOD_S);  // SIGTERM cuts it short
+            if (g_use_sigqueue)
+            {
+                if (sigqueue_consume(&on_sigterm_event, WATCH_PERIOD_S * 1000) < 0)
+                {
+                    evlog("watcher: sigqueue_consume failed (errno %d)", errno);
+                    sleep(WATCH_PERIOD_S);
+                }
+            }
+            else
+            {
+                sleep(WATCH_PERIOD_S);  // SIGTERM cuts it short
+            }
         }
         if (g_sigterm)
         {
@@ -457,9 +522,14 @@ static void watch_ps_patch_system(void)
                 return;
             }
         }
-        if (findpid("patch-web.elf") > 0)
+        const pid_t web_pid = findpid("patch-web.elf");
+        if (web_pid > 0)
         {
             break;
+        }
+        if (web_pid < -1)
+        {
+            evlog("watcher: could not check for patch-web.elf (errno %d)", errno);
         }
     }
     const pps_120hz setting = pps_read_120hz(PPS_SETTINGS_PATH);
@@ -486,20 +556,51 @@ int main()
         return 0;
     }
     stop_old_watcher();
-    signal(SIGTERM, on_sigterm);  // v1.6.3: from now on SIGTERM stops our servers too, see stop_on_sigterm()
+    setup_sigterm();  // v1.6.3: from now on SIGTERM stops our servers too, see stop_on_sigterm()
     notify(
         "start\n"
         "Built: " DATE_TIME "\n");
     const char* argv[] = {"payload.elf", 0};
-    const int console_fd = open("/dev/console", O_WRONLY_);  // not enough permission yet, so open it for them
-    int pid = 0;
+    const int console_fd = open("/dev/console", O_WRONLY);  // not enough permission yet, so open it for them
+    if (console_fd < 0)
+    {
+        evlog("could not open /dev/console (errno %d), spawning without redirected stdio", errno);
+    }
     // start the resident server first so it is listening before shellcore starts notifying.
-    argv[0] = basename(patch_server_elf_path);
-    func_ret(pid = elfldr_spawn(console_fd, (char* const*)argv, (uint8_t*)patch_server_elf_data, sizeof(patch_server_elf_data)));
-    print_load_constexpr(printf, argv[0], pid, sizeof(patch_server_elf_data));
-    argv[0] = basename(patch_elf_path);
-    func_ret(pid = elfldr_spawn(console_fd, (char* const*)argv, (uint8_t*)patch_elf_data, sizeof(patch_elf_data)));
-    print_load_constexpr(printf, argv[0], pid, sizeof(patch_elf_data));
+    argv[0] = path_basename(patch_server_elf_path);
+    int server_pid = 0;
+    func_ret(server_pid = elfldr_spawn(console_fd, (char* const*)argv, (uint8_t*)patch_server_elf_data, sizeof(patch_server_elf_data)));
+    print_load_constexpr(printf, argv[0], server_pid, sizeof(patch_server_elf_data));
+    if (server_pid <= 0)
+    {
+        evlog("failed to spawn %s (ret %d)", argv[0], server_pid);
+        if (console_fd >= 0)
+        {
+            close(console_fd);
+        }
+        notify("failed to spawn %s (ret %d)", argv[0], server_pid);
+        notify_release(L10N("No se pudo activar (error al iniciar patch-server.elf).",
+                            "Could not be activated (failed to start patch-server.elf)."));
+        return 1;
+    }
+    argv[0] = path_basename(patch_elf_path);
+    int patch_pid = 0;
+    func_ret(patch_pid = elfldr_spawn(console_fd, (char* const*)argv, (uint8_t*)patch_elf_data, sizeof(patch_elf_data)));
+    print_load_constexpr(printf, argv[0], patch_pid, sizeof(patch_elf_data));
+    if (console_fd >= 0)
+    {
+        close(console_fd);
+    }
+    if (patch_pid <= 0)
+    {
+        evlog("failed to spawn %s (ret %d), stopping server pid %d", argv[0], patch_pid, server_pid);
+        stop_own_server(server_pid, true);
+        kill_own_servers(true);
+        notify("failed to spawn %s (ret %d)", argv[0], patch_pid);
+        notify_release(L10N("No se pudo activar (error al iniciar patch.elf).",
+                            "Could not be activated (failed to start patch.elf)."));
+        return 1;
+    }
     watch_ps_patch_system();
     return 0;
 }
