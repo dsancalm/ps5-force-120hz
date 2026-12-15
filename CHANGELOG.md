@@ -11,14 +11,17 @@ one it will be published under, for the version in progress).
 
 ## Español
 
-### v1.6.8 — sin publicar
+### v1.6.8 — 15 dic
 - Commits: `f73faa7` (bugs con riesgo de cuelgue, comprobaciones y cadenas de
   formato), `51b5728` (recorrido de procesos unificado, detección *fail-closed*,
   servidor en loopback, `sigqueue`), `ea16f7f` (caché de offsets, escaneo de
   patrones, shellcode y PRX cargados tarde), `498aaf4` (código muerto, build y
   CI, tests y documentación), `2fec2f1` (SHA de `upload-artifact`), `50a5e64`
   (reiniciar es obligatorio: avisos del lanzador y de `patch.elf`), `15caada`
-  (documentación del reinicio) y otro con estas notas.
+  (documentación del reinicio), `f582698` (estas notas) y un último commit con
+  los arreglos de la verificación (`patch.elf` mira la caché antes de
+  restaurarla, para no ocultar el hook de una carga anterior) y otro con la
+  fecha y la redacción final de las notas.
 - Reiniciar la PS5 es obligatorio para actualizar o recargar: la caché de
   offsets cambia de nombre y el parche de `SceShellCore` anterior sigue ahí. El
   lanzador avisa si ve su propio servidor; si no, `patch.elf` ve el hook en
@@ -178,13 +181,16 @@ one it will be published under, for the version in progress).
 
 ## English
 
-### v1.6.8 — unreleased
+### v1.6.8 — Dec 15
 - Commits: `f73faa7` (crash-risk bugs, checks and format strings), `51b5728`
   (unified process listing, fail-closed detection, loopback server,
   `sigqueue`), `ea16f7f` (offset cache, pattern scan, shellcode and late PRX
   loads), `498aaf4` (dead code, build and CI, tests and docs), `2fec2f1`
   (`upload-artifact` SHA), `50a5e64` (reboot is mandatory: launcher and
-  `patch.elf` notices), `15caada` (reboot docs) and another with these notes.
+  `patch.elf` notices), `15caada` (reboot docs), `f582698` (these notes) and a
+  last commit with the verification fixes (`patch.elf` checks the cache before
+  restoring it, so an earlier load's hook is not hidden) and another with the
+  date and the final wording of the notes.
 - Rebooting the PS5 is mandatory to update or reload: the offset cache changes
   its file names and the earlier `SceShellCore` patch stays. The launcher
   warns if it sees its own server; otherwise `patch.elf` sees the GetAppInfo

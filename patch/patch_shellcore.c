@@ -238,11 +238,29 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
 }
 
 /**
+ * True (and g_shellcore_needs_reboot set) if the call at call_site already jumps
+ * into eh_frame: an earlier load hooked SceShellCore in this boot.
+ **/
+static bool getappinfo_already_hooked(const pid_t pid, const uintptr_t call_site, const patch_frame_context* frame)
+{
+    const uintptr_t target = pid_read_call(pid, call_site);
+    const uintptr_t frame_end = frame->frame_base + frame->frame_consumed + frame->frame_size;
+    if (target >= frame->frame_base && target < frame_end)
+    {
+        notify("getAppInfoFromDB already hooked (0x%lx in eh_frame): SceShellCore was patched earlier in this boot, reboot needed.", target);
+        g_shellcore_needs_reboot = true;
+        patch_failed = true;
+        return true;
+    }
+    return false;
+}
+
+/**
  * Finds the call to getAppInfoFromDB (from the cache or by pattern) and backs up
  * its original bytes. Returns 0 if it can't be found, or if it already calls
  * into eh_frame: then SceShellCore was hooked by an earlier load in this boot,
- * nothing is written (not even the backup, which would store the hook as the
- * original) and g_shellcore_needs_reboot is set. Keeps its old name: FUNC_N(0)
+ * nothing is written (no cache restore, and no backup, which would store the
+ * hook as the original) and g_shellcore_needs_reboot is set. Keeps its old name: FUNC_N(0)
  * is part of the cache file name. The hook itself is hookGetAppInfoSfo().
  **/
 static uintptr_t patchGetAppInfoSfo(const patch_frame_context* frame, const dynlib_info* obj, const pid_t pid, bool* out_is_new_fw_ps5)
@@ -282,6 +300,16 @@ static uintptr_t patchGetAppInfoSfo(const patch_frame_context* frame, const dynl
 
         gen_backup_path(FUNC_N(0), patten, patten_offset, patch_buf, _countof_1(patch_buf));
 
+        // v1.6.8: look at the cached call site before restoring it: the restore
+        // would undo an earlier load's hook and hide it
+        if (patch_buf[0] && file_exists(patch_buf) == SUCCESS &&
+            read_backup_from_disk(patch_buf, &sfo_backup, sizeof(sfo_backup)) == 0 &&
+            sfo_backup.addr && sfo_backup.addr < mapsize &&
+            getappinfo_already_hooked(pid, mapbase + sfo_backup.addr, frame))
+        {
+            return 0;
+        }
+
         const bool is_ptr = false;
         if (restore_cached_backup(pid, mapbase, mapsize, patch_buf, &sfo_backup, sizeof(sfo_backup), sizeof(sfo_backup.bytes), &call_to_getappinfo, is_ptr) == 1)
         {
@@ -307,13 +335,8 @@ static uintptr_t patchGetAppInfoSfo(const patch_frame_context* frame, const dynl
         patch_failed = true;
         return 0;
     }
-    const uintptr_t target = pid_read_call(pid, call_to_getappinfo);
-    const uintptr_t frame_end = frame->frame_base + frame->frame_consumed + frame->frame_size;
-    if (target >= frame->frame_base && target < frame_end)
+    if (getappinfo_already_hooked(pid, call_to_getappinfo, frame))
     {
-        notify("getAppInfoFromDB already hooked (0x%lx in eh_frame): SceShellCore was patched earlier in this boot, reboot needed.", target);
-        g_shellcore_needs_reboot = true;
-        patch_failed = true;
         return 0;
     }
     if (patch_buf[0] && file_exists(patch_buf) == FAILED)

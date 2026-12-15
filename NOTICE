@@ -31,7 +31,7 @@ Acknowledgements (from the upstream project):
       PS4/PS5 Payload SDK; elfldr; the sigqueue implementation and the
       inter-process signaling idea.
   - idlesauce (https://github.com/idlesauce)
-      The proc_rw memory-write technique used on PS5 firmware > 8.20.
+      The proc_rw memory-write technique used on PS5 firmware 8.20+.
 
 pugixml (https://github.com/zeux/pugixml), built into 120hz-force.elf to read
 ps-patch-system's settings file, is licensed under the MIT License:
