@@ -18,7 +18,6 @@
 #include "../shared/platform_kernel.h"
 #include "../shared/dynlib.h"
 
-#include "../shared/debug.h"
 #include "../shared/memory.h"
 #include "../shared/macro.h"
 #include "../shared/notify.h"
@@ -35,6 +34,9 @@
 
 // set by patchShellcore(): true only when every 120Hz hook was installed
 bool g_shellcore_patched = false;
+// set by patchShellcore(): SceShellCore already carries a hook from an earlier load
+// (120hz-force or ps-patch-system) in this boot, so only a reboot gives a clean state
+bool g_shellcore_needs_reboot = false;
 // v1.6.3: the console's language, read by main() before SceShellCore is stopped
 int g_console_lang = LANG_ID_UNKNOWN;
 static bool patch_failed = false;
@@ -58,7 +60,7 @@ static void patchAppTimeoutForMonitoredProcs(const dynlib_info* obj, const pid_t
     gen_backup_path(FUNC_N(0), patten, patten_offset, patch_buf, _countof_1(patch_buf));
     make_backup_buf(sfo_backup, 2);
     const bool is_ptr = false;
-    if (restore_cached_backup(pid, mapbase, patch_buf, &sfo_backup, sizeof(sfo_backup), sizeof(sfo_backup.bytes), &timeout_branch, is_ptr) == 1)
+    if (restore_cached_backup(pid, mapbase, mapsize, patch_buf, &sfo_backup, sizeof(sfo_backup), sizeof(sfo_backup.bytes), &timeout_branch, is_ptr) == 1)
     {
         debugf("timeout_branch cached %lx\n", timeout_branch);
     }
@@ -69,15 +71,24 @@ static void patchAppTimeoutForMonitoredProcs(const dynlib_info* obj, const pid_t
     debugf("timeout_branch: %lx\n", timeout_branch);
     if (timeout_branch)
     {
-        if (file_exists(patch_buf) == FAILED)
+        if (patch_buf[0] && file_exists(patch_buf) == FAILED)
         {
             debugf("cache file not exist %s\n", patch_buf);
-            userland_copyout(pid, timeout_branch, sfo_backup.bytes, sizeof(sfo_backup.bytes));
-            sfo_backup.addr = timeout_branch - mapbase;
-            write_backup_to_disk(patch_buf, &sfo_backup, sizeof(sfo_backup));
+            if (userland_copyout(pid, timeout_branch, sfo_backup.bytes, sizeof(sfo_backup.bytes)) == 0)
+            {
+                sfo_backup.addr = timeout_branch - mapbase;
+                write_backup_to_disk(patch_buf, &sfo_backup, sizeof(sfo_backup));
+            }
+            else
+            {
+                debugf("failed to read original timeout_branch bytes, skipping backup\n");
+            }
         }
         static const uint8_t p[] = {0x48, 0xe9};
-        userland_copyin2(pid, timeout_branch, p, sizeof(p));
+        if (userland_copyin2(pid, timeout_branch, p, sizeof(p)) != 0)
+        {
+            debugf("failed to patch timeout_branch\n");
+        }
     }
 #endif
 }
@@ -116,6 +127,12 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
     if (original_newproc)
     {
         printf("codebase %lx\n", codebase);
+        if (!codebase || frame->frame_size < sizeof(shellcode))
+        {
+            notify(__FUNCTION__ ": eh_frame too small (%zu < %zu) nya", (size_t)frame->frame_size, sizeof(shellcode));
+            patch_failed = true;
+            return;
+        }
         char patch_buf[MAX_PATH + 1] = {};
         char hexbuf[32 + 1] = {};
         const size_t patoffset = 0;
@@ -124,7 +141,7 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
         uintptr_t pOriginalNewProc = 0;
         make_backup_buf(OnNewProcPtrBackup, sizeof(pOriginalNewProc));
         const bool is_ptr = true;
-        if (restore_cached_backup(pid, mapbase, patch_buf, &OnNewProcPtrBackup, sizeof(OnNewProcPtrBackup), sizeof(OnNewProcPtrBackup.bytes), &pOriginalNewProc, is_ptr) == 1)
+        if (restore_cached_backup(pid, mapbase, mapsize, patch_buf, &OnNewProcPtrBackup, sizeof(OnNewProcPtrBackup), sizeof(OnNewProcPtrBackup.bytes), &pOriginalNewProc, is_ptr) == 1)
         {
             debugf("pOriginalNewProc cached %lx\n", pOriginalNewProc);
         }
@@ -134,9 +151,6 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
         }
         debugf("pOriginalNewProc %lx\n", pOriginalNewProc);
         uint8_t code_copy[sizeof(shellcode)];
-        memset(code_copy, 0xcc, sizeof(code_copy));
-        // just to invalidate pattern scan
-        userland_copyin(pid, code_copy, codebase, sizeof(code_copy));
         memcpy(code_copy, shellcode, sizeof(shellcode));
         memcpy(code_copy + onNewProcess_original_offset, &original_newproc, sizeof(original_newproc));
         const int64_t lang = g_console_lang;  // v1.6.3: the language of the shellcode's notices
@@ -181,11 +195,12 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
         if (pOriginalNewProc)
         {
             debugf("pOriginalNewProc found okay at %lx\n", pOriginalNewProc);
-            if (file_exists(patch_buf) == FAILED)
+            if (patch_buf[0] && file_exists(patch_buf) == FAILED)
             {
                 debugf("cache file not exist %s\n", patch_buf);
                 OnNewProcPtrBackup.addr = original_newproc - mapbase;
-                *(uintptr_t*)OnNewProcPtrBackup.bytes = pOriginalNewProc - mapbase;
+                const uintptr_t ptr_off = pOriginalNewProc - mapbase;
+                memcpy(OnNewProcPtrBackup.bytes, &ptr_off, sizeof(ptr_off));
                 write_backup_to_disk(patch_buf, &OnNewProcPtrBackup, sizeof(OnNewProcPtrBackup));
             }
             // v1.6.1: the shellcode first, so onNewProcess is never pointed at an eh_frame without it
@@ -196,7 +211,12 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
                 return;
             }
             const uintptr_t entry_point = codebase + __export_onNewProcess_hook_offset;
-            userland_copyin(pid, &entry_point, pOriginalNewProc, sizeof(entry_point));
+            if (userland_copyin(pid, &entry_point, pOriginalNewProc, sizeof(entry_point)) != 0)
+            {
+                notify(__FUNCTION__ ": failed to write pOriginalNewProc nya");
+                patch_failed = true;
+                return;
+            }
         }
         else
         {
@@ -217,7 +237,15 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
     }
 }
 
-static void patchGetAppInfoSfo(patch_frame_context* frame, const dynlib_info* obj, const pid_t pid)
+/**
+ * Finds the call to getAppInfoFromDB (from the cache or by pattern) and backs up
+ * its original bytes. Returns 0 if it can't be found, or if it already calls
+ * into eh_frame: then SceShellCore was hooked by an earlier load in this boot,
+ * nothing is written (not even the backup, which would store the hook as the
+ * original) and g_shellcore_needs_reboot is set. Keeps its old name: FUNC_N(0)
+ * is part of the cache file name. The hook itself is hookGetAppInfoSfo().
+ **/
+static uintptr_t patchGetAppInfoSfo(const patch_frame_context* frame, const dynlib_info* obj, const pid_t pid, bool* out_is_new_fw_ps5)
 {
     const uintptr_t mapbase = obj->obj.mapbase;
     const size_t mapsize = obj->obj.mapsize;
@@ -255,7 +283,7 @@ static void patchGetAppInfoSfo(patch_frame_context* frame, const dynlib_info* ob
         gen_backup_path(FUNC_N(0), patten, patten_offset, patch_buf, _countof_1(patch_buf));
 
         const bool is_ptr = false;
-        if (restore_cached_backup(pid, mapbase, patch_buf, &sfo_backup, sizeof(sfo_backup), sizeof(sfo_backup.bytes), &call_to_getappinfo, is_ptr) == 1)
+        if (restore_cached_backup(pid, mapbase, mapsize, patch_buf, &sfo_backup, sizeof(sfo_backup), sizeof(sfo_backup.bytes), &call_to_getappinfo, is_ptr) == 1)
         {
             debugf("call_to_getappinfo cached %lx\n", call_to_getappinfo);
         }
@@ -273,64 +301,111 @@ static void patchGetAppInfoSfo(patch_frame_context* frame, const dynlib_info* ob
 
     printf("call_to_getappinfo: %lx is_new_fw_ps5 %d\n", call_to_getappinfo, is_new_fw_ps5);
 
-    if (call_to_getappinfo)
-    {
-        if (file_exists(patch_buf) == FAILED)
-        {
-            debugf("cache file not exist %s\n", patch_buf);
-            userland_copyout(pid, call_to_getappinfo, sfo_backup.bytes, sizeof(sfo_backup.bytes));
-            sfo_backup.addr = call_to_getappinfo - mapbase;
-            write_backup_to_disk(patch_buf, &sfo_backup, sizeof(sfo_backup));
-        }
-        const uintptr_t original_func = pid_read_call(pid, call_to_getappinfo);
-        pid_write_call(pid, frame->frame_base + __export_GetAppInfoHook_offset, original_func, true);
-        const uintptr_t export_offset = frame->frame_base + (is_new_fw_ps5 ? __export_PS5_GetAppInfoHook2_offset : __export_PS5_GetAppInfoHook_offset);
-        pid_write_call(pid, call_to_getappinfo, export_offset, false);
-        // no need to modify frame
-    }
-    else
+    if (!call_to_getappinfo)
     {
         notify("failed to find getAppInfoFromDB, patching of runtime sfo will not be possible.");
         patch_failed = true;
+        return 0;
     }
+    const uintptr_t target = pid_read_call(pid, call_to_getappinfo);
+    const uintptr_t frame_end = frame->frame_base + frame->frame_consumed + frame->frame_size;
+    if (target >= frame->frame_base && target < frame_end)
+    {
+        notify("getAppInfoFromDB already hooked (0x%lx in eh_frame): SceShellCore was patched earlier in this boot, reboot needed.", target);
+        g_shellcore_needs_reboot = true;
+        patch_failed = true;
+        return 0;
+    }
+    if (patch_buf[0] && file_exists(patch_buf) == FAILED)
+    {
+        debugf("cache file not exist %s\n", patch_buf);
+        if (userland_copyout(pid, call_to_getappinfo, sfo_backup.bytes, sizeof(sfo_backup.bytes)) == 0)
+        {
+            sfo_backup.addr = call_to_getappinfo - mapbase;
+            write_backup_to_disk(patch_buf, &sfo_backup, sizeof(sfo_backup));
+        }
+        else
+        {
+            debugf("failed to read original call_to_getappinfo bytes, skipping backup\n");
+        }
+    }
+    *out_is_new_fw_ps5 = is_new_fw_ps5;
+    return call_to_getappinfo;
+}
+
+static void hookGetAppInfoSfo(patch_frame_context* frame, const pid_t pid, const uintptr_t call_to_getappinfo, const bool is_new_fw_ps5)
+{
+    const uintptr_t original_func = pid_read_call(pid, call_to_getappinfo);
+    const uintptr_t frame_end = frame->frame_base + frame->frame_consumed + frame->frame_size;
+    if (!frame->frame_base || !original_func || (original_func >= frame->frame_base && original_func < frame_end))
+    {
+        notify("invalid original getAppInfoFromDB target 0x%lx, aborting hook.", original_func);
+        patch_failed = true;
+        return;
+    }
+    const uintptr_t export_offset = frame->frame_base + (is_new_fw_ps5 ? __export_PS5_GetAppInfoHook2_offset : __export_PS5_GetAppInfoHook_offset);
+    if (pid_write_call(pid, frame->frame_base + __export_GetAppInfoHook_offset, original_func, true) != 0 ||
+        pid_write_call(pid, call_to_getappinfo, export_offset, false) != 0)
+    {
+        notify("failed to write getAppInfoFromDB hook.");
+        patch_failed = true;
+        return;
+    }
+    // no need to modify frame
 }
 
 void patchShellcore(const pid_t pid)
 {
     debugf("shellcore pid %d\n", pid);
-    func_ret(kill(pid, SIGSTOP));
-    uintptr_t start = 0;
-    uint64_t start_size = 0;
-    dynlib_obj_t temp_obj;
-    const int r = kernel_dynlib_obj(pid, 0, &temp_obj);
-    start = temp_obj.mapbase;
-    start_size = temp_obj.mapsize;
-
+    patch_failed = false;
+    g_shellcore_patched = false;
+    g_shellcore_needs_reboot = false;
+    int stop_r = 0;
+    func_ret(stop_r = kill(pid, SIGSTOP));
+    if (stop_r != 0)
     {
-        int prot = 0;
-        func_ret(prot = kernel_get_vmem_protection(pid, start, start_size));
-        debugf("before prot %d\n", prot);
-        func_ret(kernel_mprotect(pid, start, start_size, PROT_READ | PROT_EXEC | PROT_WRITE));
-        func_ret(prot = kernel_get_vmem_protection(pid, start, start_size));
-        debugf("after prot %d\n", prot);
+        return;
     }
+    dynlib_obj_t temp_obj = {};
+    const int r = kernel_dynlib_obj(pid, 0, &temp_obj);
+    const uintptr_t start = temp_obj.mapbase;
+    const uint64_t start_size = temp_obj.mapsize;
 
     debugf("ret %d start %lx size %ld bytes\n", r, start, start_size);
     const bool shellcore_okay = r == 0 && start && start_size;
+    bool mprot_okay = false;
     if (shellcore_okay)
     {
+        int prot = 0;
+        int mprot_r = 0;
+        func_ret(prot = kernel_get_vmem_protection(pid, start, start_size));
+        debugf("before prot %d\n", prot);
+        func_ret(mprot_r = kernel_mprotect(pid, start, start_size, PROT_READ | PROT_EXEC | PROT_WRITE));
+        func_ret(prot = kernel_get_vmem_protection(pid, start, start_size));
+        debugf("after prot %d\n", prot);
+        mprot_okay = mprot_r == 0;
+    }
+
+    if (shellcore_okay && mprot_okay)
+    {
         dynlib_info obj = {.obj = temp_obj};
-        dump_dynlib_obj(&obj.obj);
         const uintptr_t fb = obj.obj.eh_frame;
         const uintptr_t fs = obj.obj.eh_frame_size;
         patch_frame_context f = {.frame_base = fb, .frame_start = fb, .frame_size = fs};
-        patchOnNewProcess(&f, &obj, pid);
+        // first, before any hook is written: a call that already jumps into
+        // eh_frame means an earlier load hooked SceShellCore in this boot
+        bool is_new_fw_ps5 = false;
+        const uintptr_t call_to_getappinfo = patchGetAppInfoSfo(&f, &obj, pid, &is_new_fw_ps5);
+        if (!patch_failed)
+        {
+            patchOnNewProcess(&f, &obj, pid);
+        }
         // v1.6.1: the GetAppInfo hook lives in the shellcode patchOnNewProcess writes; without it the call would jump into eh_frame
         if (!patch_failed)
         {
-            patchGetAppInfoSfo(&f, &obj, pid);
+            hookGetAppInfoSfo(&f, pid, call_to_getappinfo, is_new_fw_ps5);
         }
     }
-    g_shellcore_patched = shellcore_okay && !patch_failed;
+    g_shellcore_patched = shellcore_okay && mprot_okay && !patch_failed;
     func_ret(kill(pid, SIGCONT));
 }

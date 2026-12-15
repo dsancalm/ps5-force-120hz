@@ -34,7 +34,7 @@ body:
     attributes:
       label: "ELF version tested / Versión del ELF probada"
       description: "Release tag, and which ELF: 120hz-force.elf or 120hz-force-debug.elf. / Tag de la release, y qué ELF: 120hz-force.elf o 120hz-force-debug.elf."
-      placeholder: "v1.6.7"
+      placeholder: "v1.6.8"
     validations:
       required: true
   - type: dropdown

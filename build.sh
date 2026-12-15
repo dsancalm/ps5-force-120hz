@@ -8,13 +8,14 @@
 #   - keystone + zydis installed so host/shellcode_gen.cpp can link -lkeystone -lZydis
 #
 # The build is reproduced automatically by .github/workflows/build.yml.
-set -e
+set -euo pipefail
 
 : "${PS5_PAYLOAD_SDK:?set PS5_PAYLOAD_SDK to your ps5-payload-sdk install}"
 : "${PS4_PAYLOAD_SDK:?set PS4_PAYLOAD_SDK (needed by the shellcode generator)}"
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$here"
+jobs="$(getconf _NPROCESSORS_ONLN 2>/dev/null || nproc 2>/dev/null || echo 1)"
 
 echo ">> generating shellcode"
 bash host/shellcode_build.sh
@@ -22,12 +23,12 @@ bash host/shellcode_build.sh
 echo ">> building PS5 payload (release)"
 b="$here/build_ps5"
 "$PS5_PAYLOAD_SDK/bin/prospero-cmake" -B "$b" -DCMAKE_VERBOSE_MAKEFILE=OFF --fresh
-"$PS5_PAYLOAD_SDK/bin/prospero-cmake" --build "$b" -j "$(nproc)"
+"$PS5_PAYLOAD_SDK/bin/prospero-cmake" --build "$b" -j "$jobs"
 
 echo ">> building PS5 payload (debug)"
 bd="$here/build_ps5_debug"
 "$PS5_PAYLOAD_SDK/bin/prospero-cmake" -B "$bd" -DFORCE120HZ_DEBUG=ON -DCMAKE_VERBOSE_MAKEFILE=OFF --fresh
-"$PS5_PAYLOAD_SDK/bin/prospero-cmake" --build "$bd" -j "$(nproc)"
+"$PS5_PAYLOAD_SDK/bin/prospero-cmake" --build "$bd" -j "$jobs"
 
 echo ">> done:"
 echo "   $b/120hz-force/120hz-force.elf"

@@ -16,7 +16,6 @@
 #include "../shared/dynlib.h"
 #include "../shared/debug.h"
 #include "../shared/server_data.h"
-#include "../shared/app_metadata.h"
 #include "../shared/app_info.h"
 #include "../shared/ps4_title.h"
 #include "../shared/macro.h"
@@ -70,10 +69,12 @@ static bool is_forbidden_app(const uint32_t name)
         case sid("SecureWebProcess.self"):    // ps4
         case sid("SecureUIProcess.sel"):      // ps4
         case sid("SecureUIProcess.self"):     // ps4
-        // ours, oops!
+        // ours, oops! (the launcher always sets its process name to "120hz-force.elf", even in debug)
         case sid("patch.elf"):
         case sid("patch-server.elf"):
-        case sid(PAYLOAD_NAME):
+        case sid("120hz-force.elf"):
+        case sid("120hz-force-debug.elf"):
+        case sid("ps5120hz.elf"):
         {
             printf("forbidden title '#%08x\n", name);
             return true;
@@ -104,8 +105,13 @@ struct dynlib_list
 struct hfr_game
 {
     char title_id[sizeof(app_info::title_id)];
+    bool has_title_id;
+    uint32_t vo_handle;
+    uintptr_t codebase;
     uintptr_t on_addr;
     bool on;
+    // modules already scanned for sceVideoOut imports (handle -> mapbase)
+    std::unordered_map<uint32_t, uintptr_t> hooked_modules;
 };
 static std::unordered_map<pid_t, hfr_game> g_hfr_games;
 // v1.6.4: pids of games that closed with 120Hz on, for watch_120hz_games() to
@@ -120,7 +126,7 @@ static void hfr_game_closed(const pid_t pid)
     {
         return;
     }
-    if (it->second.on)
+    if (it->second.has_title_id && it->second.on)
     {
         g_hfr_closed.push_back(pid);
     }
@@ -128,38 +134,96 @@ static void hfr_game_closed(const pid_t pid)
 }
 
 /**
- * v1.6.1: the 120Hz hook goes into each process once, marked with "#hfr" in that
- * pid's registry entry (it was one flag for every process). A failed try is not
- * marked, so the next module load of that process tries again.
+ * Installs the 120Hz VideoOut shellcode into pid once (when libSceVideoOut.sprx
+ * is present) and relocates sceVideoOut imports in any module not yet scanned
+ * (including PRXs loaded after libSceVideoOut.sprx). A failed shellcode upload
+ * is not recorded, so the next module load tries again.
  **/
-static void do_120hz_patch(const pid_t pid, dynlib_list& info_list, patch_120hz::patch_120hz_context& hfr)
+static void do_120hz_patch(const pid_t pid, dynlib_list& info_list, patch_120hz::patch_120hz_context& hfr, const uint32_t* modules, const ssize_t module_count)
 {
     constexpr auto hfr_h = sid("#hfr");
-    if (g_patch_registry.is_patched(pid, 1, hfr_h))
+    auto it = g_hfr_games.find(pid);
+    if (it == g_hfr_games.end() || !g_patch_registry.is_patched(pid, 1, hfr_h))
     {
-        return;
-    }
-    constexpr auto videoOut_h = sid("libSceVideoOut.sprx");
-    const uint32_t videoOut_m = g_patch_registry.find_module(pid, videoOut_h);
-    if (videoOut_m)
-    {
-        kernel_dynlib_info2(pid, videoOut_m, &info_list.videoout);
+        constexpr auto videoOut_h = sid("libSceVideoOut.sprx");
+        const uint32_t videoOut_m = g_patch_registry.find_module(pid, videoOut_h);
+        if (!videoOut_m || kernel_dynlib_info2(pid, videoOut_m, &info_list.videoout) != 0)
+        {
+            return;
+        }
         hfr.m_videoout = &info_list.videoout;
         hfr.m_vo_handle = (uint32_t)hfr.m_videoout->obj.handle;
-        if (hfr.run_120hz_videoout_patch())
+        if (!hfr.install_videoout_shellcode())
         {
-            g_patch_registry.mark_patched(pid, 1, hfr_h);
-            // v1.6.4: without its title id a later process with this pid can't be
-            // told apart, so that game gets no close notice
-            app_info inf = {};
-            if (sceKernelGetAppInfo(pid, &inf) == 0)
-            {
-                hfr_game game = {};
-                memcpy(game.title_id, inf.title_id, sizeof(game.title_id));
-                game.on_addr = hfr.codebase + patch_120hz::__export_g_120hz_on_offset;
-                g_hfr_games[pid] = game;
-            }
+            return;
         }
+        g_patch_registry.mark_patched(pid, 1, hfr_h);
+        hfr_game game = {};
+        app_info inf = {};
+        // v1.6.4: without its title id a later process with this pid can't be
+        // told apart, so that game gets no close notice (we still track hooked_modules)
+        if (sceKernelGetAppInfo(pid, &inf) == 0)
+        {
+            memcpy(game.title_id, inf.title_id, sizeof(game.title_id));
+            game.has_title_id = true;
+        }
+        game.vo_handle = hfr.m_vo_handle;
+        game.codebase = hfr.codebase;
+        game.on_addr = hfr.codebase + patch_120hz::g_120hz_on_offset;
+        it = g_hfr_games.insert_or_assign(pid, std::move(game)).first;
+    }
+
+    hfr_game& game = it->second;
+    hfr.m_vo_handle = game.vo_handle;
+    hfr.codebase = game.codebase;
+
+    bool resolved = false;
+    uintptr_t open_addr = 0;
+    uintptr_t regbuf_addr = 0;
+    bool notified_start = false;
+    for (ssize_t i = 0; i < module_count; i++)
+    {
+        const uint32_t module_handle = modules[i];
+        if (module_handle == game.vo_handle)
+        {
+            continue;
+        }
+        dynlib_info info = {};
+        if (kernel_dynlib_info2(pid, module_handle, &info) != 0)
+        {
+            continue;
+        }
+        const auto prev = game.hooked_modules.find(module_handle);
+        if (prev != game.hooked_modules.end() && prev->second == info.obj.mapbase)
+        {
+            continue;
+        }
+        if (!resolved)
+        {
+            open_addr = kernel_dynlib_dlsym(pid, game.vo_handle, "sceVideoOutOpen");
+            regbuf_addr = kernel_dynlib_dlsym(pid, game.vo_handle, "sceVideoOutRegisterBuffers");
+            resolved = true;
+            if (!open_addr)
+            {
+                printf("can't find symbol sceVideoOutOpen with handle 0x%08x\n", game.vo_handle);
+            }
+            if (!regbuf_addr)
+            {
+                printf("can't find symbol sceVideoOutRegisterBuffers with handle 0x%08x\n", game.vo_handle);
+            }
+            if (!open_addr && !regbuf_addr)
+            {
+                break;
+            }
+            notify(__FUNCSIG__ ": searching for functions, this will take sometime...");
+            notified_start = true;
+        }
+        hfr.apply_videoout_hooks_for_module(info, open_addr, regbuf_addr);
+        game.hooked_modules[module_handle] = info.obj.mapbase;
+    }
+    if (notified_start)
+    {
+        notify(__FUNCSIG__ ": finalize");
     }
 }
 #endif
@@ -230,7 +294,7 @@ static void run_prx_load_patch(const client_data& read_client)
         }
 #if defined(__PROSPERO__)
         // v1.6.1: after marking this round's modules, so a libSceVideoOut loaded last is found now
-        do_120hz_patch(read_client.clientPid, info_list, hfr);
+        do_120hz_patch(read_client.clientPid, info_list, hfr, modules, module_count);
 #endif
     }
 }
@@ -261,6 +325,31 @@ static bool has_libkernel_sys(const pid_t pid)
     return h == 0;
 }
 
+static void resume_or_kill_pid(const pid_t pid, const char* context)
+{
+    int r = 0;
+    perror_on_non_zero(r = kill(pid, SIGCONT), r);
+    if (r && proc_gone(pid))
+    {
+        evlog("%s pid %d: exited before SIGCONT", context, pid);
+        return;
+    }
+    if (r)
+    {
+        notify(
+            "failed to send sigcont to pid %d\n"
+            "trying one more time.",
+            pid);
+        perror_on_non_zero(r = kill(pid, SIGCONT), r);
+        if (r && !proc_gone(pid))
+        {
+            notify("somehow failed to sigcont pid %d again, killing it now!\n", pid);
+            notify_release(L10N("El juego no se pudo reanudar y se ha cerrado.", "The game could not be resumed and was closed."));
+            perror_on_non_zero(r = kill(pid, SIGKILL), r);
+        }
+    }
+}
+
 void run_elf_user_patch(client_data& read_client)
 {
     std::lock_guard<std::mutex> lock(g_prx_load_patch_mtx);
@@ -270,7 +359,6 @@ void run_elf_user_patch(client_data& read_client)
     const int r = kernel_dynlib_info2(read_client.clientPid, 0, &info);
     if (r == 0 && sceKernelGetAppInfo(read_client.clientPid, &appinfo) == 0)
     {
-        // dump_dynlib_obj(&info.obj);
         read_client.appid = appinfo.app_id;
         printf("%d %s %s %s\n", read_client.clientPid, info.name, appinfo.title_id, info.path);
 
@@ -298,6 +386,20 @@ void run_elf_user_patch(client_data& read_client)
         }
         else if (!is_forbidden_app(name_hash))
         {
+            // Keep the process stopped across both the module-load hook and the
+            // initial PRX scan; if it was already stopped by the system, leave it
+            // stopped instead of sending SIGCONT.
+            const bool already_stopped = proc_is_stopped(read_client.clientPid) == 1;
+            bool we_stopped = false;
+            if (!already_stopped)
+            {
+                if (kill(read_client.clientPid, SIGSTOP) != 0)
+                {
+                    evlog("newproc pid %d: SIGSTOP failed (errno %d)", read_client.clientPid, errno);
+                    return;
+                }
+                we_stopped = true;
+            }
             if (enable_prx_patch)
             {
                 patch_frame_context libkernel_eh_frame_patch = {};
@@ -305,18 +407,18 @@ void run_elf_user_patch(client_data& read_client)
                 {
                     libkernel_eh_frame_patch.frame_start = libkernel_eh_frame_patch.frame_info.obj.eh_frame;
                     libkernel_eh_frame_patch.frame_size = libkernel_eh_frame_patch.frame_info.obj.eh_frame_size;
-                    func_ret(kill(read_client.clientPid, SIGSTOP));
                     patch_prx_load_for_signal(libkernel_eh_frame_patch, read_client);
-                    func_ret(kill(read_client.clientPid, SIGCONT));
                 }
             }
-            metadata_buf meta = {};
-            const int mr = get_app_metadata(read_client.clientPid, &meta);
             const char* mod_base = basename(info.path);
-            if (mr == 0 && mod_base && *mod_base)
+            if (mod_base && *mod_base)
             {
                 // ps5-force-120hz: no XML game patches here, only the 120Hz video-out patch.
                 run_prx_load_patch(read_client);
+            }
+            if (we_stopped)
+            {
+                resume_or_kill_pid(read_client.clientPid, "newproc");
             }
         }
     }
@@ -397,28 +499,7 @@ void run_patch(int signo, pid_t pid)
     }
     // ack while it is still stopped: every module loaded up to req is patched now
     const int ack_r = userland_copyin(pid, &hs.req, hs_addr + offsetof(hook_handshake, ack), sizeof(hs.req));
-    int r = 0;
-    perror_on_non_zero(r = kill(pid, SIGCONT), r);
-    if (r && proc_gone(pid))
-    {
-        evlog("handshake pid %d: exited before SIGCONT", pid);
-        return;
-    }
-    if (r)
-    {
-        notify(
-            "failed to send sigcont to pid %d\n"
-            "trying one more time.",
-            pid);
-        perror_on_non_zero(r = kill(pid, SIGCONT), r);
-        if (r)
-        {
-            notify("somehow failed to sigcont pid %d again, killing it now!\n", pid);
-            notify_release(L10N("El juego no se pudo reanudar y se ha cerrado.", "The game could not be resumed and was closed."));
-            perror_on_non_zero(r = kill(pid, SIGKILL), r);
-            // perror_on_non_zero(r = kill(pid, SIGTERM), r);
-        }
-    }
+    resume_or_kill_pid(pid, "handshake");
     // log after SIGCONT, so the file write doesn't keep the game stopped
     evlog("handshake pid %d %s: req %u answered (ack write %d)", pid, got_info ? appinfo.title_id : "?", hs.req, ack_r);
 }
@@ -442,9 +523,9 @@ void watch_120hz_games(void)
             const pid_t pid = it->first;
             hfr_game& game = it->second;
             app_info inf = {};
-            const bool got_info = sceKernelGetAppInfo(pid, &inf) == 0;
+            const bool got_info = game.has_title_id && sceKernelGetAppInfo(pid, &inf) == 0;
             // another title with the same pid means our game is gone too
-            if (proc_gone(pid) || (got_info && memcmp(inf.title_id, game.title_id, sizeof(game.title_id)) != 0))
+            if (proc_gone(pid) || (got_info && strncmp(inf.title_id, game.title_id, sizeof(game.title_id)) != 0))
             {
                 ++it;  // hfr_game_closed erases pid's entry
                 hfr_game_closed(pid);
@@ -452,7 +533,7 @@ void watch_120hz_games(void)
             }
             uint8_t on = 0;
             // only read it while the pid is known to be our game, and not while it is stopped
-            if (!game.on && got_info && proc_is_stopped(pid) == 0 && userland_copyout(pid, game.on_addr, &on, sizeof(on)) == 0 && on)
+            if (game.has_title_id && !game.on && got_info && proc_is_stopped(pid) == 0 && userland_copyout(pid, game.on_addr, &on, sizeof(on)) == 0 && on)
             {
                 game.on = true;
             }

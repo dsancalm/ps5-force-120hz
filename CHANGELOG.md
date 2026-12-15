@@ -11,6 +11,22 @@ one it will be published under, for the version in progress).
 
 ## Español
 
+### v1.6.8 — sin publicar
+- Commits: `f73faa7` (bugs con riesgo de cuelgue, comprobaciones y cadenas de
+  formato), `51b5728` (recorrido de procesos unificado, detección *fail-closed*,
+  servidor en loopback, `sigqueue`), `ea16f7f` (caché de offsets, escaneo de
+  patrones, shellcode y PRX cargados tarde), `498aaf4` (código muerto, build y
+  CI, tests y documentación), `2fec2f1` (SHA de `upload-artifact`), `50a5e64`
+  (reiniciar es obligatorio: avisos del lanzador y de `patch.elf`), `15caada`
+  (documentación del reinicio) y otro con estas notas.
+- Reiniciar la PS5 es obligatorio para actualizar o recargar: la caché de
+  offsets cambia de nombre y el parche de `SceShellCore` anterior sigue ahí. El
+  lanzador avisa si ve su propio servidor; si no, `patch.elf` ve el hook en
+  GetAppInfo, no escribe nada y avisa.
+- `patch-server.elf` escucha solo en `127.0.0.1`, para el juego durante todo
+  el parche inicial y también parchea los PRX cargados más tarde.
+- Sin probar en una PS5.
+
 ### v1.6.7 — 9 dic
 - Commits: `2a114cd` (formulario de *issue*
   `.github/ISSUE_TEMPLATE/compatibility-report.yml`, enlazado desde la tabla de
@@ -161,6 +177,21 @@ one it will be published under, for the version in progress).
 ---
 
 ## English
+
+### v1.6.8 — unreleased
+- Commits: `f73faa7` (crash-risk bugs, checks and format strings), `51b5728`
+  (unified process listing, fail-closed detection, loopback server,
+  `sigqueue`), `ea16f7f` (offset cache, pattern scan, shellcode and late PRX
+  loads), `498aaf4` (dead code, build and CI, tests and docs), `2fec2f1`
+  (`upload-artifact` SHA), `50a5e64` (reboot is mandatory: launcher and
+  `patch.elf` notices), `15caada` (reboot docs) and another with these notes.
+- Rebooting the PS5 is mandatory to update or reload: the offset cache changes
+  its file names and the earlier `SceShellCore` patch stays. The launcher
+  warns if it sees its own server; otherwise `patch.elf` sees the GetAppInfo
+  hook, writes nothing and warns.
+- `patch-server.elf` listens only on `127.0.0.1`, keeps the game stopped
+  during the whole initial patch and also patches PRX modules loaded later.
+- Untested on a PS5.
 
 ### v1.6.7 — Dec 9
 - Commits: `2a114cd` (issue form

@@ -16,7 +16,6 @@
 #include "../shared/dynlib.h"
 #include "../shared/debug.h"
 #include "../shared/server_data.h"
-#include "../shared/app_metadata.h"
 #include "../shared/app_info.h"
 #include "../shared/macro.h"
 #include "../shared/memory.h"
@@ -41,14 +40,24 @@
 
 pid_t g_pid = 0;
 
-void setup_server_thread(void);
-void setup_main_thread(void);
+bool init_main_signals(void);
+bool setup_server_thread(void);
+void run_main_thread(void);
 [[noreturn]] void exit_when_idle(void);
 
 static int run_main(void)
 {
-    setup_server_thread();
-    setup_main_thread();
+    // subscribe to SIGTERM/SIGUSR2 before the server thread can start patching
+    if (!init_main_signals())
+    {
+        evlog("server: failed to initialize signal queue, exiting");
+        return 1;
+    }
+    if (!setup_server_thread())
+    {
+        return 1;
+    }
+    run_main_thread();
     notify(__FUNCSIG__ ": finalize\n");
     exit_when_idle();
 }
@@ -66,7 +75,11 @@ int main(void)
         "server (%s) start\n"
         "Built: " DATE_TIME "\n",
         ELF_NAME);
-    kill_last_pid(ELF_NAME);
+    if (!kill_last_marked_pid(ELF_NAME, OWN_SERVER_MARK, OLD_OWN_SERVER_MARK))
+    {
+        evlog(PAYLOAD_NAME " server (" ELF_NAME "): foreign or unreadable " ELF_NAME " running, exiting");
+        return 0;
+    }
     g_pid = getpid();
     printf("[" PAYLOAD_NAME "] this elf pid %d\n", g_pid);
     evlog(PAYLOAD_NAME " server (" ELF_NAME ") start, pid %d, built " DATE_TIME, g_pid);

@@ -5,6 +5,7 @@
 
 extern "C"
 {
+#define NOTIFY_NO_UI_PERROR
 #include "../../shared/notify.c"
 int shellcode_lang();  // a value stub in the prelude, written by patch-server
 int sceVideoOutOpen(const uint32_t param_1, const uint32_t param_2, const uint32_t param_3, const void* param_4);
@@ -84,7 +85,7 @@ int __export_sceVideoOutRegisterBuffers_hook(const uint32_t param_1, const uint3
 {
     if (print_debug_notify)
     {
-        notify(FILE_FUNC_LINE);
+        notify_static(FILE_FUNC_LINE);
     }
     // try again once the game registers its buffers. The release build tells the
     // user once if 120Hz is still off and the system said this output cannot do

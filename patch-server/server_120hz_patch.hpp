@@ -20,7 +20,6 @@
 #include "../shared/dynlib.h"
 #include "../shared/debug.h"
 #include "../shared/server_data.h"
-#include "../shared/app_metadata.h"
 #include "../shared/app_info.h"
 #include "../shared/macro.h"
 #include "../shared/memory.h"
@@ -44,7 +43,8 @@
 
 namespace patch_120hz
 {
-#include "videoout_120hz.h"
+extern const uintptr_t g_120hz_on_offset;
+
 struct patch_120hz_context
 {
     int m_pid;
@@ -52,9 +52,9 @@ struct patch_120hz_context
     uint32_t m_vo_handle;
     uintptr_t codebase;
 
-    void apply_videoout_hooks();
+    void apply_videoout_hooks_for_module(const dynlib_info& scan_mod, uintptr_t open_addr, uintptr_t regbuf_addr) const;
     bool upload_symbols();
-    bool run_120hz_videoout_patch();
+    bool install_videoout_shellcode();
 };
 }  // namespace patch_120hz
 

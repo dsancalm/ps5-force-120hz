@@ -100,7 +100,7 @@ static void test_own_server_mark(void)
     EXPECT(strcmp(OLD_OWN_SERVER_MARK, "ps5120hz-srv") == 0,
            "the old mark is the one v1.4 to v1.6.2 shipped: changing it makes their servers look like ps-patch-system's");
     EXPECT(pps_is_own_server_mark("ps5120hz-srv", n),
-           "a server of v1.4 to v1.6.2 is ours, so updating needs no reboot");
+           "a server of v1.4 to v1.6.2 is ours, so the user is asked to reboot instead of told about ps-patch-system");
     EXPECT(!pps_is_own_server_mark("patch-server.elf", n),
            "the main thread name, which ps-patch-system's server has too, is not our mark");
     EXPECT(!pps_is_own_server_mark("", n), "a thread without a name is not our mark");

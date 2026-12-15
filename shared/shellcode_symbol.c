@@ -20,6 +20,7 @@ int write_syms_(const int pid, uint8_t* code_copy, const struct sym_entry* symli
         else
         {
             notify_(NOTIFY_DEBUG_DISPLAY && e->exp,
+                    e->exp,
                     "failed to resolve %s\n"
                     "aborting %s patch!\n",
                     e->name,

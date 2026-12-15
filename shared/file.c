@@ -1,3 +1,4 @@
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -25,10 +26,18 @@ int file_exists(const char* path)
 
 int mkdirs(const char* dir)
 {
+    if (!dir)
+    {
+        return FAILED;
+    }
     char path[MAX_PATH + 1] = {0};
     snprintf(path, _countof_1(path), "%s", dir);
 
     char* ptr = strrchr(path, '/');
+    if (!ptr || ptr == path)
+    {
+        return SUCCESS;
+    }
     *ptr = 0;
     ptr = path;
     ptr++;
@@ -44,14 +53,11 @@ int mkdirs(const char* dir)
 
         if (file_exists(path) == FAILED)
         {
-            if (mkdir(path, 0777) < 0)
+            if (mkdir(path, 0777) < 0 && errno != EEXIST)
             {
                 return FAILED;
             }
-            else
-            {
-                chmod(path, 0777);
-            }
+            chmod(path, 0777);
         }
 
         *ptr++ = last;
@@ -62,11 +68,6 @@ int mkdirs(const char* dir)
     }
 
     return SUCCESS;
-}
-
-void touch_file(const char* path)
-{
-    close(open(path, O_CREAT | O_CLOEXEC, 0644));
 }
 
 int write_file(const char* file_path, const void* data, const size_t size)

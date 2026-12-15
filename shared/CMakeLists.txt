@@ -4,7 +4,7 @@ project(${PROJECT_NAME})
 
 include(c-standard)
 
-file(GLOB SOURCES "*.c" "*.cpp")
+file(GLOB SOURCES CONFIGURE_DEPENDS "*.c" "*.cpp")
 
 add_library(${PROJECT_NAME} STATIC ${SOURCES})
 

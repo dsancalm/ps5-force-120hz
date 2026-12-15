@@ -1,5 +1,6 @@
 #include <errno.h>
 #include <signal.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdbool.h>
@@ -9,13 +10,9 @@
 #include <sys/sysctl.h>
 #include <sys/user.h>
 #include <sys/syscall.h>
-#include <sys/mman.h>
 
 #include "macro.h"
-#include "stringid.h"
-
 #include "notify.h"
-
 #include "proc.h"
 
 int sys_thr_get_name(const int pid, char buf[PROC_BUFF_N])
@@ -25,50 +22,148 @@ int sys_thr_get_name(const int pid, char buf[PROC_BUFF_N])
     return syscall(SYS_thr_get_name, pid, buf, PROC_BUFF_N);
 }
 
-pid_t findpid(const char* procname)
+static int proc_sysctl_foreach(int mib[4], proc_iter_cb_t cb, void* ctx)
+{
+    for (int attempt = 0; attempt < 3; attempt++)
+    {
+        size_t buf_size = 0;
+        if (sysctl(mib, 4, 0, &buf_size, 0, 0) != 0)
+        {
+            return -1;
+        }
+        if (buf_size == 0)
+        {
+            errno = EIO;
+            return -1;
+        }
+        const size_t alloc_size = buf_size * 2;
+        if (alloc_size < buf_size)
+        {
+            errno = ENOMEM;
+            return -1;
+        }
+        uint8_t* buf = (uint8_t*)malloc(alloc_size);
+        if (!buf)
+        {
+            return -1;
+        }
+        buf_size = alloc_size;
+        if (sysctl(mib, 4, buf, &buf_size, 0, 0) != 0)
+        {
+            const int err = errno;
+            free(buf);
+            if (err == ENOMEM)
+            {
+                continue;
+            }
+            errno = err;
+            return -1;
+        }
+        const uint8_t* const end = buf + buf_size;
+        for (const uint8_t* ptr = buf; ptr < end;)
+        {
+            if ((size_t)(end - ptr) < sizeof(struct kinfo_proc))
+            {
+                free(buf);
+                errno = EIO;
+                return -1;
+            }
+            const struct kinfo_proc* ki = (const struct kinfo_proc*)ptr;
+            if (ki->ki_structsize <= 0 || (size_t)ki->ki_structsize > (size_t)(end - ptr))
+            {
+                free(buf);
+                errno = EIO;
+                return -1;
+            }
+            if (!cb(ki, ctx))
+            {
+                break;
+            }
+            ptr += ki->ki_structsize;
+        }
+        free(buf);
+        return 0;
+    }
+    errno = ENOMEM;
+    return -1;
+}
+
+int proc_foreach(proc_iter_cb_t cb, void* ctx)
 {
     int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0};
-    pid_t mypid = getpid();
-    size_t buf_size;
-    pid_t pid = -1;
-    uint8_t* buf;
+    return proc_sysctl_foreach(mib, cb, ctx);
+}
 
-    if (sysctl(mib, _countof(mib), 0, &buf_size, 0, 0))
+int proc_foreach_thread(const pid_t pid, proc_iter_cb_t cb, void* ctx)
+{
+    int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID | KERN_PROC_INC_THREAD, pid};
+    return proc_sysctl_foreach(mib, cb, ctx);
+}
+
+struct thread_mark_ctx
+{
+    const char* mark1;
+    const char* mark2;
+    bool matched;
+};
+
+static bool check_thread_mark_cb(const struct kinfo_proc* ki, void* arg)
+{
+    struct thread_mark_ctx* c = (struct thread_mark_ctx*)arg;
+    if ((c->mark1 && strncmp(ki->ki_tdname, c->mark1, sizeof(ki->ki_tdname)) == 0) ||
+        (c->mark2 && strncmp(ki->ki_tdname, c->mark2, sizeof(ki->ki_tdname)) == 0))
     {
-        return -__LINE__;
+        c->matched = true;
+        return false;
     }
+    return true;
+}
 
-    if (!(buf = (uint8_t*)malloc(buf_size)))
+int proc_has_thread_mark(const pid_t pid, const char* mark1, const char* mark2)
+{
+    struct thread_mark_ctx c = {.mark1 = mark1, .mark2 = mark2, .matched = false};
+    if (proc_foreach_thread(pid, check_thread_mark_cb, &c) != 0)
     {
-        return -__LINE__;
+        return -1;
     }
+    return c.matched ? 1 : 0;
+}
 
-    if (sysctl(mib, _countof(mib), buf, &buf_size, 0, 0))
+struct findpid_ctx
+{
+    const char* procname;
+    pid_t mypid;
+    pid_t pid;
+};
+
+static bool findpid_cb(const struct kinfo_proc* ki, void* arg)
+{
+    struct findpid_ctx* c = (struct findpid_ctx*)arg;
+    if (ki->ki_pid != c->mypid &&
+        strncmp(ki->ki_comm, c->procname, sizeof(ki->ki_comm)) == 0 &&
+        (c->pid == -1 || ki->ki_pid < c->pid))
     {
-        free(buf);
-        return -__LINE__;
+        c->pid = ki->ki_pid;
     }
+    return true;
+}
 
-    const auto proc_sid = sid_len(procname, -1);
-    for (uint8_t* ptr = buf; ptr < (buf + buf_size);)
+pid_t findpid(const char* procname)
+{
+    struct findpid_ctx c = {.procname = procname, .mypid = getpid(), .pid = -1};
+    if (proc_foreach(findpid_cb, &c) != 0)
     {
-        struct kinfo_proc* ki = (struct kinfo_proc*)ptr;
-        const pid_t ki_pid = ki->ki_pid;
-        if (proc_sid == sid_len(ki->ki_comm, -1) && ki_pid != mypid && (pid == -1 || ki_pid < pid))
+        if (errno == ESRCH)
         {
-            pid = ki_pid;
+            errno = EIO;
         }
-        ptr = ptr + ki->ki_structsize;
+        return -2;
     }
-
-    free(buf);
-
-    if (pid == -1)
+    if (c.pid == -1)
     {
         errno = ESRCH;
     }
-
-    return pid;
+    return c.pid;
 }
 
 #if !defined(SSTOP)
@@ -79,30 +174,31 @@ pid_t findpid(const char* procname)
 #define PROC_P_WEXIT 0x02000
 #define PROC_P_STOPPED_SIG 0x20000
 
+struct stopped_ctx
+{
+    pid_t pid;
+    int result;
+};
+
+static bool proc_is_stopped_cb(const struct kinfo_proc* ki, void* arg)
+{
+    struct stopped_ctx* c = (struct stopped_ctx*)arg;
+    // SSTOP is also reported while a process exits (P_STOPPED_SINGLE)
+    // or sits in a debugger, count only a SIGSTOP of a live, untraced process
+    c->result = ki->ki_pid == c->pid && ki->ki_stat == SSTOP && (ki->ki_flag & PROC_P_STOPPED_SIG) &&
+                !(ki->ki_flag & (PROC_P_WEXIT | PROC_P_TRACED));
+    return false;
+}
+
 int proc_is_stopped(const pid_t pid)
 {
     int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, pid};
-    size_t buf_size = 0;
-    if (sysctl(mib, _countof(mib), 0, &buf_size, 0, 0) || buf_size < sizeof(struct kinfo_proc))
+    struct stopped_ctx c = {.pid = pid, .result = -1};
+    if (proc_sysctl_foreach(mib, proc_is_stopped_cb, &c) != 0)
     {
         return -1;
     }
-    uint8_t* buf = (uint8_t*)malloc(buf_size);
-    if (!buf)
-    {
-        return -1;
-    }
-    int r = -1;
-    if (sysctl(mib, _countof(mib), buf, &buf_size, 0, 0) == 0 && buf_size >= sizeof(struct kinfo_proc))
-    {
-        const struct kinfo_proc* ki = (const struct kinfo_proc*)buf;
-        // SSTOP is also reported while a process exits (P_STOPPED_SINGLE)
-        // or sits in a debugger, count only a SIGSTOP of a live, untraced process
-        r = ki->ki_pid == pid && ki->ki_stat == SSTOP && (ki->ki_flag & PROC_P_STOPPED_SIG) &&
-            !(ki->ki_flag & (PROC_P_WEXIT | PROC_P_TRACED));
-    }
-    free(buf);
-    return r;
+    return c.result;
 }
 
 bool proc_gone(const pid_t pid)
@@ -111,12 +207,11 @@ bool proc_gone(const pid_t pid)
 }
 
 /**
- * True once pid is no longer the lowest-pid procname, false if it still is
- * after max_ms.
+ * True once pid is gone, false if it still exists after max_ms.
  **/
-static bool wait_pid_exit(const char* procname, const pid_t pid, const int max_ms)
+static bool wait_pid_gone(const pid_t pid, const int max_ms)
 {
-    for (int waited = 0; findpid(procname) == pid; waited += 100)
+    for (int waited = 0; !proc_gone(pid); waited += 100)
     {
         if (waited >= max_ms)
         {
@@ -127,32 +222,91 @@ static bool wait_pid_exit(const char* procname, const pid_t pid, const int max_m
     return true;
 }
 
-void kill_last_pid(const char* procname)
+static bool stop_pid_gracefully(const pid_t pid, const char* procname)
 {
-    pid_t pid = 0;
-    while ((pid = findpid(procname)) > 0)
+    // v1.6.3: SIGTERM first, so a patch-server.elf finishes the patch in progress and exits clean
+    if (kill(pid, SIGTERM) != 0)
     {
-        // v1.6.3: SIGTERM first, so a patch-server.elf finishes the patch in progress and exits clean
-        if (kill(pid, SIGTERM))
+        if (errno == ESRCH)
         {
-            ui_perror("kill", "not enough permissions?");
-            return;
+            return true;
         }
-        printf("SIGTERM %d for %s\n", pid, procname);
-        if (wait_pid_exit(procname, pid, KILL_TERM_WAIT_MS))
+        ui_perror("kill", "not enough permissions?");
+        return false;
+    }
+    printf("SIGTERM %d for %s\n", pid, procname);
+    if (wait_pid_gone(pid, KILL_TERM_WAIT_MS))
+    {
+        return true;
+    }
+    if (kill(pid, SIGKILL) != 0)
+    {
+        if (errno == ESRCH)
         {
-            continue;
+            return true;
         }
-        if (kill(pid, SIGKILL))
+        ui_perror("kill", "not enough permissions?");
+        return false;
+    }
+    printf("%s pid %d still running after SIGTERM, killed\n", procname, pid);
+    if (!wait_pid_gone(pid, 10 * 1000))
+    {
+        printf("gave up waiting for pid %d to exit\n", pid);
+        return false;
+    }
+    return true;
+}
+
+struct kill_list_ctx
+{
+    const char* procname;
+    pid_t mypid;
+    pid_t pids[64];
+    size_t count;
+    bool overflow;
+};
+
+static bool collect_pids_cb(const struct kinfo_proc* ki, void* arg)
+{
+    struct kill_list_ctx* c = (struct kill_list_ctx*)arg;
+    if (ki->ki_pid != c->mypid &&
+        strncmp(ki->ki_comm, c->procname, sizeof(ki->ki_comm)) == 0)
+    {
+        if (c->count < _countof(c->pids))
         {
-            ui_perror("kill", "not enough permissions?");
-            return;
+            c->pids[c->count++] = ki->ki_pid;
         }
-        printf("%s pid %d still running after SIGTERM, killed\n", procname, pid);
-        if (!wait_pid_exit(procname, pid, 10 * 1000))
+        else
         {
-            printf("gave up waiting for pid %d to exit\n", pid);
-            return;
+            c->overflow = true;
         }
     }
+    return true;
+}
+
+bool kill_last_marked_pid(const char* procname, const char* mark1, const char* mark2)
+{
+    struct kill_list_ctx c = {.procname = procname, .mypid = getpid(), .count = 0, .overflow = false};
+    if (proc_foreach(collect_pids_cb, &c) != 0)
+    {
+        return false;
+    }
+    bool all_ours = !c.overflow;
+    for (size_t i = 0; i < c.count; i++)
+    {
+        const pid_t pid = c.pids[i];
+        const int mark = proc_has_thread_mark(pid, mark1, mark2);
+        if (mark == 1)
+        {
+            if (!stop_pid_gracefully(pid, procname))
+            {
+                all_ours = false;
+            }
+        }
+        else if (mark == 0 || !proc_gone(pid))
+        {
+            all_ours = false;
+        }
+    }
+    return all_ours;
 }

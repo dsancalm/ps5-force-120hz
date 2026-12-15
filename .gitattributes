@@ -1,3 +1,2 @@
-patch-server/usermode_prx_load.h linguist-generated
-patch-server/videoout_120hz.h linguist-generated
-patch/shellcore_onNewProcess.h linguist-generated
+* text=auto eol=lf
+host/generated/** linguist-generated
