@@ -157,6 +157,14 @@ investigación de la v1.6; aquí no está ese código para comprobarlo):
     sin comprobar que `patch-server.elf` siga vivo (el lanzador sí comprueba el
     retorno de `elfldr_spawn` y `patch-server` comprueba la marca antes de
     reemplazar otra instancia).
+- Hallazgos bajos que se dejaron así en la verificación de la v1.6.8:
+  - si `patch.elf` pide reiniciar, el lanzador no se entera (no espera su
+    resultado) y deja su `patch-server` y el vigilante en marcha hasta que se
+    reinicie;
+  - `patch.elf` pone `SceShellCore` en RWX (`kernel_mprotect`) antes de mirar si
+    ya estaba parcheado; no cambia su contenido;
+  - `patch-server` ya no manda SIGCONT a un juego nuevo que llega parado por el
+    sistema (antes siempre lo hacía), sin probar en una PS5.
 
 ## Versiones y releases
 

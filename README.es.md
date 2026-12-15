@@ -317,7 +317,7 @@ Ver [CHANGELOG.md](CHANGELOG.md) y las [releases](https://github.com/dsancalm/ps
 - [John Törnblom](https://github.com/john-tornblom) — ps5-payload-sdk, elfldr y la
   implementación de `sigqueue`.
 - [idlesauce](https://github.com/idlesauce) — truco de escritura de memoria
-  `proc_rw` en firmwares > 8.20.
+  `proc_rw` en firmwares 8.20+.
 - [pugixml](https://github.com/zeux/pugixml) (MIT) — lectura del ajuste de
   ps-patch-system (v1.6).
 
