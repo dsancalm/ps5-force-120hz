@@ -619,9 +619,6 @@ jmp rax
 strerror:
 movabs rax, -1
 jmp rax
-__error:
-movabs rax, -1
-jmp rax
 strncpy:
 movabs rax, -1
 jmp rax

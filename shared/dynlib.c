@@ -95,7 +95,7 @@ int kernel_dynlib_handle_list(const int pid, unsigned int* handles_out, const un
         return -__LINE__;
     }
 
-    if (kernel_copyout(kproc + offset_proc(), &kaddr, sizeof(kaddr)) < 0)
+    if (kernel_copyout(kproc + offset_proc(), &kaddr, sizeof(kaddr)) < 0 || !kaddr)
     {
         return -__LINE__;
     }
@@ -121,6 +121,10 @@ int kernel_dynlib_handle_list(const int pid, unsigned int* handles_out, const un
         {
             handles_out[count++] = (unsigned int)temphandle;
         }
+        else
+        {
+            break;
+        }
 
     } while (1);
 
@@ -139,7 +143,7 @@ int kernel_dynlib_info2(const int pid, const unsigned int handle, dynlib_info* i
         return -__LINE__;
     }
 
-    if (kernel_copyout(kproc + offset_proc(), &kaddr, sizeof(kaddr)) < 0)
+    if (kernel_copyout(kproc + offset_proc(), &kaddr, sizeof(kaddr)) < 0 || !kaddr)
     {
         return -__LINE__;
     }
@@ -177,7 +181,7 @@ int kernel_dynlib_info2(const int pid, const unsigned int handle, dynlib_info* i
         {
             return -__LINE__;
         }
-        if (kernel_copyout(kpath, info->path, sizeof(info->path)) < 0)
+        if (!kpath || kernel_copyout(kpath, info->path, sizeof(info->path)) < 0)
         {
             memset(info->path, 0, sizeof(info->path));
             return -__LINE__;

@@ -64,19 +64,42 @@ void hex_dump(const void* data, const size_t size, const uintptr_t real)
 
 int32_t pid_write_call_(const pid_t pid, const uintptr_t addr, const uintptr_t dest, const bool jmp, const char* user)
 {
-    int32_t offset = dest - addr - 5;
-    userland_setchar_(pid, addr, !jmp ? 0xe8 : 0xe9, user);
-    userland_setint_(pid, addr + 1, offset, user);
+    const int64_t diff = (int64_t)dest - (int64_t)addr - 5;
+    if (diff < INT32_MIN || diff > INT32_MAX)
+    {
+        printf("%s: %s target %lx out of 32-bit range from %lx\n", user, jmp ? "jmp" : "call", dest, addr);
+        return -1;
+    }
+    const int32_t offset = (int32_t)diff;
+    uint8_t insn[5];
+    insn[0] = !jmp ? 0xe8 : 0xe9;
+    memcpy(insn + 1, &offset, sizeof(offset));
+    const int r = userland_copyin_(pid, insn, addr, sizeof(insn), user);
+    if (r != 0)
+    {
+        printf("%s: failed to write %s from %lx to %lx (%d)\n", user, jmp ? "jmp" : "call", addr, dest, r);
+        return r;
+    }
     printf("%s: write %s from %lx to %lx\n", user, jmp ? "jmp" : "call", addr, dest);
     return 0;
 }
 
 uintptr_t pid_read_call_(const pid_t pid, const uintptr_t addr, const char* user)
 {
-    const int32_t r = userland_getint_(pid, addr + 1, user);
+    uint8_t insn[5] = {};
+    if (userland_copyout_(pid, addr, insn, sizeof(insn), user) != 0)
+    {
+        return 0;
+    }
+    if (insn[0] != 0xe8 && insn[0] != 0xe9)
+    {
+        return 0;
+    }
+    int32_t r = 0;
+    memcpy(&r, insn + 1, sizeof(r));
     if (r)
     {
-        return (addr + r) + 5;
+        return addr + (uintptr_t)(intptr_t)r + 5;
     }
     return 0;
 }

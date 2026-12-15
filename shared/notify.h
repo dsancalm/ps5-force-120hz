@@ -97,7 +97,7 @@ typedef struct SceNotificationRequest
 
 __BEGIN_DECLS
 void notify_fixed_(const bool display, const char* file_func_line, const char* message);
-void notify_(const bool display, const char* file_func_line, const char* FMT, ...);
+void notify_(const bool display, const char* file_func_line, const char* FMT, ...) __attribute__((format(printf, 3, 4)));
 void ui_perror_(const char* str, const char* hint, const char* user);
 __END_DECLS
 

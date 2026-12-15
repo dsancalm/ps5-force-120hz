@@ -51,7 +51,6 @@ static void on_signal(const siginfo_t* si)
 {
     switch (si->si_signo)
     {
-        case SIGUSR1:
         case SIGUSR2:
         {
             run_patch(si->si_signo, si->si_pid);
@@ -59,7 +58,7 @@ static void on_signal(const siginfo_t* si)
         }
         case SIGTERM:
         {
-            // v1.6.3: setup_main_thread() returns and the server exits once no patch is in progress
+            // v1.6.3: run_main_thread() returns and the server exits once no patch is in progress
             notify("SIGTERM, exiting after the patch in progress\n");
             evlog("SIGTERM from pid %d, quitting", si->si_pid);
             quit = true;
@@ -68,14 +67,23 @@ static void on_signal(const siginfo_t* si)
     }
 }
 
-void setup_main_thread(void)
+bool init_main_signals(void)
 {
-    // initialize the global signal queue
-    sigqueue_init();
-    sigqueue_subscribe(SIGUSR1);
-    sigqueue_subscribe(SIGUSR2);
-    sigqueue_subscribe(SIGTERM);
+    if (sigqueue_init() != 0)
+    {
+        evlog("sigqueue_init failed (errno %d)", errno);
+        return false;
+    }
+    if (sigqueue_subscribe(SIGUSR2) != 0 || sigqueue_subscribe(SIGTERM) != 0)
+    {
+        evlog("sigqueue_subscribe failed (errno %d)", errno);
+        return false;
+    }
+    return true;
+}
 
+void run_main_thread(void)
+{
     while (!quit)
     {
         int r = 0;
@@ -85,7 +93,10 @@ void setup_main_thread(void)
             evlog("sigqueue_consume failed %d, main loop exiting", r);
             break;
         }
-        watch_120hz_games();  // v1.6.4
+        if (!quit)
+        {
+            watch_120hz_games();  // v1.6.4
+        }
     }
     // no sigqueue_fini(): exit_when_idle() exits the process once the patch in
     // progress is done, and until then a SIGUSR2 must not write to a closed fd

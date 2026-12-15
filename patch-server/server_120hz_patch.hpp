@@ -44,7 +44,8 @@
 
 namespace patch_120hz
 {
-#include "videoout_120hz.h"
+extern const uintptr_t g_120hz_on_offset;
+
 struct patch_120hz_context
 {
     int m_pid;
@@ -53,7 +54,9 @@ struct patch_120hz_context
     uintptr_t codebase;
 
     void apply_videoout_hooks();
+    void apply_videoout_hooks_for_module(const dynlib_info& scan_mod, uintptr_t open_addr, uintptr_t regbuf_addr) const;
     bool upload_symbols();
+    bool install_videoout_shellcode();
     bool run_120hz_videoout_patch();
 };
 }  // namespace patch_120hz

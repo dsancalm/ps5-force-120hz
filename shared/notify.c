@@ -42,7 +42,9 @@ void notify_(const bool display, const char* file_func_line, const char* FMT, ..
     notify_fixed_(display, file_func_line, buf);
 }
 
+#if !defined(NOTIFY_NO_UI_PERROR)
 void ui_perror_(const char* str, const char* hint, const char* user)
 {
     notify_(NOTIFY_DEBUG_DISPLAY, user, "%s: %s\n%s", str, strerror(*__error()), hint);
 }
+#endif

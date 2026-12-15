@@ -70,10 +70,12 @@ static bool is_forbidden_app(const uint32_t name)
         case sid("SecureWebProcess.self"):    // ps4
         case sid("SecureUIProcess.sel"):      // ps4
         case sid("SecureUIProcess.self"):     // ps4
-        // ours, oops!
+        // ours, oops! (the launcher always sets its process name to "120hz-force.elf", even in debug)
         case sid("patch.elf"):
         case sid("patch-server.elf"):
-        case sid(PAYLOAD_NAME):
+        case sid("120hz-force.elf"):
+        case sid("120hz-force-debug.elf"):
+        case sid("ps5120hz.elf"):
         {
             printf("forbidden title '#%08x\n", name);
             return true;
@@ -141,9 +143,8 @@ static void do_120hz_patch(const pid_t pid, dynlib_list& info_list, patch_120hz:
     }
     constexpr auto videoOut_h = sid("libSceVideoOut.sprx");
     const uint32_t videoOut_m = g_patch_registry.find_module(pid, videoOut_h);
-    if (videoOut_m)
+    if (videoOut_m && kernel_dynlib_info2(pid, videoOut_m, &info_list.videoout) == 0)
     {
-        kernel_dynlib_info2(pid, videoOut_m, &info_list.videoout);
         hfr.m_videoout = &info_list.videoout;
         hfr.m_vo_handle = (uint32_t)hfr.m_videoout->obj.handle;
         if (hfr.run_120hz_videoout_patch())
@@ -156,7 +157,7 @@ static void do_120hz_patch(const pid_t pid, dynlib_list& info_list, patch_120hz:
             {
                 hfr_game game = {};
                 memcpy(game.title_id, inf.title_id, sizeof(game.title_id));
-                game.on_addr = hfr.codebase + patch_120hz::__export_g_120hz_on_offset;
+                game.on_addr = hfr.codebase + patch_120hz::g_120hz_on_offset;
                 g_hfr_games[pid] = game;
             }
         }
@@ -444,7 +445,7 @@ void watch_120hz_games(void)
             app_info inf = {};
             const bool got_info = sceKernelGetAppInfo(pid, &inf) == 0;
             // another title with the same pid means our game is gone too
-            if (proc_gone(pid) || (got_info && memcmp(inf.title_id, game.title_id, sizeof(game.title_id)) != 0))
+            if (proc_gone(pid) || (got_info && strncmp(inf.title_id, game.title_id, sizeof(game.title_id)) != 0))
             {
                 ++it;  // hfr_game_closed erases pid's entry
                 hfr_game_closed(pid);

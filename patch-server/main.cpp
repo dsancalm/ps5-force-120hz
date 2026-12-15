@@ -41,14 +41,24 @@
 
 pid_t g_pid = 0;
 
-void setup_server_thread(void);
-void setup_main_thread(void);
+bool init_main_signals(void);
+bool setup_server_thread(void);
+void run_main_thread(void);
 [[noreturn]] void exit_when_idle(void);
 
 static int run_main(void)
 {
-    setup_server_thread();
-    setup_main_thread();
+    // subscribe to SIGTERM/SIGUSR2 before the server thread can start patching
+    if (!init_main_signals())
+    {
+        evlog("server: failed to initialize signal queue, exiting");
+        return 1;
+    }
+    if (!setup_server_thread())
+    {
+        return 1;
+    }
+    run_main_thread();
     notify(__FUNCSIG__ ": finalize\n");
     exit_when_idle();
 }

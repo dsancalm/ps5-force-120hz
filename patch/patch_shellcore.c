@@ -69,15 +69,24 @@ static void patchAppTimeoutForMonitoredProcs(const dynlib_info* obj, const pid_t
     debugf("timeout_branch: %lx\n", timeout_branch);
     if (timeout_branch)
     {
-        if (file_exists(patch_buf) == FAILED)
+        if (patch_buf[0] && file_exists(patch_buf) == FAILED)
         {
             debugf("cache file not exist %s\n", patch_buf);
-            userland_copyout(pid, timeout_branch, sfo_backup.bytes, sizeof(sfo_backup.bytes));
-            sfo_backup.addr = timeout_branch - mapbase;
-            write_backup_to_disk(patch_buf, &sfo_backup, sizeof(sfo_backup));
+            if (userland_copyout(pid, timeout_branch, sfo_backup.bytes, sizeof(sfo_backup.bytes)) == 0)
+            {
+                sfo_backup.addr = timeout_branch - mapbase;
+                write_backup_to_disk(patch_buf, &sfo_backup, sizeof(sfo_backup));
+            }
+            else
+            {
+                debugf("failed to read original timeout_branch bytes, skipping backup\n");
+            }
         }
         static const uint8_t p[] = {0x48, 0xe9};
-        userland_copyin2(pid, timeout_branch, p, sizeof(p));
+        if (userland_copyin2(pid, timeout_branch, p, sizeof(p)) != 0)
+        {
+            debugf("failed to patch timeout_branch\n");
+        }
     }
 #endif
 }
@@ -116,6 +125,12 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
     if (original_newproc)
     {
         printf("codebase %lx\n", codebase);
+        if (!codebase || frame->frame_size < sizeof(shellcode))
+        {
+            notify(__FUNCTION__ ": eh_frame too small (%zu < %zu) nya", (size_t)frame->frame_size, sizeof(shellcode));
+            patch_failed = true;
+            return;
+        }
         char patch_buf[MAX_PATH + 1] = {};
         char hexbuf[32 + 1] = {};
         const size_t patoffset = 0;
@@ -134,9 +149,6 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
         }
         debugf("pOriginalNewProc %lx\n", pOriginalNewProc);
         uint8_t code_copy[sizeof(shellcode)];
-        memset(code_copy, 0xcc, sizeof(code_copy));
-        // just to invalidate pattern scan
-        userland_copyin(pid, code_copy, codebase, sizeof(code_copy));
         memcpy(code_copy, shellcode, sizeof(shellcode));
         memcpy(code_copy + onNewProcess_original_offset, &original_newproc, sizeof(original_newproc));
         const int64_t lang = g_console_lang;  // v1.6.3: the language of the shellcode's notices
@@ -181,11 +193,12 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
         if (pOriginalNewProc)
         {
             debugf("pOriginalNewProc found okay at %lx\n", pOriginalNewProc);
-            if (file_exists(patch_buf) == FAILED)
+            if (patch_buf[0] && file_exists(patch_buf) == FAILED)
             {
                 debugf("cache file not exist %s\n", patch_buf);
                 OnNewProcPtrBackup.addr = original_newproc - mapbase;
-                *(uintptr_t*)OnNewProcPtrBackup.bytes = pOriginalNewProc - mapbase;
+                const uintptr_t ptr_off = pOriginalNewProc - mapbase;
+                memcpy(OnNewProcPtrBackup.bytes, &ptr_off, sizeof(ptr_off));
                 write_backup_to_disk(patch_buf, &OnNewProcPtrBackup, sizeof(OnNewProcPtrBackup));
             }
             // v1.6.1: the shellcode first, so onNewProcess is never pointed at an eh_frame without it
@@ -196,7 +209,12 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
                 return;
             }
             const uintptr_t entry_point = codebase + __export_onNewProcess_hook_offset;
-            userland_copyin(pid, &entry_point, pOriginalNewProc, sizeof(entry_point));
+            if (userland_copyin(pid, &entry_point, pOriginalNewProc, sizeof(entry_point)) != 0)
+            {
+                notify(__FUNCTION__ ": failed to write pOriginalNewProc nya");
+                patch_failed = true;
+                return;
+            }
         }
         else
         {
@@ -275,17 +293,35 @@ static void patchGetAppInfoSfo(patch_frame_context* frame, const dynlib_info* ob
 
     if (call_to_getappinfo)
     {
-        if (file_exists(patch_buf) == FAILED)
+        if (patch_buf[0] && file_exists(patch_buf) == FAILED)
         {
             debugf("cache file not exist %s\n", patch_buf);
-            userland_copyout(pid, call_to_getappinfo, sfo_backup.bytes, sizeof(sfo_backup.bytes));
-            sfo_backup.addr = call_to_getappinfo - mapbase;
-            write_backup_to_disk(patch_buf, &sfo_backup, sizeof(sfo_backup));
+            if (userland_copyout(pid, call_to_getappinfo, sfo_backup.bytes, sizeof(sfo_backup.bytes)) == 0)
+            {
+                sfo_backup.addr = call_to_getappinfo - mapbase;
+                write_backup_to_disk(patch_buf, &sfo_backup, sizeof(sfo_backup));
+            }
+            else
+            {
+                debugf("failed to read original call_to_getappinfo bytes, skipping backup\n");
+            }
         }
         const uintptr_t original_func = pid_read_call(pid, call_to_getappinfo);
-        pid_write_call(pid, frame->frame_base + __export_GetAppInfoHook_offset, original_func, true);
+        const uintptr_t frame_end = frame->frame_base + frame->frame_consumed + frame->frame_size;
+        if (!frame->frame_base || !original_func || (original_func >= frame->frame_base && original_func < frame_end))
+        {
+            notify("invalid original getAppInfoFromDB target 0x%lx, aborting hook.", original_func);
+            patch_failed = true;
+            return;
+        }
         const uintptr_t export_offset = frame->frame_base + (is_new_fw_ps5 ? __export_PS5_GetAppInfoHook2_offset : __export_PS5_GetAppInfoHook_offset);
-        pid_write_call(pid, call_to_getappinfo, export_offset, false);
+        if (pid_write_call(pid, frame->frame_base + __export_GetAppInfoHook_offset, original_func, true) != 0 ||
+            pid_write_call(pid, call_to_getappinfo, export_offset, false) != 0)
+        {
+            notify("failed to write getAppInfoFromDB hook.");
+            patch_failed = true;
+            return;
+        }
         // no need to modify frame
     }
     else
@@ -298,26 +334,35 @@ static void patchGetAppInfoSfo(patch_frame_context* frame, const dynlib_info* ob
 void patchShellcore(const pid_t pid)
 {
     debugf("shellcore pid %d\n", pid);
-    func_ret(kill(pid, SIGSTOP));
-    uintptr_t start = 0;
-    uint64_t start_size = 0;
-    dynlib_obj_t temp_obj;
-    const int r = kernel_dynlib_obj(pid, 0, &temp_obj);
-    start = temp_obj.mapbase;
-    start_size = temp_obj.mapsize;
-
+    patch_failed = false;
+    g_shellcore_patched = false;
+    int stop_r = 0;
+    func_ret(stop_r = kill(pid, SIGSTOP));
+    if (stop_r != 0)
     {
-        int prot = 0;
-        func_ret(prot = kernel_get_vmem_protection(pid, start, start_size));
-        debugf("before prot %d\n", prot);
-        func_ret(kernel_mprotect(pid, start, start_size, PROT_READ | PROT_EXEC | PROT_WRITE));
-        func_ret(prot = kernel_get_vmem_protection(pid, start, start_size));
-        debugf("after prot %d\n", prot);
+        return;
     }
+    dynlib_obj_t temp_obj = {};
+    const int r = kernel_dynlib_obj(pid, 0, &temp_obj);
+    const uintptr_t start = temp_obj.mapbase;
+    const uint64_t start_size = temp_obj.mapsize;
 
     debugf("ret %d start %lx size %ld bytes\n", r, start, start_size);
     const bool shellcore_okay = r == 0 && start && start_size;
+    bool mprot_okay = false;
     if (shellcore_okay)
+    {
+        int prot = 0;
+        int mprot_r = 0;
+        func_ret(prot = kernel_get_vmem_protection(pid, start, start_size));
+        debugf("before prot %d\n", prot);
+        func_ret(mprot_r = kernel_mprotect(pid, start, start_size, PROT_READ | PROT_EXEC | PROT_WRITE));
+        func_ret(prot = kernel_get_vmem_protection(pid, start, start_size));
+        debugf("after prot %d\n", prot);
+        mprot_okay = mprot_r == 0;
+    }
+
+    if (shellcore_okay && mprot_okay)
     {
         dynlib_info obj = {.obj = temp_obj};
         dump_dynlib_obj(&obj.obj);
@@ -331,6 +376,6 @@ void patchShellcore(const pid_t pid)
             patchGetAppInfoSfo(&f, &obj, pid);
         }
     }
-    g_shellcore_patched = shellcore_okay && !patch_failed;
+    g_shellcore_patched = shellcore_okay && mprot_okay && !patch_failed;
     func_ret(kill(pid, SIGCONT));
 }
