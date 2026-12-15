@@ -112,6 +112,13 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   rompe la detección. El lanzador reconoce también `OLD_OWN_SERVER_MARK`
   (`"ps5120hz-srv"`, v1.4–v1.6.2, cuando se llamaba ps5120hz, también en
   `shared/server_data.h`): no cambiarla.
+- Reiniciar la PS5 es obligatorio para actualizar o recargar (decisión del
+  dueño, 15-12-2026): la caché de offsets cambió de nombre y el parche de
+  `SceShellCore` de la carga anterior sigue ahí. Si el lanzador ve un servidor
+  con la marca propia (actual o antigua), avisa de reiniciar y sale sin tocar
+  nada; si no, `patch.elf` detecta que la llamada a GetAppInfo ya salta a
+  `eh_frame`, no escribe nada (ni la copia de la caché) y avisa de reiniciar.
+  No volver a «sustituir el servidor sin reiniciar».
 - Si ps-patch-system está activo o arranca después, 120hz-force avisa y se
   desactiva; no conviven, porque los dos inyectan en el mismo sitio.
 - El vigilante solo para procesos `patch-server.elf` que tienen la marca propia.

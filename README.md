@@ -180,9 +180,17 @@ server that puts the patch into each game). `patch.elf` patches `SceShellCore`
 and exits right away. A process list such as the one of ps5-payload-manager
 shows those two.
 
-Updating from ps5120hz (the old name, v1.4 to v1.6.2) needs no reboot:
-`120hz-force.elf` recognises the old server by its `ps5120hz-srv` mark and
-replaces it, and it stops the old `ps5120hz.elf` watcher.
+Load it only once per boot. To update it (also from ps5120hz, the old name)
+or to load it again, reboot the PS5 and load only the new `120hz-force.elf`:
+the `SceShellCore` patch of the earlier load stays until a reboot. If
+`120hz-force.elf` finds its own server still running (the `120hz-force-srv`
+mark, or `ps5120hz-srv` of v1.4 to v1.6.2), it touches nothing and shows
+`120hz-force ya se cargó desde que se encendió la consola…` /
+`120hz-force was already loaded since the console was turned on…`. If the
+server is gone but `SceShellCore` is still patched, `patch.elf` shows
+`SceShellCore ya está parcheado por una carga anterior…` /
+`SceShellCore is already patched by an earlier load…` instead of the usual
+notice. Both ask you to reboot.
 
 All notifications of the normal build start with `120hz-force.elf:`. In the debug
 build, the resident payload's ones start with `120hz-force-debug.elf:` and the
@@ -226,6 +234,7 @@ for the `patch-web.elf` one, end in `No se aplica nada y se cierra.` /
 | a `patch-server.elf` process **without** 120hz-force's own mark (a thread named `120hz-force-srv` since v1.6.3, `ps5120hz-srv` from v1.4 to v1.6.2) | `ps-patch-system (o ps5120hz <= v1.2) ya está activo (proceso patch-server.elf)…` / `ps-patch-system (or ps5120hz <= v1.2) is already running (process patch-server.elf)…` |
 | something listening on port **23900** (ps-patch-system's web UI port) | `El puerto 23900 (el de la web de ps-patch-system) ya está en uso: puede ser ps-patch-system u otro programa…` / `Port 23900 (ps-patch-system's web) is already in use: it may be ps-patch-system or another program…` |
 | something listening on **23916** (its server) with no `patch-server.elf` around | the same, for `El puerto 23916…` / `Port 23916…` |
+| a `patch-server.elf` **with** the mark: 120hz-force was already loaded in this boot | `120hz-force ya se cargó desde que se encendió la consola (proceso patch-server.elf). Para cargarlo otra vez o actualizarlo, reinicia la PS5 y carga solo 120hz-force.elf. No se aplica nada y se cierra.` / `120hz-force was already loaded since the console was turned on (process patch-server.elf). To load it again or update it, reboot the PS5 and load only 120hz-force.elf. Nothing is applied and it closes.` |
 | one of these checks fails, so it cannot tell | `No se pudo comprobar …` / `Could not check …` |
 
 The ports are checked in case ps-patch-system runs under another name, e.g.
@@ -276,8 +285,9 @@ both keep running and the notice may show twice).
   reading a process's threads or probing a port), 120hz-force exits touching
   nothing, to be safe; the debug build writes the error code to its log.
 - ps-patch-system is detected through its processes and ports. If its server is
-  no longer running but left `SceShellCore` patched, it is not detected; reboot
-  before loading 120hz-force in that case.
+  no longer running but left `SceShellCore` patched, the launcher does not see
+  it; `patch.elf` then finds the hook, patches nothing and asks you to reboot
+  (`SceShellCore ya está parcheado…` / `SceShellCore is already patched…`).
 - (v1.6) If ps-patch-system failed to close our server, 120hz-force closes it.
   Since v1.6.3 the server first gets SIGTERM and finishes the patch in
   progress; only if it is still running 5 s later does it get SIGKILL. If that
