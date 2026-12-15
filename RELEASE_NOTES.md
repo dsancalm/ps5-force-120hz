@@ -1,20 +1,32 @@
-## What's new in v1.6.7
-- New [compatibility report form](https://github.com/dsancalm/ps5-force-120hz/issues/new?template=compatibility-report.yml) to tell which PS5 games you tried:
-  game and PPSA ID, console firmware, ELF version tested and stability (works
-  without problems, fails after a short time, does not start, or kernel panic).
-  The README's compatibility table only lists what is reported.
-- No code changes: the ELF does the same as in v1.6.5.
+## What's new in v1.6.8
+- **Reboot the PS5 to update or reload 120hz-force.** If it was already loaded
+  since the console was turned on, it now touches nothing and asks you to
+  reboot. The cache of patched offsets is rebuilt once after updating.
+- The video patch now also reaches PRX modules a game loads later, and the game
+  stays paused during the whole initial patch.
+- `patch-server.elf` only listens on `127.0.0.1` and only replaces servers that
+  carry 120hz-force's mark.
+- Many robustness fixes: size and bounds checks before writing into
+  `SceShellCore` and games, safer process listing, cleaner SIGTERM handling,
+  stricter shellcode generator, and pinned CI actions.
+- None of these changes have been tested on a PS5 yet.
 
 **[How to install](https://github.com/dsancalm/ps5-force-120hz/blob/main/README.md#usage)**
 
 ---
 
-## Novedades en v1.6.7
-- Nuevo [formulario de reporte de compatibilidad](https://github.com/dsancalm/ps5-force-120hz/issues/new?template=compatibility-report.yml) para contar qué juegos
-  de PS5 has probado: juego e ID PPSA, firmware de la consola, versión del ELF
-  probada y estabilidad (funciona sin problemas, falla al poco tiempo, no
-  arranca o kernel panic). La tabla de compatibilidad del README solo recoge lo
-  reportado.
-- Sin cambios de código: el ELF hace lo mismo que en la v1.6.5.
+## Novedades en v1.6.8
+- **Para actualizar o recargar 120hz-force, reinicia la PS5.** Si ya se cargó
+  desde que se encendió la consola, ahora no toca nada y avisa de que hay que
+  reiniciar. La caché de offsets parcheados se rehace una vez tras actualizar.
+- El parche de vídeo llega también a los módulos PRX que el juego carga más
+  tarde, y el juego queda en pausa durante todo el parche inicial.
+- `patch-server.elf` solo escucha en `127.0.0.1` y solo sustituye servidores con
+  la marca de 120hz-force.
+- Muchos arreglos de robustez: comprobaciones de tamaño y límites antes de
+  escribir en `SceShellCore` y en los juegos, recorrido de procesos más seguro,
+  SIGTERM más limpio, generador de shellcode más estricto y acciones del CI
+  fijadas.
+- Nada de esto se ha probado todavía en una PS5.
 
 **[Cómo instalar](https://github.com/dsancalm/ps5-force-120hz/blob/main/README.es.md#uso)**
