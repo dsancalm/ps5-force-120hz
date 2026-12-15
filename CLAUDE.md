@@ -8,7 +8,9 @@ Guía para trabajar en este repositorio con Claude Code.
 salida a 120 Hz en los juegos de PS5. Es un fork mínimo de
 [illusionyy/ps-patch-system](https://github.com/illusionyy/ps-patch-system)
 (Apache-2.0): se quitó todo lo que no es el camino de 120 Hz. Mantener la licencia
-Apache-2.0 y los créditos de `LICENSE` y `NOTICE`. Excepción: `shared/sigqueue.*` y
+Apache-2.0 y los créditos de `LICENSE` y `NOTICE`. Excepción: `shared/sigqueue.*`
+(con `shared/sigqueue.c` modificado en 2026 para `ps5-force-120hz`; mantener el
+aviso fechado GPLv3 §5(a) en su cabecera) y
 el elfldr son GPLv3 y van enlazados en el ELF, así que los ELF compilados se
 distribuyen bajo GPLv3 (`COPYING`, que se publica con cada release). Si se añade
 más código GPL, reflejarlo en `NOTICE` y en los dos README.
@@ -32,13 +34,15 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
 - `patch/`: instala el hook en `SceShellCore` (onNewProcess y GetAppInfo/HFR).
 - `patch-server/`: servidor residente que recibe los juegos nuevos e inyecta el
   hook de VideoOut.
-- `host/`: generador de shellcode (`shellcode_gen.cpp`, `shellcode/*.cpp`) que se
-  ejecuta en el PC. Sus cabeceras salen en `host/generated/{release,debug}/` (no
-  versionado).
-- `shared/`: librería común (proc, memoria, notificaciones, log, símbolos).
+- `host/`: generador de shellcode (`shellcode_gen.cpp`, `shellcode_parse.hpp`,
+  `shellcode/*.cpp`) que se ejecuta en el PC. Sus cabeceras salen en
+  `host/generated/{release,debug}/` (no versionado).
+- `shared/`: librería común (proc, memoria, `backup_path`, notificaciones, log,
+  símbolos).
 - `extern/`: submódulos `prospero-elfldr` (GPLv3: submódulo para no copiar su
   fuente, pero se enlaza en el ELF) y `pugixml`.
-- `tests/`: tests en el PC de la lógica de detección y del idioma (`tests/run.sh`).
+- `tests/`: tests en el PC (detección, escaneo de memoria, título PS4, idioma,
+  helpers de `shared/`/`host/` y `sigqueue`, con ASan/UBSan en `tests/run.sh`).
 - `cmake/`, `build.sh`, `.github/workflows/build.yml`.
 - `.github/ISSUE_TEMPLATE/compatibility-report.yml`: formulario de *issue* para
   reportar juegos probados (juego e ID PPSA, firmware, versión del ELF,
@@ -103,9 +107,11 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
 - No renombrar `patch-server.elf` (ni `patch.elf`) sin revisar el shellcode: el
   hook de `SceShellCore` busca el servidor por `ki_comm` `"patch-server.elf"`.
 - El servidor propio se distingue del de ps-patch-system por el nombre de su hilo,
-  `OWN_SERVER_MARK` (`"120hz-force-srv"`, máximo 16 caracteres). Si se cambia, se
+  `OWN_SERVER_MARK` (`"120hz-force-srv"`, máximo 16 caracteres, definido en
+  `shared/server_data.h`). Si se cambia, se
   rompe la detección. El lanzador reconoce también `OLD_OWN_SERVER_MARK`
-  (`"ps5120hz-srv"`, v1.4–v1.6.2, cuando se llamaba ps5120hz): no cambiarla.
+  (`"ps5120hz-srv"`, v1.4–v1.6.2, cuando se llamaba ps5120hz, también en
+  `shared/server_data.h`): no cambiarla.
 - Si ps-patch-system está activo o arranca después, 120hz-force avisa y se
   desactiva; no conviven, porque los dos inyectan en el mismo sitio.
 - El vigilante solo para procesos `patch-server.elf` que tienen la marca propia.
@@ -113,7 +119,7 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   juego a su SIGCONT) con `g_prx_load_patch_mtx` tomado, y con SIGTERM sale por
   `exit_when_idle()` con ese mutex tomado. Toda lectura o escritura nueva en
   otro proceso va bajo ese mutex. Para cerrar un servidor: SIGTERM, y SIGKILL
-  solo si sigue vivo tras la espera (`kill_last_pid`, `stop_own_server`).
+  solo si sigue vivo tras la espera (`kill_last_marked_pid`, `stop_own_server`).
 
 ## ps-patch-system (upstream), para la detección
 
@@ -132,14 +138,18 @@ investigación de la v1.6; aquí no está ese código para comprobarlo):
 - Sin probar en una PS5: que `ki_tdname` refleje el nombre que pone
   `pthread_set_name_np` (`OWN_SERVER_MARK`). Si no lo hace, cada recarga de
   120hz-force se tomaría por ps-patch-system.
-- Hallazgos bajos que se dejaron así en las revisiones de la v1.6.1:
-  - el servidor escucha en `INADDR_ANY` sin timeout (un `SO_RCVTIMEO` podría
-    cortar a un `SceShellCore` que está parado a mitad del envío);
-  - no se comprueba que el shellcode quepa en `eh_frame` (`frame_size -= nbytes`
-    sin control);
-  - las acciones del CI van en `@main`;
-  - `patch.elf` dice «Activo» según el parche de `SceShellCore`, sin comprobar
-    que `patch-server.elf` siga vivo.
+- Hallazgos que se dejaron así en las revisiones de la v1.6.1:
+  - **resuelto**: el servidor escucha ahora en `INADDR_LOOPBACK` (`127.0.0.1`);
+    sigue sin `SO_RCVTIMEO` a propósito para no cortar a un `SceShellCore`
+    parado a mitad del envío;
+  - **resuelto**: se comprueba que el shellcode quepa en `eh_frame` antes de
+    escribir o restar `frame_size`;
+  - **resuelto**: las acciones del CI van fijadas por SHA de commit y el job de
+    `release` está separado con `contents: write`;
+  - **pendiente**: `patch.elf` dice «Activo» según el parche de `SceShellCore`,
+    sin comprobar que `patch-server.elf` siga vivo (el lanzador sí comprueba el
+    retorno de `elfldr_spawn` y `patch-server` comprueba la marca antes de
+    reemplazar otra instancia).
 
 ## Versiones y releases
 

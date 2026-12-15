@@ -60,8 +60,6 @@ __BEGIN_DECLS
 int kernel_dynlib_obj(int pid, unsigned int handle, dynlib_obj_t* obj);
 __END_DECLS
 #include <ps5/kernel.h>
-#elif defined(__ORBIS__)
-#include <ps4/kernel.h>
 #endif
 
 #include "proc.h"
@@ -74,11 +72,6 @@ typedef struct dynlib_info
 } dynlib_info;
 
 __BEGIN_DECLS
-void dump_dynlib_obj_(const dynlib_obj_t* obj, const char* user);
-
 int kernel_dynlib_handle_list(const int pid, unsigned int* handles_out, const unsigned long max_count);
 int kernel_dynlib_info2(const int pid, const unsigned int handle, dynlib_info* info);
-int kernel_dynlib_path_from_obj(const dynlib_obj_t* obj, char* path, const unsigned long path_sz, const unsigned long path_cnt);
 __END_DECLS
-
-#define dump_dynlib_obj(o) dump_dynlib_obj_(o, FILE_FUNC_LINE)

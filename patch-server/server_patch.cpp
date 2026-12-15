@@ -16,7 +16,6 @@
 #include "../shared/dynlib.h"
 #include "../shared/debug.h"
 #include "../shared/server_data.h"
-#include "../shared/app_metadata.h"
 #include "../shared/app_info.h"
 #include "../shared/ps4_title.h"
 #include "../shared/macro.h"
@@ -360,7 +359,6 @@ void run_elf_user_patch(client_data& read_client)
     const int r = kernel_dynlib_info2(read_client.clientPid, 0, &info);
     if (r == 0 && sceKernelGetAppInfo(read_client.clientPid, &appinfo) == 0)
     {
-        // dump_dynlib_obj(&info.obj);
         read_client.appid = appinfo.app_id;
         printf("%d %s %s %s\n", read_client.clientPid, info.name, appinfo.title_id, info.path);
 

@@ -2,29 +2,48 @@
 # PC tests (no PS5 SDK needed). Usage: sh tests/run.sh
 set -eu
 cd "$(dirname "$0")/.."
-out="${TMPDIR:-/tmp}/pps_watch_test"
-# OWN_SERVER_MARK and OLD_OWN_SERVER_MARK as CMakeLists.txt defines them (one -D each, no spaces)
-marks=$(sed -n 's/^add_compile_definitions(\(\(OLD_\)\{0,1\}OWN_SERVER_MARK=".*"\))$/-D\1/p' CMakeLists.txt)
-[ "$(echo "$marks" | wc -l)" -eq 2 ] || { echo "OWN_SERVER_MARK / OLD_OWN_SERVER_MARK not found in CMakeLists.txt" >&2; exit 1; }
-g++ -std=c++17 -Wall -Werror $marks \
+
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/ps5-force-120hz-tests.XXXXXX")"
+trap 'rm -rf "$tmp"' EXIT INT TERM
+
+san="-fsanitize=address,undefined -fno-omit-frame-pointer"
+export UBSAN_OPTIONS="print_stacktrace=1:halt_on_error=1"
+
+g++ -std=c++17 -Wall -Wextra -Werror $san \
     -I extern/reader/pugixml/pugixml/src \
     tests/pps_watch_test.cpp 120hz-force/pps_watch.cpp \
     extern/reader/pugixml/pugixml/src/pugixml.cpp \
-    -o "$out"
-"$out"
+    -o "$tmp/pps_watch_test"
+"$tmp/pps_watch_test"
 
 # __FUNCSIG__ comes from -fms-extensions in the PS5 build
-out="${TMPDIR:-/tmp}/memory_scan_test"
-gcc -std=gnu2x -Wall -Werror '-D__FUNCSIG__="test"' -c shared/memory_scan.c -o "$out.o"
-g++ -std=c++17 -Wall -Werror '-D__FUNCSIG__="test"' \
-    tests/memory_scan_test.cpp shared/memory.cpp "$out.o" \
-    -o "$out"
-"$out"
+gcc -std=gnu2x -Wall -Wextra -Werror $san '-D__FUNCSIG__="test"' \
+    -c shared/memory_scan.c -o "$tmp/memory_scan.o"
+g++ -std=c++17 -Wall -Wextra -Werror $san '-D__FUNCSIG__="test"' \
+    tests/memory_scan_test.cpp shared/memory.cpp "$tmp/memory_scan.o" \
+    -o "$tmp/memory_scan_test"
+"$tmp/memory_scan_test"
 
-out="${TMPDIR:-/tmp}/ps4_title_test"
-g++ -std=c++17 -Wall -Werror tests/ps4_title_test.cpp -o "$out"
-"$out"
+g++ -std=c++17 -Wall -Wextra -Werror $san \
+    tests/ps4_title_test.cpp -o "$tmp/ps4_title_test"
+"$tmp/ps4_title_test"
 
-out="${TMPDIR:-/tmp}/lang_test"
-g++ -std=c++17 -Wall -Werror tests/lang_test.cpp -o "$out"
-"$out"
+g++ -std=c++17 -Wall -Wextra -Werror $san \
+    tests/lang_test.cpp -o "$tmp/lang_test"
+"$tmp/lang_test"
+
+gcc -std=gnu2x -Wall -Wextra -Werror $san \
+    -c shared/sys_state.c -o "$tmp/sys_state.o"
+gcc -std=gnu2x -Wall -Wextra -Werror $san \
+    -c shared/backup_path.c -o "$tmp/backup_path.o"
+g++ -std=c++17 -Wall -Wextra -Werror $san '-D__FUNCSIG__="test"' \
+    tests/misc_test.cpp "$tmp/sys_state.o" "$tmp/backup_path.o" \
+    -o "$tmp/misc_test"
+"$tmp/misc_test"
+
+gcc -std=gnu2x -Wall -Wextra -Werror $san \
+    -c shared/sigqueue.c -o "$tmp/sigqueue.o"
+g++ -std=c++17 -Wall -Wextra -Werror $san \
+    tests/sigqueue_test.cpp "$tmp/sigqueue.o" \
+    -o "$tmp/sigqueue_test"
+"$tmp/sigqueue_test"

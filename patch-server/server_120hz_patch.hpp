@@ -20,7 +20,6 @@
 #include "../shared/dynlib.h"
 #include "../shared/debug.h"
 #include "../shared/server_data.h"
-#include "../shared/app_metadata.h"
 #include "../shared/app_info.h"
 #include "../shared/macro.h"
 #include "../shared/memory.h"

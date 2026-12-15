@@ -40,13 +40,8 @@ int sys_thr_get_name(const int pid, char buf[PROC_BUFF_N]);
  * Returns -1 (errno == ESRCH) when no such process exists, or <= -2 on error.
  **/
 pid_t findpid(const char* procname);
-// v1.6.3: how long kill_last_pid waits after SIGTERM before it sends SIGKILL
+// v1.6.3: how long stop helpers wait after SIGTERM before sending SIGKILL
 #define KILL_TERM_WAIT_MS (5 * 1000)
-/**
- * Ends every other process named procname: SIGTERM, and SIGKILL only if it is
- * still running KILL_TERM_WAIT_MS later.
- **/
-void kill_last_pid(const char* procname);
 /**
  * Ends every other process named procname that carries a thread named mark1
  * (or mark2), leaving unmarked or unreadable ones untouched. Returns true if

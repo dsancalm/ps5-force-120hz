@@ -35,7 +35,9 @@ proyecto original:
 El payload desplegable (`120hz-force.elf`) es un *bundle*: al ejecutarse,
 lanza mediante el elfldr de Prospero sus dos componentes internos:
 
-- `patch-server.elf` — residente; recibe los avisos e inyecta el parche de vídeo.
+- `patch-server.elf` — residente; escucha solo en loopback (`127.0.0.1:23916`),
+  recibe los avisos e inyecta el parche de vídeo (también en los PRX que el
+  juego cargue más tarde).
 - `patch.elf` — se ejecuta una vez; parchea `SceShellCore` (hooks de atributo HFR
   y de aviso de nuevos procesos).
 
@@ -124,16 +126,16 @@ Solo lo que se ha reportado en consolas reales. Si lo pruebas, cuenta tu
 resultado con el **[formulario de reporte de compatibilidad](https://github.com/dsancalm/ps5-force-120hz/issues/new?template=compatibility-report.yml)** (juego e ID
 PPSA, firmware, versión del ELF y estabilidad) para añadirlo.
 
-| Juego | Firmware | Versiones probadas | Resultado | Probado por |
-|-------|----------|--------------------|-----------|-------------|
-| Pragmata | 13.60 | v1.0.0, v1.6.2 | ✅ Funciona sin problemas | [@dsancalm](https://github.com/dsancalm) |
+| Juego | PPSA | Firmware | Versiones probadas | Resultado | Probado por |
+|-------|------|----------|--------------------|-----------|-------------|
+| Pragmata | — | 13.60 | v1.0.0, v1.6.2 | ✅ Funciona sin problemas | [@dsancalm](https://github.com/dsancalm) |
 
 ## Compilar
 
 El binario lo compila automáticamente **GitHub Actions**
 (`.github/workflows/build.yml`) en cada *push*; el ELF queda como *artifact*.
-Las versiones (`vX.Y.Z`) se publican como *release* con `120hz-force.elf` y
-`120hz-force-debug.elf` adjuntos.
+Las versiones (`vX.Y.Z`) se publican como *release* con `120hz-force.elf`,
+`120hz-force-debug.elf`, `NOTICE` y `COPYING` adjuntos.
 
 Para compilar en local necesitas:
 
@@ -277,8 +279,9 @@ escribir, siguen los dos y el aviso podría salir dos veces).
   y del firmware.
 - No incluye exploit: requiere una PS5 ya con jailbreak.
 - Si el sistema no deja hacer alguna de las comprobaciones de ps-patch-system
-  (leer los hilos de un proceso o probar un puerto), 120hz-force se cierra sin tocar
-  nada por precaución; la versión debug deja el código de error en su log.
+  (listar procesos, leer los hilos de un proceso o probar un puerto),
+  120hz-force se cierra sin tocar nada por precaución; la versión debug deja el
+  código de error en su log.
 - La detección de ps-patch-system se basa en sus procesos y puertos. Si su
   servidor ya no está en marcha pero dejó `SceShellCore` parcheado, no se
   detecta; en ese caso reinicia antes de cargar 120hz-force.
@@ -304,7 +307,7 @@ Ver [CHANGELOG.md](CHANGELOG.md) y las [releases](https://github.com/dsancalm/ps
 - [John Törnblom](https://github.com/john-tornblom) — ps5-payload-sdk, elfldr y la
   implementación de `sigqueue`.
 - [idlesauce](https://github.com/idlesauce) — truco de escritura de memoria
-  `proc_rw` en firmwares 8.20+.
+  `proc_rw` en firmwares > 8.20.
 - [pugixml](https://github.com/zeux/pugixml) (MIT) — lectura del ajuste de
   ps-patch-system (v1.6).
 

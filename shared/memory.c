@@ -117,13 +117,8 @@ int get_firmware_version_from_disk(uint32_t* out)
             return -__LINE__;
         }
         const uint32_t* spp = sce_proc_param;
-// on ps5, 4 is ps4 ver, 5 is ps5 ver
-#if defined(__ORBIS__)
-        const size_t fw_idx = 4;
-#elif defined(__PROSPERO__)
-        const size_t fw_idx = 5;
-#endif
-        *out = cached = spp[fw_idx];
+        // on ps5, 4 is ps4 ver, 5 is ps5 ver
+        *out = cached = spp[5];
         return 0;
     }
     else

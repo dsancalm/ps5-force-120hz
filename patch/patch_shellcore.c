@@ -18,7 +18,6 @@
 #include "../shared/platform_kernel.h"
 #include "../shared/dynlib.h"
 
-#include "../shared/debug.h"
 #include "../shared/memory.h"
 #include "../shared/macro.h"
 #include "../shared/notify.h"
@@ -365,7 +364,6 @@ void patchShellcore(const pid_t pid)
     if (shellcore_okay && mprot_okay)
     {
         dynlib_info obj = {.obj = temp_obj};
-        dump_dynlib_obj(&obj.obj);
         const uintptr_t fb = obj.obj.eh_frame;
         const uintptr_t fs = obj.obj.eh_frame_size;
         patch_frame_context f = {.frame_base = fb, .frame_start = fb, .frame_size = fs};

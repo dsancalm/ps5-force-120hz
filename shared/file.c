@@ -70,11 +70,6 @@ int mkdirs(const char* dir)
     return SUCCESS;
 }
 
-void touch_file(const char* path)
-{
-    close(open(path, O_CREAT | O_CLOEXEC, 0644));
-}
-
 int write_file(const char* file_path, const void* data, const size_t size)
 {
     FILE* fp = 0;

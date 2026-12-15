@@ -16,7 +16,6 @@
 
 #include "../../shared/server_data.h"
 #include "../../shared/app_info.h"
-#include "../../shared/app_metadata.h"
 #include "../../shared/notify.h"
 #include "../../shared/lang.h"
 

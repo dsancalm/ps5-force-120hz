@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <string>
 #include <vector>
 
 static int failures = 0;
@@ -156,12 +157,71 @@ static void test_scan_pattern(void)
     module(4096, 0x90);
     put_pattern(4096 - sizeof(kPatternBytes));
     EXPECT(scan_pattern(0) == kBase + 4096 - sizeof(kPatternBytes) && g_reads_outside == 0, "a module smaller than a chunk is scanned to its end, and no further");
+
+    // null / empty / invalid patterns must reject without reading target memory
+    module(4096, 0x90);
+    EXPECT(pid_chunk_scan(1, kBase, g_mem.size(), nullptr, 0) == 0 && g_reads == 0, "null pattern reads nothing");
+    EXPECT(pid_chunk_scan(1, kBase, g_mem.size(), "", 0) == 0 && g_reads == 0, "empty pattern reads nothing");
+    EXPECT(pid_chunk_scan(1, kBase, g_mem.size(), "   \t\n", 0) == 0 && g_reads == 0, "whitespace-only pattern reads nothing");
+    EXPECT(pid_chunk_scan(1, kBase, g_mem.size(), "48 c", 0) == 0 && g_reads == 0, "odd nibble pattern reads nothing");
+    EXPECT(pid_chunk_scan(1, kBase, g_mem.size(), "48 zz", 0) == 0 && g_reads == 0, "invalid hex pattern reads nothing");
+
+    // null / empty data must reject without reading target memory
+    EXPECT(pid_chunk_scan_data(1, kBase, g_mem.size(), nullptr, 8, 0) == 0 && g_reads == 0, "null data reads nothing");
+    EXPECT(pid_chunk_scan_data(1, kBase, g_mem.size(), &kSym, 0, 0) == 0 && g_reads == 0, "zero data_sz reads nothing");
+
+    // single '?' and '??' wildcards both match any byte
+    module(4096, 0xaa);
+    put_pattern(512);
+    EXPECT(pid_chunk_scan(1, kBase, g_mem.size(), "48 ? c0 ?? 02 00", 0) == kBase + 512, "single and double wildcards match");
+    EXPECT(pid_chunk_scan(1, kBase, g_mem.size(), "48\tc7\nC0", 1) == kBase + 513, "uppercase hex, tabs/newlines, and offset work");
+}
+
+static void test_pattern_compile(void)
+{
+    int16_t buf[16] = {};
+    EXPECT(PatternCompile(nullptr, buf, 16) == 0, "null signature fails");
+    EXPECT(PatternCompile("48", nullptr, 16) == 0, "null output fails");
+    EXPECT(PatternCompile("48", buf, 0) == 0, "zero capacity fails");
+    EXPECT(PatternCompile("", buf, 16) == 0, "empty signature fails");
+    EXPECT(PatternCompile("4", buf, 16) == 0, "single trailing nibble fails");
+    EXPECT(PatternCompile("4g", buf, 16) == 0, "bad low nibble fails");
+    EXPECT(PatternCompile("g4", buf, 16) == 0, "bad high nibble fails");
+    EXPECT(PatternCompile("01 02 03", buf, 2) == 0, "overflowing capacity fails");
+    EXPECT(PatternCompile("? ? ?", buf, 2) == 0, "overflowing capacity with wildcards fails");
+
+    const size_t n = PatternCompile("  0a FF ? ?? 4B  ", buf, 16);
+    EXPECT(n == 5, "valid signature compiles to 5 entries");
+    EXPECT(buf[0] == 0x0a && buf[1] == 0xff && buf[2] == -1 && buf[3] == -1 && buf[4] == 0x4b,
+           "compiled bytes and wildcards match expected values");
+
+    const uint8_t hay[] = {0x00, 0x0a, 0xff, 0x12, 0x34, 0x4b, 0x99};
+    EXPECT(PatternScanCompiled(hay, sizeof(hay), buf, n, 0) == (uintptr_t)(hay + 1),
+           "PatternScanCompiled finds compiled pattern");
+    EXPECT(PatternScanCompiled(hay, 4, buf, n, 0) == 0,
+           "PatternScanCompiled returns 0 when pattern exceeds module_size");
+    EXPECT(PatternScanCompiled(nullptr, sizeof(hay), buf, n, 0) == 0,
+           "PatternScanCompiled rejects null module_base");
+    EXPECT(PatternScanCompiled(hay, sizeof(hay), nullptr, n, 0) == 0,
+           "PatternScanCompiled rejects null pattern");
+    EXPECT(PatternScanCompiled(hay, sizeof(hay), buf, 0, 0) == 0,
+           "PatternScanCompiled rejects empty pattern");
+
+    // pattern exceeding PATTERN_MAX_BYTES is rejected by PatternScan
+    std::string huge;
+    for (int i = 0; i <= PATTERN_MAX_BYTES; i++)
+    {
+        huge += "90 ";
+    }
+    EXPECT(PatternScan(hay, sizeof(hay), huge.c_str(), 0) == 0,
+           "PatternScan rejects signature longer than PATTERN_MAX_BYTES");
 }
 
 int main(void)
 {
     test_scan_data();
     test_scan_pattern();
+    test_pattern_compile();
     if (failures)
     {
         fprintf(stderr, "%d failure(s)\n", failures);

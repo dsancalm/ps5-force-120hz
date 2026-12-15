@@ -284,19 +284,6 @@ static bool collect_pids_cb(const struct kinfo_proc* ki, void* arg)
     return true;
 }
 
-void kill_last_pid(const char* procname)
-{
-    struct kill_list_ctx c = {.procname = procname, .mypid = getpid(), .count = 0, .overflow = false};
-    if (proc_foreach(collect_pids_cb, &c) != 0)
-    {
-        return;
-    }
-    for (size_t i = 0; i < c.count; i++)
-    {
-        stop_pid_gracefully(c.pids[i], procname);
-    }
-}
-
 bool kill_last_marked_pid(const char* procname, const char* mark1, const char* mark2)
 {
     struct kill_list_ctx c = {.procname = procname, .mypid = getpid(), .count = 0, .overflow = false};

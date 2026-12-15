@@ -87,7 +87,7 @@ function(embed_files TARGET)
             "${CMAKE_SOURCE_DIR}/host/bin2c.c" ABSOLUTE)
     endif()
     if(NOT DEFINED BIN2C_EXECUTABLE)
-        set(BIN2C_EXECUTABLE "${CMAKE_SOURCE_DIR}/host/bin2c.elf")
+        set(BIN2C_EXECUTABLE "${CMAKE_BINARY_DIR}/bin2c.elf")
     endif()
 
     _embed_ensure_tool(

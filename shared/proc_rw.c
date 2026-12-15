@@ -163,14 +163,7 @@ static int phys_copy_to_remote(unsigned long cr3, const void* from_local_vaddr, 
 
 int userland_copyin_(pid_t pid, const void* buf, intptr_t addr, size_t len, const char* user)
 {
-#if defined(__ORBIS__)
-    const int r = mdbg_copyin(pid, buf, addr, len);
-    if (0 && r == 0)
-    {
-        printf("%s: copied in okay from %s\n", __FUNCSIG__, user);
-    }
-    return r;
-#elif defined(__PROSPERO__)
+#if defined(__PROSPERO__)
     // mdbg copyin works up to 8.20
     if (get_fw_version() <= 0x820)
     {

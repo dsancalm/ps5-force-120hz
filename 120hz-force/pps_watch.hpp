@@ -6,6 +6,7 @@
 #include <sys/types.h>
 
 #include "../shared/lang.h"
+#include "../shared/server_data.h"
 
 // Result of a check that can fail: "can't tell" is kept apart from "no".
 enum check_result

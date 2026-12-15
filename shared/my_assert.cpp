@@ -36,36 +36,4 @@ _Noreturn void my_assertf_(const assert_info* pInfo, const char* fmt, ...)
     va_end(args);
     my_assert_(pInfo, buf);
 }
-
-bool is_true = true;
-
-void is_false_check()
-{
-    assert_on_false(is_true);
-    assertf_on_false(is_true, "is_true %d %d", is_true, 1234);
-}
-
-void is_true_check()
-{
-    assert_on_true(is_true);
-    assertf_on_true(is_true, "is_true %d %d", is_true, 1234);
-}
-
-void always_check()
-{
-    assert_always(0 && "this will always hit");
-}
-
-void alwaysf_check()
-{
-    assertf_always(0 && "this will always hit", "testing format %s %d", "nya", 9999);
-}
-
-void dummy()
-{
-    is_true_check();
-    is_false_check();
-    always_check();
-    alwaysf_check();
-}
 __END_DECLS

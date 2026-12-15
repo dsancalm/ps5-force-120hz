@@ -16,7 +16,6 @@
 #include "../shared/dynlib.h"
 #include "../shared/debug.h"
 #include "../shared/server_data.h"
-#include "../shared/app_metadata.h"
 #include "../shared/macro.h"
 #include "../shared/memory.h"
 
@@ -35,7 +34,6 @@ static_assert(__export_handshake_offset % 4 == 0, "__export_handshake must be 4-
 
 void patch_prx_load_for_signal(patch_frame_context& ctx, const client_data& read_client)
 {
-    dump_dynlib_obj(&ctx.frame_info.obj);
     if (!ctx.frame_start || ctx.frame_size < sizeof(shellcode))
     {
         printf("module-load hook: eh_frame too small (%zu < %zu)\n", (size_t)ctx.frame_size, sizeof(shellcode));
