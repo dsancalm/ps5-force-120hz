@@ -34,6 +34,9 @@
 
 // set by patchShellcore(): true only when every 120Hz hook was installed
 bool g_shellcore_patched = false;
+// set by patchShellcore(): SceShellCore already carries a hook from an earlier load
+// (120hz-force or ps-patch-system) in this boot, so only a reboot gives a clean state
+bool g_shellcore_needs_reboot = false;
 // v1.6.3: the console's language, read by main() before SceShellCore is stopped
 int g_console_lang = LANG_ID_UNKNOWN;
 static bool patch_failed = false;
@@ -234,7 +237,15 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
     }
 }
 
-static void patchGetAppInfoSfo(patch_frame_context* frame, const dynlib_info* obj, const pid_t pid)
+/**
+ * Finds the call to getAppInfoFromDB (from the cache or by pattern) and backs up
+ * its original bytes. Returns 0 if it can't be found, or if it already calls
+ * into eh_frame: then SceShellCore was hooked by an earlier load in this boot,
+ * nothing is written (not even the backup, which would store the hook as the
+ * original) and g_shellcore_needs_reboot is set. Keeps its old name: FUNC_N(0)
+ * is part of the cache file name. The hook itself is hookGetAppInfoSfo().
+ **/
+static uintptr_t patchGetAppInfoSfo(const patch_frame_context* frame, const dynlib_info* obj, const pid_t pid, bool* out_is_new_fw_ps5)
 {
     const uintptr_t mapbase = obj->obj.mapbase;
     const size_t mapsize = obj->obj.mapsize;
@@ -290,44 +301,57 @@ static void patchGetAppInfoSfo(patch_frame_context* frame, const dynlib_info* ob
 
     printf("call_to_getappinfo: %lx is_new_fw_ps5 %d\n", call_to_getappinfo, is_new_fw_ps5);
 
-    if (call_to_getappinfo)
-    {
-        if (patch_buf[0] && file_exists(patch_buf) == FAILED)
-        {
-            debugf("cache file not exist %s\n", patch_buf);
-            if (userland_copyout(pid, call_to_getappinfo, sfo_backup.bytes, sizeof(sfo_backup.bytes)) == 0)
-            {
-                sfo_backup.addr = call_to_getappinfo - mapbase;
-                write_backup_to_disk(patch_buf, &sfo_backup, sizeof(sfo_backup));
-            }
-            else
-            {
-                debugf("failed to read original call_to_getappinfo bytes, skipping backup\n");
-            }
-        }
-        const uintptr_t original_func = pid_read_call(pid, call_to_getappinfo);
-        const uintptr_t frame_end = frame->frame_base + frame->frame_consumed + frame->frame_size;
-        if (!frame->frame_base || !original_func || (original_func >= frame->frame_base && original_func < frame_end))
-        {
-            notify("invalid original getAppInfoFromDB target 0x%lx, aborting hook.", original_func);
-            patch_failed = true;
-            return;
-        }
-        const uintptr_t export_offset = frame->frame_base + (is_new_fw_ps5 ? __export_PS5_GetAppInfoHook2_offset : __export_PS5_GetAppInfoHook_offset);
-        if (pid_write_call(pid, frame->frame_base + __export_GetAppInfoHook_offset, original_func, true) != 0 ||
-            pid_write_call(pid, call_to_getappinfo, export_offset, false) != 0)
-        {
-            notify("failed to write getAppInfoFromDB hook.");
-            patch_failed = true;
-            return;
-        }
-        // no need to modify frame
-    }
-    else
+    if (!call_to_getappinfo)
     {
         notify("failed to find getAppInfoFromDB, patching of runtime sfo will not be possible.");
         patch_failed = true;
+        return 0;
     }
+    const uintptr_t target = pid_read_call(pid, call_to_getappinfo);
+    const uintptr_t frame_end = frame->frame_base + frame->frame_consumed + frame->frame_size;
+    if (target >= frame->frame_base && target < frame_end)
+    {
+        notify("getAppInfoFromDB already hooked (0x%lx in eh_frame): SceShellCore was patched earlier in this boot, reboot needed.", target);
+        g_shellcore_needs_reboot = true;
+        patch_failed = true;
+        return 0;
+    }
+    if (patch_buf[0] && file_exists(patch_buf) == FAILED)
+    {
+        debugf("cache file not exist %s\n", patch_buf);
+        if (userland_copyout(pid, call_to_getappinfo, sfo_backup.bytes, sizeof(sfo_backup.bytes)) == 0)
+        {
+            sfo_backup.addr = call_to_getappinfo - mapbase;
+            write_backup_to_disk(patch_buf, &sfo_backup, sizeof(sfo_backup));
+        }
+        else
+        {
+            debugf("failed to read original call_to_getappinfo bytes, skipping backup\n");
+        }
+    }
+    *out_is_new_fw_ps5 = is_new_fw_ps5;
+    return call_to_getappinfo;
+}
+
+static void hookGetAppInfoSfo(patch_frame_context* frame, const pid_t pid, const uintptr_t call_to_getappinfo, const bool is_new_fw_ps5)
+{
+    const uintptr_t original_func = pid_read_call(pid, call_to_getappinfo);
+    const uintptr_t frame_end = frame->frame_base + frame->frame_consumed + frame->frame_size;
+    if (!frame->frame_base || !original_func || (original_func >= frame->frame_base && original_func < frame_end))
+    {
+        notify("invalid original getAppInfoFromDB target 0x%lx, aborting hook.", original_func);
+        patch_failed = true;
+        return;
+    }
+    const uintptr_t export_offset = frame->frame_base + (is_new_fw_ps5 ? __export_PS5_GetAppInfoHook2_offset : __export_PS5_GetAppInfoHook_offset);
+    if (pid_write_call(pid, frame->frame_base + __export_GetAppInfoHook_offset, original_func, true) != 0 ||
+        pid_write_call(pid, call_to_getappinfo, export_offset, false) != 0)
+    {
+        notify("failed to write getAppInfoFromDB hook.");
+        patch_failed = true;
+        return;
+    }
+    // no need to modify frame
 }
 
 void patchShellcore(const pid_t pid)
@@ -335,6 +359,7 @@ void patchShellcore(const pid_t pid)
     debugf("shellcore pid %d\n", pid);
     patch_failed = false;
     g_shellcore_patched = false;
+    g_shellcore_needs_reboot = false;
     int stop_r = 0;
     func_ret(stop_r = kill(pid, SIGSTOP));
     if (stop_r != 0)
@@ -367,11 +392,18 @@ void patchShellcore(const pid_t pid)
         const uintptr_t fb = obj.obj.eh_frame;
         const uintptr_t fs = obj.obj.eh_frame_size;
         patch_frame_context f = {.frame_base = fb, .frame_start = fb, .frame_size = fs};
-        patchOnNewProcess(&f, &obj, pid);
+        // first, before any hook is written: a call that already jumps into
+        // eh_frame means an earlier load hooked SceShellCore in this boot
+        bool is_new_fw_ps5 = false;
+        const uintptr_t call_to_getappinfo = patchGetAppInfoSfo(&f, &obj, pid, &is_new_fw_ps5);
+        if (!patch_failed)
+        {
+            patchOnNewProcess(&f, &obj, pid);
+        }
         // v1.6.1: the GetAppInfo hook lives in the shellcode patchOnNewProcess writes; without it the call would jump into eh_frame
         if (!patch_failed)
         {
-            patchGetAppInfoSfo(&f, &obj, pid);
+            hookGetAppInfoSfo(&f, pid, call_to_getappinfo, is_new_fw_ps5);
         }
     }
     g_shellcore_patched = shellcore_okay && mprot_okay && !patch_failed;

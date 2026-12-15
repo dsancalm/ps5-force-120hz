@@ -13,7 +13,8 @@ static_assert(SERVER_PORT == WEB_PORT + 16, "SERVER_PORT must equal WEB_PORT + 1
 // (see 120hz-force/main.cpp). At most 16 characters (TDNAMLEN), or it never matches.
 #define OWN_SERVER_MARK "120hz-force-srv"
 // The mark of v1.4 to v1.6.2, then called ps5120hz. A server with it is ours
-// too, so this version replaces it without a reboot. Never change it.
+// too: the launcher asks for a reboot instead of mistaking it for
+// ps-patch-system. Never change it.
 #define OLD_OWN_SERVER_MARK "ps5120hz-srv"
 
 typedef struct client_data

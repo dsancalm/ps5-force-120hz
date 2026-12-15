@@ -181,8 +181,9 @@ static bool detect_proc_cb(const struct kinfo_proc* ki, void* arg)
 }
 
 /**
- * Returns the notice to show if ps-patch-system may be running, or 0 if
- * nothing points to it. Walks the whole process list (not only the lowest pid)
+ * Returns the notice to show if ps-patch-system may be running, or if
+ * 120hz-force was already loaded in this boot (a reboot is needed), or 0 if
+ * nothing points to either. Walks the whole process list (not only the lowest pid)
  * so a foreign patch-server.elf next to our own is never missed, and fails
  * closed if the process list itself cannot be read.
  **/
@@ -213,6 +214,14 @@ static const char* detect_ps_patch_system(void)
         return L10N("No se pudo comprobar de quién es el proceso patch-server.elf (¿ps-patch-system?)." NOT_APPLIED_ES,
                     "Could not check whose process patch-server.elf is (ps-patch-system?)." NOT_APPLIED_EN);
     }
+    // a server of ours (current or ps5120hz mark): 120hz-force was already loaded
+    // in this boot. SceShellCore keeps that load's hooks and the patched-offset
+    // cache may be of another version, so a new load only works after a reboot.
+    if (c.has_own_server)
+    {
+        return L10N("120hz-force ya se cargó desde que se encendió la consola (proceso patch-server.elf). Para cargarlo otra vez o actualizarlo, reinicia la PS5 y carga solo 120hz-force.elf." NOT_APPLIED_ES,
+                    "120hz-force was already loaded since the console was turned on (process patch-server.elf). To load it again or update it, reboot the PS5 and load only 120hz-force.elf." NOT_APPLIED_EN);
+    }
     // its ports, in case it runs under other process names. Any program could
     // use them, so the notice only says the port is taken.
     switch (port_in_use(WEB_PORT))
@@ -226,19 +235,16 @@ static const char* detect_ps_patch_system(void)
             return L10N("No se pudo comprobar el puerto " xstr(WEB_PORT) " (¿ps-patch-system activo?)." NOT_APPLIED_ES,
                         "Could not check port " xstr(WEB_PORT) " (ps-patch-system running?)." NOT_APPLIED_EN);
     }
-    if (!c.has_own_server)
+    switch (port_in_use(SERVER_PORT))
     {
-        switch (port_in_use(SERVER_PORT))
-        {
-            case CHECK_NO:
-                break;
-            case CHECK_YES:
-                return L10N("El puerto " xstr(SERVER_PORT) " (el del servidor de ps-patch-system) ya está en uso: puede ser ps-patch-system u otro programa." NOT_APPLIED_ES,
-                            "Port " xstr(SERVER_PORT) " (ps-patch-system's server) is already in use: it may be ps-patch-system or another program." NOT_APPLIED_EN);
-            case CHECK_UNKNOWN:
-                return L10N("No se pudo comprobar el puerto " xstr(SERVER_PORT) " (¿ps-patch-system activo?)." NOT_APPLIED_ES,
-                            "Could not check port " xstr(SERVER_PORT) " (ps-patch-system running?)." NOT_APPLIED_EN);
-        }
+        case CHECK_NO:
+            break;
+        case CHECK_YES:
+            return L10N("El puerto " xstr(SERVER_PORT) " (el del servidor de ps-patch-system) ya está en uso: puede ser ps-patch-system u otro programa." NOT_APPLIED_ES,
+                        "Port " xstr(SERVER_PORT) " (ps-patch-system's server) is already in use: it may be ps-patch-system or another program." NOT_APPLIED_EN);
+        case CHECK_UNKNOWN:
+            return L10N("No se pudo comprobar el puerto " xstr(SERVER_PORT) " (¿ps-patch-system activo?)." NOT_APPLIED_ES,
+                        "Could not check port " xstr(SERVER_PORT) " (ps-patch-system running?)." NOT_APPLIED_EN);
     }
     return 0;
 }
