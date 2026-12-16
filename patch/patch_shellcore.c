@@ -60,28 +60,35 @@ static void patchAppTimeoutForMonitoredProcs(const dynlib_info* obj, const pid_t
     gen_backup_path(FUNC_N(0), patten, patten_offset, patch_buf, _countof_1(patch_buf));
     make_backup_buf(sfo_backup, 2);
     const bool is_ptr = false;
-    if (restore_cached_backup(pid, mapbase, mapsize, patch_buf, &sfo_backup, sizeof(sfo_backup), sizeof(sfo_backup.bytes), &timeout_branch, is_ptr) == 1)
+    const bool restored = restore_cached_backup(pid, mapbase, mapsize, patch_buf, &sfo_backup, sizeof(sfo_backup), sizeof(sfo_backup.bytes), &timeout_branch, is_ptr) == 1;
+    if (restored)
     {
         debugf("timeout_branch cached %lx\n", timeout_branch);
     }
     else
     {
+        if (!patch_buf[0] || file_exists(patch_buf) == SUCCESS)
+        {
+            patch_failed = true;
+            return;
+        }
         timeout_branch = pid_chunk_scan(pid, mapbase, mapsize, patten, patten_offset);
     }
     debugf("timeout_branch: %lx\n", timeout_branch);
     if (timeout_branch)
     {
-        if (patch_buf[0] && file_exists(patch_buf) == FAILED)
+        if (!restored)
         {
-            debugf("cache file not exist %s\n", patch_buf);
-            if (userland_copyout(pid, timeout_branch, sfo_backup.bytes, sizeof(sfo_backup.bytes)) == 0)
+            if (userland_copyout(pid, timeout_branch, sfo_backup.bytes, sizeof(sfo_backup.bytes)) != 0)
             {
-                sfo_backup.addr = timeout_branch - mapbase;
-                write_backup_to_disk(patch_buf, &sfo_backup, sizeof(sfo_backup));
+                patch_failed = true;
+                return;
             }
-            else
+            sfo_backup.addr = timeout_branch - mapbase;
+            if (write_backup_to_disk(patch_buf, &sfo_backup, sizeof(sfo_backup)) != 0)
             {
-                debugf("failed to read original timeout_branch bytes, skipping backup\n");
+                patch_failed = true;
+                return;
             }
         }
         static const uint8_t p[] = {0x48, 0xe9};
@@ -97,6 +104,10 @@ static void patchAppTimeoutForMonitoredProcs(const dynlib_info* obj, const pid_t
 static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj, const pid_t pid)
 {
     patchAppTimeoutForMonitoredProcs(obj, pid);
+    if (patch_failed)
+    {
+        return;
+    }
     const uintptr_t codebase = frame->frame_start;
     const uintptr_t mapbase = obj->obj.mapbase;
     const size_t mapsize = obj->obj.mapsize;
@@ -141,12 +152,18 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
         uintptr_t pOriginalNewProc = 0;
         make_backup_buf(OnNewProcPtrBackup, sizeof(pOriginalNewProc));
         const bool is_ptr = true;
-        if (restore_cached_backup(pid, mapbase, mapsize, patch_buf, &OnNewProcPtrBackup, sizeof(OnNewProcPtrBackup), sizeof(OnNewProcPtrBackup.bytes), &pOriginalNewProc, is_ptr) == 1)
+        const bool restored = restore_cached_backup(pid, mapbase, mapsize, patch_buf, &OnNewProcPtrBackup, sizeof(OnNewProcPtrBackup), sizeof(OnNewProcPtrBackup.bytes), &pOriginalNewProc, is_ptr) == 1;
+        if (restored)
         {
             debugf("pOriginalNewProc cached %lx\n", pOriginalNewProc);
         }
         else
         {
+            if (!patch_buf[0] || file_exists(patch_buf) == SUCCESS)
+            {
+                patch_failed = true;
+                return;
+            }
             pOriginalNewProc = pid_chunk_scan_data(pid, mapbase, mapsize, &original_newproc, sizeof(original_newproc), patoffset);
         }
         debugf("pOriginalNewProc %lx\n", pOriginalNewProc);
@@ -195,13 +212,16 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
         if (pOriginalNewProc)
         {
             debugf("pOriginalNewProc found okay at %lx\n", pOriginalNewProc);
-            if (patch_buf[0] && file_exists(patch_buf) == FAILED)
+            if (!restored)
             {
-                debugf("cache file not exist %s\n", patch_buf);
                 OnNewProcPtrBackup.addr = original_newproc - mapbase;
                 const uintptr_t ptr_off = pOriginalNewProc - mapbase;
                 memcpy(OnNewProcPtrBackup.bytes, &ptr_off, sizeof(ptr_off));
-                write_backup_to_disk(patch_buf, &OnNewProcPtrBackup, sizeof(OnNewProcPtrBackup));
+                if (write_backup_to_disk(patch_buf, &OnNewProcPtrBackup, sizeof(OnNewProcPtrBackup)) != 0)
+                {
+                    patch_failed = true;
+                    return;
+                }
             }
             // v1.6.1: the shellcode first, so onNewProcess is never pointed at an eh_frame without it
             if (userland_copyin(pid, code_copy, codebase, nbytes) != 0)
@@ -271,6 +291,7 @@ static uintptr_t patchGetAppInfoSfo(const patch_frame_context* frame, const dynl
     bool is_new_fw_ps5 = false;
     char patch_buf[MAX_PATH + 1] = {};
     make_backup_buf(sfo_backup, 5);
+    bool restored = false;
 
     struct sfo_pattern_entry { const char* pattern; size_t offset; bool four_args; };
     static const struct sfo_pattern_entry ps5_patterns[] = {
@@ -311,12 +332,18 @@ static uintptr_t patchGetAppInfoSfo(const patch_frame_context* frame, const dynl
         }
 
         const bool is_ptr = false;
-        if (restore_cached_backup(pid, mapbase, mapsize, patch_buf, &sfo_backup, sizeof(sfo_backup), sizeof(sfo_backup.bytes), &call_to_getappinfo, is_ptr) == 1)
+        restored = restore_cached_backup(pid, mapbase, mapsize, patch_buf, &sfo_backup, sizeof(sfo_backup), sizeof(sfo_backup.bytes), &call_to_getappinfo, is_ptr) == 1;
+        if (restored)
         {
             debugf("call_to_getappinfo cached %lx\n", call_to_getappinfo);
         }
         else
         {
+            if (!patch_buf[0] || file_exists(patch_buf) == SUCCESS)
+            {
+                patch_failed = true;
+                return 0;
+            }
             call_to_getappinfo = pid_chunk_scan(pid, mapbase, mapsize, patten, patten_offset);
         }
 
@@ -339,17 +366,18 @@ static uintptr_t patchGetAppInfoSfo(const patch_frame_context* frame, const dynl
     {
         return 0;
     }
-    if (patch_buf[0] && file_exists(patch_buf) == FAILED)
+    if (!restored)
     {
-        debugf("cache file not exist %s\n", patch_buf);
-        if (userland_copyout(pid, call_to_getappinfo, sfo_backup.bytes, sizeof(sfo_backup.bytes)) == 0)
+        if (userland_copyout(pid, call_to_getappinfo, sfo_backup.bytes, sizeof(sfo_backup.bytes)) != 0)
         {
-            sfo_backup.addr = call_to_getappinfo - mapbase;
-            write_backup_to_disk(patch_buf, &sfo_backup, sizeof(sfo_backup));
+            patch_failed = true;
+            return 0;
         }
-        else
+        sfo_backup.addr = call_to_getappinfo - mapbase;
+        if (write_backup_to_disk(patch_buf, &sfo_backup, sizeof(sfo_backup)) != 0)
         {
-            debugf("failed to read original call_to_getappinfo bytes, skipping backup\n");
+            patch_failed = true;
+            return 0;
         }
     }
     *out_is_new_fw_ps5 = is_new_fw_ps5;

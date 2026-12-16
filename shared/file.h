@@ -1,6 +1,7 @@
 #pragma once
 
 #include <sys/cdefs.h>
+#include <stddef.h>
 
 #define SUCCESS 0
 #define FAILED -1

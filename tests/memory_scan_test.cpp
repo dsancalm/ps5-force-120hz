@@ -3,6 +3,7 @@
 // CI job "host-tests" (tests/run.sh), with a fake userland_copyout over a buffer.
 
 #include "../shared/memory.h"
+#include "../patch-server/videoout_relocate.hpp"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -28,6 +29,14 @@ static const uintptr_t kBase = 0x100000;
 static std::vector<uint8_t> g_mem;
 static uintptr_t g_hole_start = 0, g_hole_end = 0;  // unreadable range, if any
 static size_t g_reads = 0, g_reads_outside = 0;
+static bool g_write_fail = false;
+
+extern "C" int userland_copyin_(pid_t, const void* buf, intptr_t addr, size_t len, const char*)
+{
+    if (g_write_fail || (uintptr_t)addr < kBase || (uintptr_t)addr + len > kBase + g_mem.size()) return -1;
+    memcpy(g_mem.data() + ((uintptr_t)addr - kBase), buf, len);
+    return 0;
+}
 
 extern "C" int userland_copyout_(pid_t, intptr_t addr, void* buf, size_t len, const char*)
 {
@@ -60,6 +69,7 @@ static void module(const size_t size, const uint8_t fill)
     g_mem.assign(size, fill);
     g_hole_start = g_hole_end = 0;
     g_reads = g_reads_outside = 0;
+    g_write_fail = false;
 }
 
 static void put_sym(const size_t off)
@@ -177,6 +187,36 @@ static void test_scan_pattern(void)
     EXPECT(pid_chunk_scan(1, kBase, g_mem.size(), "48\tc7\nC0", 1) == kBase + 513, "uppercase hex, tabs/newlines, and offset work");
 }
 
+static void test_long_patterns_and_retries(void)
+{
+    for (const int len : {65, 66, PATTERN_MAX_BYTES})
+    {
+        module(16384, 0);
+        std::string pattern;
+        for (int i = 0; i < len; ++i) pattern += "ab ";
+        memset(g_mem.data() + 8191, 0xab, len);
+        EXPECT(pid_chunk_scan(1, kBase, g_mem.size(), pattern.c_str(), 0) == kBase + 8191,
+               "maximum-length patterns crossing a chunk boundary are found");
+    }
+    module(16384, 0);
+    put_sym(100);
+    const uintptr_t hook = 0x12345;
+    g_write_fail = true;
+    EXPECT(!relocate_videoout_import(1, kBase, g_mem.size(), kSym, hook), "failed write requires retry");
+    g_write_fail = false;
+    EXPECT(relocate_videoout_import(1, kBase, g_mem.size(), kSym, hook), "write succeeds on retry");
+    uintptr_t stored = 0;
+    memcpy(&stored, g_mem.data() + 100, sizeof(stored));
+    EXPECT(stored == hook, "retry installs hook");
+    EXPECT(relocate_videoout_import(1, kBase, g_mem.size(), kSym, hook), "missing import after complete scan is okay");
+    g_hole_start = kBase + 8192;
+    g_hole_end = kBase + 16384;
+    EXPECT(!relocate_videoout_import(1, kBase, g_mem.size(), kSym, hook), "incomplete scan requires retry");
+    g_hole_start = g_hole_end = 0;
+    EXPECT(relocate_videoout_import(1, kBase, g_mem.size(), kSym, hook), "scan succeeds after read failure clears");
+    EXPECT(!relocate_videoout_import(1, kBase, g_mem.size(), 0, hook), "unresolved symbol requires retry");
+}
+
 static void test_pattern_compile(void)
 {
     int16_t buf[16] = {};
@@ -222,6 +262,7 @@ int main(void)
     test_scan_data();
     test_scan_pattern();
     test_pattern_compile();
+    test_long_patterns_and_retries();
     if (failures)
     {
         fprintf(stderr, "%d failure(s)\n", failures);

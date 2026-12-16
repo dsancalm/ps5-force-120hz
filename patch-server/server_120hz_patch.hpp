@@ -52,7 +52,7 @@ struct patch_120hz_context
     uint32_t m_vo_handle;
     uintptr_t codebase;
 
-    void apply_videoout_hooks_for_module(const dynlib_info& scan_mod, uintptr_t open_addr, uintptr_t regbuf_addr) const;
+    bool apply_videoout_hooks_for_module(const dynlib_info& scan_mod, uintptr_t open_addr, uintptr_t regbuf_addr) const;
     bool upload_symbols();
     bool install_videoout_shellcode();
 };

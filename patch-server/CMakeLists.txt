@@ -13,6 +13,7 @@ add_executable(${PROJECT_NAME}
         server_signal.cpp
         server_thread.cpp
         server_120hz_patch.cpp
+        videoout_relocate.cpp
         patch_reg.cpp
 )
 

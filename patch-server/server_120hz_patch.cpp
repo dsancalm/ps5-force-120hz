@@ -3,6 +3,7 @@
 #include "../shared/proc_rw.h"
 #include "../shared/notify.h"
 #include "../shared/lang.h"
+#include "videoout_relocate.hpp"
 
 #if defined(__PROSPERO__)
 namespace patch_120hz
@@ -11,28 +12,11 @@ namespace patch_120hz
 const uintptr_t g_120hz_on_offset = __export_g_120hz_on_offset;
 }  // namespace patch_120hz
 
-static void relocate_symbol_to_hook_(const int pid, const uintptr_t dst, const char* symbol, const uintptr_t symbol_addr, const dynlib_info& scan_mod)
+bool patch_120hz::patch_120hz_context::apply_videoout_hooks_for_module(const dynlib_info& scan_mod, const uintptr_t open_addr, const uintptr_t regbuf_addr) const
 {
-    if (!symbol_addr)
-    {
-        return;
-    }
-    // this is gonna hurt, nyaaa
-    const uintptr_t source_sym = pid_chunk_scan_data(pid, scan_mod.obj.mapbase, scan_mod.obj.mapsize, &symbol_addr, sizeof(symbol_addr), 0);
-    printf("module %s source_sym 0x%lx for %s\n", scan_mod.path, source_sym, symbol);
-    if (source_sym)
-    {
-        if (userland_copyin(pid, &dst, source_sym, sizeof(dst)) != 0)
-        {
-            printf("failed to relocate %s at 0x%lx in %s\n", symbol, source_sym, scan_mod.path);
-        }
-    }
-}
-
-void patch_120hz::patch_120hz_context::apply_videoout_hooks_for_module(const dynlib_info& scan_mod, const uintptr_t open_addr, const uintptr_t regbuf_addr) const
-{
-    relocate_symbol_to_hook_(m_pid, codebase + sym_hook(sceVideoOutOpen), "sceVideoOutOpen", open_addr, scan_mod);
-    relocate_symbol_to_hook_(m_pid, codebase + sym_hook(sceVideoOutRegisterBuffers), "sceVideoOutRegisterBuffers", regbuf_addr, scan_mod);
+    const bool open_ok = relocate_videoout_import(m_pid, scan_mod.obj.mapbase, scan_mod.obj.mapsize, open_addr, codebase + sym_hook(sceVideoOutOpen));
+    const bool regbuf_ok = relocate_videoout_import(m_pid, scan_mod.obj.mapbase, scan_mod.obj.mapsize, regbuf_addr, codebase + sym_hook(sceVideoOutRegisterBuffers));
+    return open_ok && regbuf_ok;
 }
 
 bool patch_120hz::patch_120hz_context::upload_symbols()

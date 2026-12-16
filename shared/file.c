@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include <stdint.h>
 #include <unistd.h>
 #include <sys/types.h>
 #include <sys/file.h>
@@ -72,24 +73,55 @@ int mkdirs(const char* dir)
 
 int write_file(const char* file_path, const void* data, const size_t size)
 {
-    FILE* fp = 0;
     if (!file_path || !data)
     {
-        return -__LINE__;
+        return -1;
     }
-    fp = fopen(file_path, "wb");
+    const size_t path_len = strlen(file_path);
+    if (path_len > SIZE_MAX - sizeof(".tmp.XXXXXX"))
+    {
+        return -1;
+    }
+    char* temp = malloc(path_len + sizeof(".tmp.XXXXXX"));
+    if (!temp)
+    {
+        return -1;
+    }
+    memcpy(temp, file_path, path_len);
+    memcpy(temp + path_len, ".tmp.XXXXXX", sizeof(".tmp.XXXXXX"));
+    int fd = mkstemp(temp);
+    if (fd < 0)
+    {
+        free(temp);
+        return -1;
+    }
+    FILE* fp = fdopen(fd, "wb");
     if (!fp)
     {
-        return -__LINE__;
+        close(fd);
+        unlink(temp);
+        free(temp);
+        return -1;
     }
-
-    if (fwrite(data, 1, size, fp) != size)
+    int failed = fwrite(data, 1, size, fp) != size;
+    if (!failed && (fflush(fp) != 0 || fsync(fd) != 0))
     {
-        fclose(fp);
-        return -__LINE__;
+        failed = 1;
     }
-    fclose(fp);
-    return 0;
+    if (fclose(fp) != 0)
+    {
+        failed = 1;
+    }
+    if (!failed && rename(temp, file_path) != 0)
+    {
+        failed = 1;
+    }
+    if (failed)
+    {
+        unlink(temp);
+    }
+    free(temp);
+    return failed ? -1 : 0;
 }
 
 int read_file(const char* file_path, void* data, const size_t size)

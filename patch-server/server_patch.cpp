@@ -218,8 +218,10 @@ static void do_120hz_patch(const pid_t pid, dynlib_list& info_list, patch_120hz:
             notify(__FUNCSIG__ ": searching for functions, this will take sometime...");
             notified_start = true;
         }
-        hfr.apply_videoout_hooks_for_module(info, open_addr, regbuf_addr);
-        game.hooked_modules[module_handle] = info.obj.mapbase;
+        if (hfr.apply_videoout_hooks_for_module(info, open_addr, regbuf_addr))
+        {
+            game.hooked_modules[module_handle] = info.obj.mapbase;
+        }
     }
     if (notified_start)
     {

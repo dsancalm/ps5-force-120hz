@@ -20,7 +20,7 @@ g++ -std=c++17 -Wall -Wextra -Werror $san \
 gcc -std=gnu2x -Wall -Wextra -Werror $san '-D__FUNCSIG__="test"' \
     -c shared/memory_scan.c -o "$tmp/memory_scan.o"
 g++ -std=c++17 -Wall -Wextra -Werror $san '-D__FUNCSIG__="test"' \
-    tests/memory_scan_test.cpp shared/memory.cpp "$tmp/memory_scan.o" \
+    tests/memory_scan_test.cpp shared/memory.cpp patch-server/videoout_relocate.cpp "$tmp/memory_scan.o" \
     -o "$tmp/memory_scan_test"
 "$tmp/memory_scan_test"
 
@@ -47,3 +47,8 @@ g++ -std=c++17 -Wall -Wextra -Werror $san \
     tests/sigqueue_test.cpp "$tmp/sigqueue.o" \
     -o "$tmp/sigqueue_test"
 "$tmp/sigqueue_test"
+
+gcc -std=gnu2x -Wall -Wextra -Werror $san -c shared/file.c -o "$tmp/file.o"
+g++ -std=c++17 -Wall -Wextra -Werror $san tests/file_test.cpp "$tmp/file.o" \
+    -Wl,--wrap=fwrite -Wl,--wrap=fsync -Wl,--wrap=fclose -Wl,--wrap=rename -o "$tmp/file_test"
+"$tmp/file_test"

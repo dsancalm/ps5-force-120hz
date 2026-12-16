@@ -12,6 +12,8 @@ size_t PatternCompile(const char* signature, int16_t* out, const size_t cap);
 uintptr_t PatternScanCompiled(const void* module_base, const uint64_t module_size, const int16_t* pattern, const size_t pattern_len, const uint64_t offset);
 uintptr_t PatternScan(const void* module_base, const uint64_t module_size, const char* signature, const uint64_t offset);
 uintptr_t pid_chunk_scan(const int pid, const uintptr_t mem_start, const uintptr_t mem_sz, const char* pattern, const size_t pattern_offset);
+// complete is false if any part could not be read, even when a match was found.
+uintptr_t pid_chunk_scan_data_checked(const int pid, const uintptr_t mem_start, const uintptr_t mem_sz, const void* data, const size_t data_sz, const size_t pattern_offset, bool* complete);
 uintptr_t pid_chunk_scan_data(const int pid, const uintptr_t mem_start, const uintptr_t mem_sz, const void* data, const size_t data_sz, const size_t pattern_offset);
 void hex_dump(const void* data, const size_t size, const uintptr_t real);
 int32_t pid_write_call_(const pid_t pid, const uintptr_t addr, const uintptr_t dest, const bool jmp, const char* user);
