@@ -112,11 +112,6 @@ int import_slots_find(const unsigned long dynsec, const uintptr_t mapbase, const
     {
         return -1;
     }
-    // every module imports something: no relocations at all means a table we don't understand
-    if (!d.pltrelasize && !d.relasize)
-    {
-        return -1;
-    }
     int count = -1;
     Elf64_Sym* const symtab = read_table(d.symtab, d.symtabsize, sizeof(Elf64_Sym));
     char* const strtab = read_table(d.strtab, d.strtabsize, 1);

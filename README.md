@@ -34,9 +34,10 @@ project:
    Since v2.0.0 the payload finds where the game calls those functions in the
    import table of each of its modules, instead of searching the game's whole
    memory while it is stopped, which was very slow in a big game. It only writes
-   where the table and the current content agree; if a table can't be read, it
-   falls back to the old search. The debug build logs how long each game was
-   stopped (`stopped for … ms`). Untested on a PS5.
+   where the table and the current content agree; if a table can't be read, or
+   what it points to can't be hooked, it falls back to the old search once. The
+   debug build logs how long each game was stopped (`stopped for … ms`). Untested
+   on a PS5.
 
 The deployable payload (`120hz-force.elf`) is a *bundle*: when it runs it
 spawns its two internal components through the Prospero elfldr:

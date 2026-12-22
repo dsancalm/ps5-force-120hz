@@ -33,7 +33,7 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   sale enseguida.
 - `patch/`: instala el hook en `SceShellCore` (onNewProcess y GetAppInfo/HFR).
 - `patch-server/`: servidor residente que recibe los juegos nuevos e inyecta el
-  hook de VideoOut (`hook_module` en `server_120hz_patch.cpp`).
+  hook de VideoOut (`hook_module` en `import_hooks.cpp`).
 - `host/`: generador de shellcode (`shellcode_gen.cpp`, `shellcode_parse.hpp`,
   `shellcode/*.cpp`) que se ejecuta en el PC. Sus cabeceras salen en
   `host/generated/{release,debug}/` (no versionado).
@@ -145,6 +145,9 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   sistema aún no lo ha enlazado y pisaría el hook; otro valor es el hook de otro.
 - Los huecos se miran otra vez en cada carga de módulo: así se reintenta una
   escritura fallida y se repone un hook que el sistema haya pisado al enlazar.
+- `stop_game()` manda SIGSTOP y espera a que el juego esté parado (100 ms como
+  mucho): un hilo dentro del kernel, por ejemplo enlazando el juego, sigue hasta
+  salir y podría pisar el hook. Usarla en todo parche nuevo, no `kill` a secas.
 - La idea viene de ps5-vicefx (GPLv3), que usa direcciones fijas de un solo
   juego. No hay código suyo; si se copia algo, va a `NOTICE`.
 - Para medir en una consola: el log de la debug dice en cada carga

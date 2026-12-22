@@ -12,15 +12,19 @@ one it will be published under, for the version in progress).
 ## Español
 
 ### v2.0.0 — 22 dic
-- Commits: `41a2674` (hook por tabla de importaciones y sus tests), otro con esta
-  documentación y, si los hay, los arreglos de la verificación.
+- Commits: `41a2674` (hook por tabla de importaciones y sus tests), `2fcf4a9` y
+  `ca134a2` (documentación) y un último commit con los arreglos de la
+  verificación (esperar a que el juego esté parado de verdad antes de
+  parchearlo, tests de `hook_module` y estas notas).
 - `patch-server` ya no recorre la memoria de todos los módulos del juego, con él
   parado, buscando `sceVideoOutOpen` y `sceVideoOutRegisterBuffers`: lee la tabla
   de importaciones de cada módulo (`shared/import_slots.c`) y va directo al
   hueco. La idea es de ps5-vicefx, que lo hace con una dirección fija de un juego.
 - Se mantienen las salvaguardas: solo se escribe en un hueco con la función real
-  o el salto *lazy* del propio módulo, y si una tabla no se puede leer se usa la
-  búsqueda anterior.
+  o el salto *lazy* del propio módulo, y si una tabla no se puede leer o sus
+  huecos no se pueden enganchar se usa, una vez, la búsqueda anterior.
+- Tras el SIGSTOP se espera (100 ms como mucho) a que el juego esté parado: al ir
+  tan rápido, el sistema podía estar aún enlazándolo y pisar el hook.
 - La lista de módulos se lee una vez por carga (antes, una vez por módulo). Los
   huecos se revisan en cada carga, así que una escritura fallida se reintenta
   (hallazgo del PR 10).
@@ -199,15 +203,20 @@ one it will be published under, for the version in progress).
 ## English
 
 ### v2.0.0 — Dec 22
-- Commits: `41a2674` (hook through the import table and its tests), another with
-  these docs and, if any, the verification fixes.
+- Commits: `41a2674` (hook through the import table and its tests), `2fcf4a9` and
+  `ca134a2` (docs) and a last commit with the verification fixes (wait until the
+  game really is stopped before patching it, tests for `hook_module` and these
+  notes).
 - `patch-server` no longer searches the memory of every module of the game, with
   the game stopped, for `sceVideoOutOpen` and `sceVideoOutRegisterBuffers`: it
   reads each module's import table (`shared/import_slots.c`) and goes straight to
   the slot. The idea is ps5-vicefx's, which does it with an address fixed for one
   game.
 - The safeguards stay: a slot is only written if it holds the real function or
-  the module's own lazy stub, and if a table can't be read the old search runs.
+  the module's own lazy stub, and if a table can't be read or its slots can't be
+  hooked the old search runs, once.
+- After SIGSTOP it waits (100 ms at most) until the game is stopped: being this
+  fast, the system could still be linking it and overwrite the hook.
 - The module list is read once per load (it was once per module). Slots are
   checked on every load, so a failed write is retried (finding from PR 10).
 - The debug log says how many imports were hooked and for how many milliseconds

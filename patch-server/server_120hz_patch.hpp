@@ -40,23 +40,11 @@
 #include <pthread_np.h>
 
 #include "../shared/my_assert.h"
-#include "../shared/import_slots.h"
-
-#include <vector>
+#include "import_hooks.hpp"
 
 namespace patch_120hz
 {
 extern const uintptr_t g_120hz_on_offset;
-
-constexpr size_t kHookedImports = 2;  // sceVideoOutOpen, sceVideoOutRegisterBuffers
-
-// a module of the game and where it keeps the addresses of the hooked imports
-struct hfr_module
-{
-    uintptr_t mapbase;
-    bool scanned;  // its whole memory was already searched (slow, only as a fallback)
-    std::vector<import_slot> slots;
-};
 
 struct patch_120hz_context
 {
@@ -64,16 +52,11 @@ struct patch_120hz_context
     dynlib_info* m_videoout;
     uint32_t m_vo_handle;
     uintptr_t codebase;
-    uintptr_t targets[kHookedImports];  // the real functions
+    import_hook hooks[kHookedImports];
 
-    bool resolve_targets();
-    size_t hook_module(const dynlib_info& mod, hfr_module& state) const;
+    bool resolve_hooks();
     bool upload_symbols();
     bool install_videoout_shellcode();
-
-private:
-    size_t write_slots(const hfr_module& state) const;
-    void scan_slots(const dynlib_info& mod, hfr_module& state) const;
 };
 }  // namespace patch_120hz
 

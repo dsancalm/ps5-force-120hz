@@ -12,110 +12,28 @@ namespace patch_120hz
 const uintptr_t g_120hz_on_offset = __export_g_120hz_on_offset;
 }  // namespace patch_120hz
 
-static const char* const k_import_names[patch_120hz::kHookedImports] = {"sceVideoOutOpen", "sceVideoOutRegisterBuffers"};
-static const uintptr_t k_import_hooks[patch_120hz::kHookedImports] = {
-    patch_120hz::sym_hook(sceVideoOutOpen),
-    patch_120hz::sym_hook(sceVideoOutRegisterBuffers),
-};
-
-bool patch_120hz::patch_120hz_context::resolve_targets()
+bool patch_120hz::patch_120hz_context::resolve_hooks()
 {
+    static const struct
+    {
+        const char* name;
+        uintptr_t hook;
+    } imports[kHookedImports] = {
+        {"sceVideoOutOpen", sym_hook(sceVideoOutOpen)},
+        {"sceVideoOutRegisterBuffers", sym_hook(sceVideoOutRegisterBuffers)},
+    };
     for (size_t i = 0; i < kHookedImports; i++)
     {
-        targets[i] = kernel_dynlib_dlsym(m_pid, m_vo_handle, k_import_names[i]);
-        if (!targets[i])
+        nid_encode(imports[i].name, hooks[i].nid);
+        hooks[i].hook = codebase + imports[i].hook;
+        hooks[i].target = kernel_dynlib_dlsym(m_pid, m_vo_handle, imports[i].name);
+        if (!hooks[i].target)
         {
-            printf("can't find symbol %s with handle 0x%08x\n", k_import_names[i], m_vo_handle);
+            printf("can't find symbol %s with handle 0x%08x\n", imports[i].name, m_vo_handle);
             return false;
         }
     }
     return true;
-}
-
-/**
- * Points every slot that is ready at its hook. Returns how many slots hold their hook.
- **/
-size_t patch_120hz::patch_120hz_context::write_slots(const hfr_module& state) const
-{
-    size_t hooked = 0;
-    for (const import_slot& slot : state.slots)
-    {
-        const uintptr_t target = targets[slot.which];
-        const uintptr_t hook = codebase + k_import_hooks[slot.which];
-        uintptr_t value = 0;
-        if (userland_copyout(m_pid, slot.addr, &value, sizeof(value)) != 0)
-        {
-            continue;
-        }
-        if (value == hook)
-        {
-            hooked++;
-        }
-        else if (import_slot_ready(m_pid, slot.addr, value, target))
-        {
-            const int r = userland_copyin(m_pid, &hook, slot.addr, sizeof(hook));
-            printf("%s slot 0x%lx: 0x%lx -> 0x%lx (%d)\n", k_import_names[slot.which], slot.addr, value, hook, r);
-            hooked += r == 0;
-        }
-    }
-    return hooked;
-}
-
-/**
- * Fallback, the only way before v2.0.0: search the module's whole memory for the
- * functions' addresses. Very slow in a big game.
- **/
-void patch_120hz::patch_120hz_context::scan_slots(const dynlib_info& mod, hfr_module& state) const
-{
-    notify("no usable import table in %s, searching its memory, this will take some time...", mod.path);
-    state.scanned = true;
-    for (size_t i = 0; i < kHookedImports; i++)
-    {
-        const uintptr_t addr = pid_chunk_scan_data(m_pid, mod.obj.mapbase, mod.obj.mapsize, &targets[i], sizeof(targets[i]), 0);
-        if (addr)
-        {
-            state.slots.push_back({addr, i});
-        }
-    }
-}
-
-/**
- * Hooks the module's sceVideoOut imports. Called again on every module load: it
- * costs a read per slot, and it retries a failed write and puts back a hook that
- * the system overwrote when it linked a slot later. Returns how many slots are hooked.
- **/
-size_t patch_120hz::patch_120hz_context::hook_module(const dynlib_info& mod, hfr_module& state) const
-{
-    const bool first_time = state.mapbase != mod.obj.mapbase;
-    if (first_time)
-    {
-        state = {};
-        state.mapbase = mod.obj.mapbase;
-        char nid_buf[kHookedImports][12] = {};
-        const char* nids[kHookedImports] = {};
-        for (size_t i = 0; i < kHookedImports; i++)
-        {
-            nids[i] = nid_encode(k_import_names[i], nid_buf[i]);
-        }
-        import_slot found[16] = {};
-        const int n = import_slots_find(mod.obj.dynsec, mod.obj.mapbase, mod.obj.mapsize, nids, kHookedImports, found, _countof(found));
-        if (n < 0)
-        {
-            scan_slots(mod, state);
-        }
-        else
-        {
-            state.slots.assign(found, found + n);
-        }
-    }
-    size_t hooked = write_slots(state);
-    // the slots may just not be linked yet; if they still aren't on the next load, search the old way, once
-    if (!hooked && !first_time && !state.slots.empty() && !state.scanned)
-    {
-        scan_slots(mod, state);
-        hooked = write_slots(state);
-    }
-    return hooked;
 }
 
 bool patch_120hz::patch_120hz_context::upload_symbols()

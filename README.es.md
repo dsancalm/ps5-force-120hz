@@ -36,8 +36,9 @@ proyecto original:
    la tabla de importaciones de cada uno de sus módulos, en vez de recorrer toda
    la memoria del juego con él parado, que en un juego grande era muy lento. Solo
    escribe donde la tabla y el contenido actual coinciden; si una tabla no se
-   puede leer, usa la búsqueda anterior. La versión debug apunta en su log cuánto
-   estuvo parado cada juego (`stopped for … ms`). Sin probar en una PS5.
+   puede leer, o lo que señala no se puede enganchar, usa una vez la búsqueda
+   anterior. La versión debug apunta en su log cuánto estuvo parado cada juego
+   (`stopped for … ms`). Sin probar en una PS5.
 
 El payload desplegable (`120hz-force.elf`) es un *bundle*: al ejecutarse,
 lanza mediante el elfldr de Prospero sus dos componentes internos:

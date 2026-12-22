@@ -8,6 +8,7 @@ add_compile_definitions(ELF_NAME="${PROJECT_NAME}.elf")
 add_executable(${PROJECT_NAME}
         main.cpp
         patch_signal.cpp
+        import_hooks.cpp
         patch_reg.hpp
         server_patch.cpp
         server_signal.cpp

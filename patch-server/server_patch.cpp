@@ -101,12 +101,11 @@ struct hfr_game
     char title_id[sizeof(app_info::title_id)];
     bool has_title_id;
     uint32_t vo_handle;
-    uintptr_t codebase;
-    uintptr_t targets[patch_120hz::kHookedImports];
+    import_hook hooks[kHookedImports];
     uintptr_t on_addr;
     bool on;
     // by handle: each module's sceVideoOut import slots
-    std::unordered_map<uint32_t, patch_120hz::hfr_module> modules;
+    std::unordered_map<uint32_t, hfr_module> modules;
 };
 static std::unordered_map<pid_t, hfr_game> g_hfr_games;
 // v1.6.4: pids of games that closed with 120Hz on, for watch_120hz_games() to
@@ -156,7 +155,7 @@ static size_t do_120hz_patch(const pid_t pid, std::vector<dynlib_info>& infos)
             return 0;
         }
         hfr.m_vo_handle = videoOut_m;
-        if (!hfr.install_videoout_shellcode() || !hfr.resolve_targets())
+        if (!hfr.install_videoout_shellcode() || !hfr.resolve_hooks())
         {
             return 0;
         }
@@ -171,24 +170,20 @@ static size_t do_120hz_patch(const pid_t pid, std::vector<dynlib_info>& infos)
             game.has_title_id = true;
         }
         game.vo_handle = hfr.m_vo_handle;
-        game.codebase = hfr.codebase;
-        memcpy(game.targets, hfr.targets, sizeof(game.targets));
+        memcpy(game.hooks, hfr.hooks, sizeof(game.hooks));
         game.on_addr = hfr.codebase + patch_120hz::g_120hz_on_offset;
         it = g_hfr_games.insert_or_assign(pid, std::move(game)).first;
     }
 
     hfr_game& game = it->second;
-    hfr.m_vo_handle = game.vo_handle;
-    hfr.codebase = game.codebase;
-    memcpy(hfr.targets, game.targets, sizeof(hfr.targets));
-
     size_t hooked = 0;
     for (const dynlib_info& info : infos)
     {
         const uint32_t module_handle = (uint32_t)info.obj.handle;
         if (module_handle != game.vo_handle)
         {
-            hooked += hfr.hook_module(info, game.modules[module_handle]);
+            const module_view mod = {info.path, info.obj.dynsec, info.obj.mapbase, info.obj.mapsize};
+            hooked += hook_module(pid, mod, game.hooks, game.modules[module_handle]);
         }
     }
     return hooked;
@@ -291,6 +286,30 @@ static void resume_or_kill_pid(const pid_t pid, const char* context)
     }
 }
 
+/**
+ * SIGSTOP, then waits until the game really is stopped: a thread inside the kernel
+ * (linking the game, for one) goes on until it leaves it, and could overwrite what
+ * we patch. After 100 ms it goes on anyway. False if the signal could not be sent.
+ **/
+static bool stop_game(const pid_t pid, const char* context)
+{
+    if (kill(pid, SIGSTOP) != 0)
+    {
+        evlog("%s pid %d: SIGSTOP failed (errno %d)", context, pid, errno);
+        return false;
+    }
+    for (int i = 0; proc_is_stopped(pid) != 1; i++)
+    {
+        if (i == 50)
+        {
+            evlog("%s pid %d: not stopped after 100 ms, patching anyway", context, pid);
+            break;
+        }
+        usleep(2000);
+    }
+    return true;
+}
+
 // for the log: how long a game was kept stopped
 static long now_ms(void)
 {
@@ -338,18 +357,17 @@ void run_elf_user_patch(client_data& read_client)
             // Keep the process stopped across both the module-load hook and the
             // initial PRX scan; if it was already stopped by the system, leave it
             // stopped instead of sending SIGCONT.
+            const long start = now_ms();
             const bool already_stopped = proc_is_stopped(read_client.clientPid) == 1;
             bool we_stopped = false;
             if (!already_stopped)
             {
-                if (kill(read_client.clientPid, SIGSTOP) != 0)
+                if (!stop_game(read_client.clientPid, "newproc"))
                 {
-                    evlog("newproc pid %d: SIGSTOP failed (errno %d)", read_client.clientPid, errno);
                     return;
                 }
                 we_stopped = true;
             }
-            const long start = now_ms();
             size_t hooked = 0;
             if (enable_prx_patch)
             {
@@ -431,12 +449,11 @@ void run_patch(int signo, pid_t pid)
         evlog("handshake pid %d: stopped by someone else, not touching it", pid);
         return;
     }
-    if (kill(pid, SIGSTOP) != 0)
+    const long start = now_ms();
+    if (!stop_game(pid, "handshake"))
     {
-        evlog("handshake pid %d: SIGSTOP failed (errno %d)", pid, errno);
         return;
     }
-    const long start = now_ms();
     size_t hooked = 0;
     client_data read_client = {};
     read_client.clientPid = pid;

@@ -136,12 +136,12 @@ static std::vector<uint64_t> load(const Module& m)
     return d;
 }
 
-static import_slot g_out[4];
+static import_slot g_out[8];
 
-static int find(void)
+static int find(const size_t max = 8)
 {
     memset(g_out, 0, sizeof(g_out));
-    return import_slots_find(kDynsec, kBase, kSize, kNids, 2, g_out, 4);
+    return import_slots_find(kDynsec, kBase, kSize, kNids, 2, g_out, max);
 }
 
 // a game like the real ones: other imports around ours, names with the "#lib#module" suffix
@@ -191,42 +191,44 @@ static void test_find(void)
     m = game();
     m.rela.assign(10, reloc(0x5000, 2, 6));
     load(m);
-    EXPECT(find() == 4, "never more slots than there is room for");
+    EXPECT(find(4) == 4 && !g_out[4].addr, "never more slots than there is room for");
 }
 
 static void test_bad_tables(void)
 {
     g_kernel.clear();
     EXPECT(find() == -1, "an unreadable dynsec is not 'no imports'");
-    EXPECT(import_slots_find(0, kBase, kSize, kNids, 2, g_out, 4) == -1, "nor is a missing one");
+    EXPECT(import_slots_find(0, kBase, kSize, kNids, 2, g_out, 8) == -1, "nor is a missing one");
 
     for (const int field : {kFieldSymtab, kFieldStrtab, kFieldPltrela, kFieldRela})
     {
         std::vector<uint64_t> d = load(game());
+        const auto table = g_kernel[d[field]];  // readable there too: it must be refused, not fail by luck
         d[field] = 0x800001000ul;
+        g_kernel[d[field]] = table;
         put(kDynsec, d);
-        g_kernel_bytes = 0;
         EXPECT(find() == -1, "a table outside the kernel means another layout");
     }
     for (const int field : {kFieldSymtabSize, kFieldPltrelaSize, kFieldRelaSize})
     {
         std::vector<uint64_t> d = load(game());
         d[field] += 1;
+        g_kernel[d[field - 1]].resize(d[field]);
         put(kDynsec, d);
         EXPECT(find() == -1, "a size that is not a whole number of entries means another layout");
     }
     std::vector<uint64_t> d = load(game());
     d[kFieldPltrelaSize] = d[kFieldRelaSize] = 0;
     put(kDynsec, d);
-    EXPECT(find() == -1, "a module without a single relocation means another layout");
-
-    d = load(game());
-    d[kFieldRelaSize] = 1ul << 40;
-    put(kDynsec, d);
-    EXPECT(find() == -1, "an absurd size is refused, not allocated");
+    EXPECT(find() == -1, "imported by a module without a single relocation means another layout");
 
     Module m = game();
-    m.plt[0] = reloc(0x1000, 99, 7);
+    m.rela.assign(64ul * 1024 * 1024 / sizeof(Elf64_Rela) + 1, reloc(0x2000, 0, 8));
+    load(m);
+    EXPECT(find() == -1, "an absurd size is refused, not read");
+
+    m = game();
+    m.plt[0] = reloc(0x1000, m.sym.size(), 7);
     load(m);
     EXPECT(find() == -1, "a relocation to a symbol that doesn't exist means another layout");
 
@@ -264,6 +266,12 @@ static void test_ready(void)
     EXPECT(!import_slot_ready(1, slot, 0x506, target), "a slot without the module's base is not linked yet: the system would overwrite the hook");
     EXPECT(!import_slot_ready(1, slot, 0, target), "nor is an empty one");
     EXPECT(!import_slot_ready(1, slot, kBase + 0x700, target), "someone else's hook is left alone");
+    for (const size_t opcode : {0x500, 0x501})
+    {
+        g_game[kBase][opcode] ^= 1;
+        EXPECT(!import_slot_ready(1, slot, stub + 6, target), "only a real jmp through the slot is a stub");
+        g_game[kBase][opcode] ^= 1;
+    }
 }
 
 int main(void)
