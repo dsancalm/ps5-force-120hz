@@ -137,8 +137,13 @@ int main(void)
     hook_module(1, kMod, kHooks, s);
     EXPECT(g_scans == 2, "once");
 
+    s = {};
+    reset(2, kForeign, kForeign);
     module_view moved = kMod;
     moved.mapbase += 0x100000;
+    hook_module(1, kMod, kHooks, s);
+    hook_module(1, kMod, kHooks, s);
+    hook_module(1, moved, kHooks, s);
     hook_module(1, moved, kHooks, s);
     EXPECT(g_table_reads == 2, "another module under the same handle is looked at from scratch");
     EXPECT(g_scans == 4, "and can be searched, even if the previous one already was");
