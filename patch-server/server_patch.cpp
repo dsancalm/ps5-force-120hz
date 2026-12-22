@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <stdbool.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 #include <sys/sysctl.h>
@@ -89,13 +90,6 @@ static bool is_forbidden_app(const uint32_t name)
 
 static PatchRegistry g_patch_registry;
 
-struct dynlib_list
-{
-    dynlib_info first;
-#if defined(__PROSPERO__)
-    dynlib_info videoout;
-#endif
-};
 #if defined(__PROSPERO__)
 /**
  * v1.6.4: games with the 120Hz hook, by pid: its title id (to tell it from a
@@ -108,10 +102,11 @@ struct hfr_game
     bool has_title_id;
     uint32_t vo_handle;
     uintptr_t codebase;
+    uintptr_t targets[patch_120hz::kHookedImports];
     uintptr_t on_addr;
     bool on;
-    // modules already scanned for sceVideoOut imports (handle -> mapbase)
-    std::unordered_map<uint32_t, uintptr_t> hooked_modules;
+    // by handle: each module's sceVideoOut import slots
+    std::unordered_map<uint32_t, patch_120hz::hfr_module> modules;
 };
 static std::unordered_map<pid_t, hfr_game> g_hfr_games;
 // v1.6.4: pids of games that closed with 120Hz on, for watch_120hz_games() to
@@ -135,33 +130,41 @@ static void hfr_game_closed(const pid_t pid)
 
 /**
  * Installs the 120Hz VideoOut shellcode into pid once (when libSceVideoOut.sprx
- * is present) and relocates sceVideoOut imports in any module not yet scanned
- * (including PRXs loaded after libSceVideoOut.sprx). A failed shellcode upload
- * is not recorded, so the next module load tries again.
+ * is present) and hooks the sceVideoOut imports of every other module (including
+ * PRXs loaded after libSceVideoOut.sprx). A failed install is not recorded,
+ * so the next module load tries again. Returns how many slots are hooked.
  **/
-static void do_120hz_patch(const pid_t pid, dynlib_list& info_list, patch_120hz::patch_120hz_context& hfr, const uint32_t* modules, const ssize_t module_count)
+static size_t do_120hz_patch(const pid_t pid, std::vector<dynlib_info>& infos)
 {
     constexpr auto hfr_h = sid("#hfr");
+    patch_120hz::patch_120hz_context hfr = {};
+    hfr.m_pid = pid;
     auto it = g_hfr_games.find(pid);
     if (it == g_hfr_games.end() || !g_patch_registry.is_patched(pid, 1, hfr_h))
     {
         constexpr auto videoOut_h = sid("libSceVideoOut.sprx");
         const uint32_t videoOut_m = g_patch_registry.find_module(pid, videoOut_h);
-        if (!videoOut_m || kernel_dynlib_info2(pid, videoOut_m, &info_list.videoout) != 0)
+        for (dynlib_info& info : infos)
         {
-            return;
+            if (videoOut_m && (uint32_t)info.obj.handle == videoOut_m)
+            {
+                hfr.m_videoout = &info;
+            }
         }
-        hfr.m_videoout = &info_list.videoout;
-        hfr.m_vo_handle = (uint32_t)hfr.m_videoout->obj.handle;
-        if (!hfr.install_videoout_shellcode())
+        if (!hfr.m_videoout)
         {
-            return;
+            return 0;
+        }
+        hfr.m_vo_handle = videoOut_m;
+        if (!hfr.install_videoout_shellcode() || !hfr.resolve_targets())
+        {
+            return 0;
         }
         g_patch_registry.mark_patched(pid, 1, hfr_h);
         hfr_game game = {};
         app_info inf = {};
         // v1.6.4: without its title id a later process with this pid can't be
-        // told apart, so that game gets no close notice (we still track hooked_modules)
+        // told apart, so that game gets no close notice (we still track its modules)
         if (sceKernelGetAppInfo(pid, &inf) == 0)
         {
             memcpy(game.title_id, inf.title_id, sizeof(game.title_id));
@@ -169,6 +172,7 @@ static void do_120hz_patch(const pid_t pid, dynlib_list& info_list, patch_120hz:
         }
         game.vo_handle = hfr.m_vo_handle;
         game.codebase = hfr.codebase;
+        memcpy(game.targets, hfr.targets, sizeof(game.targets));
         game.on_addr = hfr.codebase + patch_120hz::g_120hz_on_offset;
         it = g_hfr_games.insert_or_assign(pid, std::move(game)).first;
     }
@@ -176,55 +180,18 @@ static void do_120hz_patch(const pid_t pid, dynlib_list& info_list, patch_120hz:
     hfr_game& game = it->second;
     hfr.m_vo_handle = game.vo_handle;
     hfr.codebase = game.codebase;
+    memcpy(hfr.targets, game.targets, sizeof(hfr.targets));
 
-    bool resolved = false;
-    uintptr_t open_addr = 0;
-    uintptr_t regbuf_addr = 0;
-    bool notified_start = false;
-    for (ssize_t i = 0; i < module_count; i++)
+    size_t hooked = 0;
+    for (const dynlib_info& info : infos)
     {
-        const uint32_t module_handle = modules[i];
-        if (module_handle == game.vo_handle)
+        const uint32_t module_handle = (uint32_t)info.obj.handle;
+        if (module_handle != game.vo_handle)
         {
-            continue;
+            hooked += hfr.hook_module(info, game.modules[module_handle]);
         }
-        dynlib_info info = {};
-        if (kernel_dynlib_info2(pid, module_handle, &info) != 0)
-        {
-            continue;
-        }
-        const auto prev = game.hooked_modules.find(module_handle);
-        if (prev != game.hooked_modules.end() && prev->second == info.obj.mapbase)
-        {
-            continue;
-        }
-        if (!resolved)
-        {
-            open_addr = kernel_dynlib_dlsym(pid, game.vo_handle, "sceVideoOutOpen");
-            regbuf_addr = kernel_dynlib_dlsym(pid, game.vo_handle, "sceVideoOutRegisterBuffers");
-            resolved = true;
-            if (!open_addr)
-            {
-                printf("can't find symbol sceVideoOutOpen with handle 0x%08x\n", game.vo_handle);
-            }
-            if (!regbuf_addr)
-            {
-                printf("can't find symbol sceVideoOutRegisterBuffers with handle 0x%08x\n", game.vo_handle);
-            }
-            if (!open_addr && !regbuf_addr)
-            {
-                break;
-            }
-            notify(__FUNCSIG__ ": searching for functions, this will take sometime...");
-            notified_start = true;
-        }
-        hfr.apply_videoout_hooks_for_module(info, open_addr, regbuf_addr);
-        game.hooked_modules[module_handle] = info.obj.mapbase;
     }
-    if (notified_start)
-    {
-        notify(__FUNCSIG__ ": finalize");
-    }
+    return hooked;
 }
 #endif
 
@@ -238,65 +205,39 @@ static void do_120hz_patch(const pid_t pid, dynlib_list& info_list, patch_120hz:
  **/
 static std::mutex g_prx_load_patch_mtx;
 
-// the caller holds g_prx_load_patch_mtx
-static void run_prx_load_patch(const client_data& read_client)
+// the caller holds g_prx_load_patch_mtx. Returns how many sceVideoOut import slots are hooked.
+static size_t run_prx_load_patch(const client_data& read_client)
 {
-    uint32_t modules[256] = {};
-    dynlib_list info_list = {};
-    const int rf = kernel_dynlib_info2(read_client.clientPid, 0, &info_list.first);
-    const ssize_t module_count = (ssize_t)kernel_dynlib_handle_list(read_client.clientPid, modules, _countof(modules));
-    if (rf == 0 && module_count > 0)
+    const pid_t pid = read_client.clientPid;
+    std::vector<dynlib_info> infos(256);
+    const int module_count = kernel_dynlib_info_list(pid, infos.data(), infos.size());
+    if (module_count <= 0)
     {
-#if defined(__PROSPERO__)
-        patch_120hz::patch_120hz_context hfr = {};
-        hfr.m_pid = read_client.clientPid;
-#endif
-        for (ssize_t i = 0; i < module_count; i++)
-        {
-            const uint32_t module_handle = modules[i];
-            dynlib_info info = {};
-            const int r = kernel_dynlib_info2(read_client.clientPid, module_handle, &info);
-            if (r == 0)
-            {
-                const char* prx_base = basename(info.path);
-                if (prx_base && prx_base[0])
-                {
-                    const auto prx_base_h = sid(prx_base);
-                    if (!g_patch_registry.is_patched(read_client.clientPid, module_handle, prx_base_h))
-                    {
-                        g_patch_registry.mark_patched(read_client.clientPid, module_handle, prx_base_h);
-                        // if (0)
-                        {
-                            printf("proc=%s pid=%d module=%s handle=0x%x\n",
-                                   info_list.first.path,
-                                   read_client.clientPid,
-                                   info.path,
-                                   module_handle);
-                        }
-                    }
-                }
-                else
-                {
-                    if (0)
-                    {
-                        printf("Already patched, skipping: proc=%s pid=%d module=%s handle=0x%x\n",
-                               info_list.first.path,
-                               read_client.clientPid,
-                               info.path,
-                               module_handle);
-                    }
-                }
-            }
-            else
-            {
-                printf("kernel_dynlib_info2 failed %d\n", r);
-            }
-        }
-#if defined(__PROSPERO__)
-        // v1.6.1: after marking this round's modules, so a libSceVideoOut loaded last is found now
-        do_120hz_patch(read_client.clientPid, info_list, hfr, modules, module_count);
-#endif
+        printf("kernel_dynlib_info_list failed %d\n", module_count);
+        return 0;
     }
+    infos.resize(module_count);
+    for (dynlib_info& info : infos)
+    {
+        const uint32_t module_handle = (uint32_t)info.obj.handle;
+        const char* prx_base = basename(info.path);
+        if (!prx_base || !prx_base[0])
+        {
+            continue;
+        }
+        const auto prx_base_h = sid(prx_base);
+        if (!g_patch_registry.is_patched(pid, module_handle, prx_base_h))
+        {
+            g_patch_registry.mark_patched(pid, module_handle, prx_base_h);
+            printf("pid=%d module=%s handle=0x%x\n", pid, info.path, module_handle);
+        }
+    }
+#if defined(__PROSPERO__)
+    // v1.6.1: after marking this round's modules, so a libSceVideoOut loaded last is found now
+    return do_120hz_patch(pid, infos);
+#else
+    return 0;
+#endif
 }
 
 /**
@@ -350,6 +291,14 @@ static void resume_or_kill_pid(const pid_t pid, const char* context)
     }
 }
 
+// for the log: how long a game was kept stopped
+static long now_ms(void)
+{
+    struct timespec ts = {};
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
 void run_elf_user_patch(client_data& read_client)
 {
     std::lock_guard<std::mutex> lock(g_prx_load_patch_mtx);
@@ -400,6 +349,8 @@ void run_elf_user_patch(client_data& read_client)
                 }
                 we_stopped = true;
             }
+            const long start = now_ms();
+            size_t hooked = 0;
             if (enable_prx_patch)
             {
                 patch_frame_context libkernel_eh_frame_patch = {};
@@ -414,12 +365,14 @@ void run_elf_user_patch(client_data& read_client)
             if (mod_base && *mod_base)
             {
                 // ps5-force-120hz: no XML game patches here, only the 120Hz video-out patch.
-                run_prx_load_patch(read_client);
+                hooked = run_prx_load_patch(read_client);
             }
+            const long elapsed = now_ms() - start;
             if (we_stopped)
             {
                 resume_or_kill_pid(read_client.clientPid, "newproc");
             }
+            evlog("newproc pid %d %s: %zu sceVideoOut import(s) hooked, stopped for %ld ms", read_client.clientPid, appinfo.title_id, hooked, elapsed);
         }
     }
 }
@@ -483,6 +436,8 @@ void run_patch(int signo, pid_t pid)
         evlog("handshake pid %d: SIGSTOP failed (errno %d)", pid, errno);
         return;
     }
+    const long start = now_ms();
+    size_t hooked = 0;
     client_data read_client = {};
     read_client.clientPid = pid;
     app_info appinfo = {};
@@ -490,7 +445,7 @@ void run_patch(int signo, pid_t pid)
     if (got_info)
     {
         read_client.appid = appinfo.app_id;
-        run_prx_load_patch(read_client);
+        hooked = run_prx_load_patch(read_client);
     }
     else
     {
@@ -499,9 +454,10 @@ void run_patch(int signo, pid_t pid)
     }
     // ack while it is still stopped: every module loaded up to req is patched now
     const int ack_r = userland_copyin(pid, &hs.req, hs_addr + offsetof(hook_handshake, ack), sizeof(hs.req));
+    const long elapsed = now_ms() - start;
     resume_or_kill_pid(pid, "handshake");
     // log after SIGCONT, so the file write doesn't keep the game stopped
-    evlog("handshake pid %d %s: req %u answered (ack write %d)", pid, got_info ? appinfo.title_id : "?", hs.req, ack_r);
+    evlog("handshake pid %d %s: req %u answered (ack write %d), %zu sceVideoOut import(s) hooked, stopped for %ld ms", pid, got_info ? appinfo.title_id : "?", hs.req, ack_r, hooked, elapsed);
 }
 
 /**

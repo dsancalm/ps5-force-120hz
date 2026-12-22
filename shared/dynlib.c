@@ -14,12 +14,11 @@ static size_t offset_proc(void)
 #endif
 }
 
-int kernel_dynlib_handle_list(const int pid, unsigned int* handles_out, const unsigned long max_count)
+int kernel_dynlib_info_list(const int pid, dynlib_info* out, const unsigned long max_count)
 {
     unsigned long kproc;
     unsigned long kaddr;
-    long temphandle;
-    unsigned int count = 0;
+    int count = 0;
 
     if (!(kproc = kernel_get_proc(pid)))
     {
@@ -31,35 +30,29 @@ int kernel_dynlib_handle_list(const int pid, unsigned int* handles_out, const un
         return -__LINE__;
     }
 
-    do
+    // the list head and each module start with the address of the next module
+    if (kernel_copyout(kaddr, &kaddr, sizeof(kaddr)) < 0)
     {
-        if (kernel_copyout(kaddr, &kaddr, sizeof(kaddr)) < 0)
+        return -__LINE__;
+    }
+    while (kaddr && (unsigned long)count < max_count)
+    {
+        dynlib_info* const info = &out[count];
+        if (kernel_copyout(kaddr, &info->obj, sizeof(info->obj)) < 0)
         {
             return -__LINE__;
         }
-        if (!kaddr)
+        kaddr = info->obj.next;
+        if (!info->obj.path || kernel_copyout(info->obj.path, info->path, sizeof(info->path)) < 0)
         {
-            break;
+            continue;  // no path: skipped, like a module kernel_dynlib_info2() fails on
         }
-        if (kernel_copyout(kaddr + __builtin_offsetof(dynlib_obj_t, handle),
-                           &temphandle,
-                           sizeof(temphandle)) < 0)
-        {
-            return -__LINE__;
-        }
+        info->path[_countof_1(info->path)] = '\0';
+        info->name[0] = '\0';
+        count++;
+    }
 
-        if (count < max_count)
-        {
-            handles_out[count++] = (unsigned int)temphandle;
-        }
-        else
-        {
-            break;
-        }
-
-    } while (1);
-
-    return (int)count;
+    return count;
 }
 
 int kernel_dynlib_info2(const int pid, const unsigned int handle, dynlib_info* info)
