@@ -148,6 +148,8 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
 - `stop_game()` manda SIGSTOP y espera a que el juego esté parado (100 ms como
   mucho): un hilo dentro del kernel, por ejemplo enlazando el juego, sigue hasta
   salir y podría pisar el hook. Usarla en todo parche nuevo, no `kill` a secas.
+  Como el kernel puede dar por parado a un juego que aún está enlazando,
+  `hook_module()` reintenta otros 100 ms si ningún hueco está listo la primera vez.
 - La idea viene de ps5-vicefx (GPLv3), que usa direcciones fijas de un solo
   juego. No hay código suyo; si se copia algo, va a `NOTICE`.
 - Para medir en una consola: el log de la debug dice en cada carga

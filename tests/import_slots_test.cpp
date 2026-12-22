@@ -184,9 +184,11 @@ static void test_find(void)
     m = Module();
     const size_t open = m.import("Up36PTk687E#C#D");
     m.rela.assign(8192 * 3 + 5, reloc(0x2000, 0, 8));
+    m.rela[8191] = reloc(0x3ff0, open, 6);
+    m.rela[8192] = reloc(0x3ff8, open, 6);
     m.rela.push_back(reloc(0x4000, open, 6));
     load(m);
-    EXPECT(find() == 1 && g_out[0].addr == kBase + 0x4000, "the last entry of a table read in pieces is found");
+    EXPECT(find() == 3, "no entry is lost at the borders or the end of a table read in pieces");
 
     m = game();
     m.rela.assign(10, reloc(0x5000, 2, 6));

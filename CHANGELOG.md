@@ -13,9 +13,10 @@ one it will be published under, for the version in progress).
 
 ### v2.0.0 — 22 dic
 - Commits: `41a2674` (hook por tabla de importaciones y sus tests), `2fcf4a9` y
-  `ca134a2` (documentación) y un último commit con los arreglos de la
-  verificación (esperar a que el juego esté parado de verdad antes de
-  parchearlo, tests de `hook_module` y estas notas).
+  `ca134a2` (documentación), `ee8d94f` (primera verificación: esperar a que el
+  juego esté parado de verdad antes de parchearlo y tests de `hook_module`) y un
+  último commit con los de la segunda (esperar también si el sistema aún está
+  enlazando el juego).
 - `patch-server` ya no recorre la memoria de todos los módulos del juego, con él
   parado, buscando `sceVideoOutOpen` y `sceVideoOutRegisterBuffers`: lee la tabla
   de importaciones de cada módulo (`shared/import_slots.c`) y va directo al
@@ -24,7 +25,8 @@ one it will be published under, for the version in progress).
   o el salto *lazy* del propio módulo, y si una tabla no se puede leer o sus
   huecos no se pueden enganchar se usa, una vez, la búsqueda anterior.
 - Tras el SIGSTOP se espera (100 ms como mucho) a que el juego esté parado: al ir
-  tan rápido, el sistema podía estar aún enlazándolo y pisar el hook.
+  tan rápido, el sistema podía estar aún enlazándolo y pisar el hook. Si los
+  huecos aún no están listos, se reintenta hasta otros 100 ms.
 - La lista de módulos se lee una vez por carga (antes, una vez por módulo). Los
   huecos se revisan en cada carga, así que una escritura fallida se reintenta
   (hallazgo del PR 10).
@@ -204,9 +206,9 @@ one it will be published under, for the version in progress).
 
 ### v2.0.0 — Dec 22
 - Commits: `41a2674` (hook through the import table and its tests), `2fcf4a9` and
-  `ca134a2` (docs) and a last commit with the verification fixes (wait until the
-  game really is stopped before patching it, tests for `hook_module` and these
-  notes).
+  `ca134a2` (docs), `ee8d94f` (first verification: wait until the game really is
+  stopped before patching it, and tests for `hook_module`) and a last commit with
+  the second one's (also wait if the system is still linking the game).
 - `patch-server` no longer searches the memory of every module of the game, with
   the game stopped, for `sceVideoOutOpen` and `sceVideoOutRegisterBuffers`: it
   reads each module's import table (`shared/import_slots.c`) and goes straight to
@@ -216,7 +218,8 @@ one it will be published under, for the version in progress).
   the module's own lazy stub, and if a table can't be read or its slots can't be
   hooked the old search runs, once.
 - After SIGSTOP it waits (100 ms at most) until the game is stopped: being this
-  fast, the system could still be linking it and overwrite the hook.
+  fast, the system could still be linking it and overwrite the hook. If the slots
+  are not ready yet, it retries for up to another 100 ms.
 - The module list is read once per load (it was once per module). Slots are
   checked on every load, so a failed write is retried (finding from PR 10).
 - The debug log says how many imports were hooked and for how many milliseconds

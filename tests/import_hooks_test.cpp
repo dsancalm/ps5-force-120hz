@@ -33,6 +33,7 @@ static int g_table;                           // what import_slots_find() answer
 static uintptr_t g_scan_result;               // where the slow search finds sceVideoOutOpen
 static int g_scans, g_table_reads;
 static bool g_write_fails;
+static int g_links_after;  // reads until the system links kSlotA and kSlotB, 0 for never
 
 extern "C" int import_slots_find(const unsigned long, const uintptr_t, const size_t, const char* const*, const size_t, struct import_slot* out, const size_t)
 {
@@ -55,6 +56,11 @@ extern "C" uintptr_t pid_chunk_scan_data(const int, const uintptr_t, const uintp
 }
 extern "C" int userland_copyout_(pid_t, intptr_t addr, void* buf, size_t len, const char*)
 {
+    if (g_links_after && --g_links_after == 0)
+    {
+        g_mem[kSlotA] = kOpen;
+        g_mem[kSlotB] = kRegBuf;
+    }
     memcpy(buf, &g_mem[(uintptr_t)addr], len);
     return 0;
 }
@@ -78,6 +84,7 @@ static void reset(const int table, const uintptr_t a, const uintptr_t b)
     g_scan_result = 0;
     g_scans = g_table_reads = 0;
     g_write_fails = false;
+    g_links_after = 0;
 }
 
 int main(void)
@@ -109,6 +116,11 @@ int main(void)
     EXPECT(hook_module(1, kMod, kHooks, s) == 2 && g_scans == 0, "and hooked once it is linked");
 
     s = {};
+    reset(2, kUnlinked, kUnlinked);
+    g_links_after = 9;
+    EXPECT(hook_module(1, kMod, kHooks, s) == 2 && g_scans == 0, "a game being linked right now is hooked without another module load");
+
+    s = {};
     reset(2, kForeign, kForeign);
     for (int i = 0; i < 5; i++)
     {
@@ -129,6 +141,7 @@ int main(void)
     moved.mapbase += 0x100000;
     hook_module(1, moved, kHooks, s);
     EXPECT(g_table_reads == 2, "another module under the same handle is looked at from scratch");
+    EXPECT(g_scans == 4, "and can be searched, even if the previous one already was");
 
     if (failures)
     {

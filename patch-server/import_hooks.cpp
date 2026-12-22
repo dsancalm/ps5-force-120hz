@@ -1,6 +1,7 @@
 #include "import_hooks.hpp"
 
 #include <stdio.h>
+#include <unistd.h>
 
 #include "../shared/macro.h"
 #include "../shared/memory.h"
@@ -73,6 +74,13 @@ size_t hook_module(const pid_t pid, const module_view& mod, const import_hook (&
         }
     }
     size_t hooked = write_slots(pid, hooks, state);
+    // the system may be linking the game right now, inside the kernel, even with the
+    // game stopped: give it 100 ms, there may not be another module load to retry on
+    for (int i = 0; first_time && !hooked && !state.slots.empty() && i < 50; i++)
+    {
+        usleep(2000);
+        hooked = write_slots(pid, hooks, state);
+    }
     // the slots may just not be linked yet; if they still aren't on the next load, search the old way, once
     if (!hooked && !first_time && !state.slots.empty() && !state.scanned)
     {
