@@ -32,6 +32,14 @@ proyecto original:
    modo de 120 Hz cuando el televisor lo soporta
    (`sceVideoOutIsOutputSupported`).
 
+   Desde la v2.0.0 el payload encuentra dónde llama el juego a esas funciones en
+   la tabla de importaciones de cada uno de sus módulos, en vez de recorrer toda
+   la memoria del juego con él parado, que en un juego grande era muy lento. Solo
+   escribe donde la tabla y el contenido actual coinciden; si una tabla no se
+   puede leer, o lo que señala no se puede enganchar, usa una vez la búsqueda
+   anterior. La versión debug apunta en su log cuánto estuvo parado cada juego
+   (`stopped for … ms`). Sin probar en una PS5.
+
 El payload desplegable (`120hz-force.elf`) es un *bundle*: al ejecutarse,
 lanza mediante el elfldr de Prospero sus dos componentes internos:
 
@@ -318,6 +326,8 @@ Ver [CHANGELOG.md](CHANGELOG.md) y las [releases](https://github.com/dsancalm/ps
   implementación de `sigqueue`.
 - [idlesauce](https://github.com/idlesauce) — truco de escritura de memoria
   `proc_rw` en firmwares 8.20+.
+- [windystrife / ps5-vicefx](https://github.com/windystrife/ps5-vicefx) — la idea
+  de ir directo al hueco de la importación (v2.0.0; no se usa código suyo).
 - [pugixml](https://github.com/zeux/pugixml) (MIT) — lectura del ajuste de
   ps-patch-system (v1.6).
 

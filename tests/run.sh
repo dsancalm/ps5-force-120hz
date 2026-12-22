@@ -24,6 +24,18 @@ g++ -std=c++17 -Wall -Wextra -Werror $san '-D__FUNCSIG__="test"' \
     -o "$tmp/memory_scan_test"
 "$tmp/memory_scan_test"
 
+gcc -std=gnu2x -Wall -Wextra -Werror $san '-D__FUNCSIG__="test"' \
+    -c shared/import_slots.c -o "$tmp/import_slots.o"
+g++ -std=c++17 -Wall -Wextra -Werror $san \
+    tests/import_slots_test.cpp "$tmp/import_slots.o" \
+    -o "$tmp/import_slots_test"
+"$tmp/import_slots_test"
+
+g++ -std=c++20 -Wall -Wextra -Werror $san '-D__FUNCSIG__="test"' \
+    tests/import_hooks_test.cpp patch-server/import_hooks.cpp \
+    -o "$tmp/import_hooks_test"
+"$tmp/import_hooks_test"
+
 g++ -std=c++17 -Wall -Wextra -Werror $san \
     tests/ps4_title_test.cpp -o "$tmp/ps4_title_test"
 "$tmp/ps4_title_test"

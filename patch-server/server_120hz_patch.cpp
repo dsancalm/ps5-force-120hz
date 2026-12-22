@@ -3,6 +3,7 @@
 #include "../shared/proc_rw.h"
 #include "../shared/notify.h"
 #include "../shared/lang.h"
+#include <ps5/nid.h>
 
 #if defined(__PROSPERO__)
 namespace patch_120hz
@@ -11,28 +12,28 @@ namespace patch_120hz
 const uintptr_t g_120hz_on_offset = __export_g_120hz_on_offset;
 }  // namespace patch_120hz
 
-static void relocate_symbol_to_hook_(const int pid, const uintptr_t dst, const char* symbol, const uintptr_t symbol_addr, const dynlib_info& scan_mod)
+bool patch_120hz::patch_120hz_context::resolve_hooks()
 {
-    if (!symbol_addr)
+    static const struct
     {
-        return;
-    }
-    // this is gonna hurt, nyaaa
-    const uintptr_t source_sym = pid_chunk_scan_data(pid, scan_mod.obj.mapbase, scan_mod.obj.mapsize, &symbol_addr, sizeof(symbol_addr), 0);
-    printf("module %s source_sym 0x%lx for %s\n", scan_mod.path, source_sym, symbol);
-    if (source_sym)
+        const char* name;
+        uintptr_t hook;
+    } imports[kHookedImports] = {
+        {"sceVideoOutOpen", sym_hook(sceVideoOutOpen)},
+        {"sceVideoOutRegisterBuffers", sym_hook(sceVideoOutRegisterBuffers)},
+    };
+    for (size_t i = 0; i < kHookedImports; i++)
     {
-        if (userland_copyin(pid, &dst, source_sym, sizeof(dst)) != 0)
+        nid_encode(imports[i].name, hooks[i].nid);
+        hooks[i].hook = codebase + imports[i].hook;
+        hooks[i].target = kernel_dynlib_dlsym(m_pid, m_vo_handle, imports[i].name);
+        if (!hooks[i].target)
         {
-            printf("failed to relocate %s at 0x%lx in %s\n", symbol, source_sym, scan_mod.path);
+            printf("can't find symbol %s with handle 0x%08x\n", imports[i].name, m_vo_handle);
+            return false;
         }
     }
-}
-
-void patch_120hz::patch_120hz_context::apply_videoout_hooks_for_module(const dynlib_info& scan_mod, const uintptr_t open_addr, const uintptr_t regbuf_addr) const
-{
-    relocate_symbol_to_hook_(m_pid, codebase + sym_hook(sceVideoOutOpen), "sceVideoOutOpen", open_addr, scan_mod);
-    relocate_symbol_to_hook_(m_pid, codebase + sym_hook(sceVideoOutRegisterBuffers), "sceVideoOutRegisterBuffers", regbuf_addr, scan_mod);
+    return true;
 }
 
 bool patch_120hz::patch_120hz_context::upload_symbols()

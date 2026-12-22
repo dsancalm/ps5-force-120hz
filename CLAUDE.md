@@ -33,16 +33,17 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   sale enseguida.
 - `patch/`: instala el hook en `SceShellCore` (onNewProcess y GetAppInfo/HFR).
 - `patch-server/`: servidor residente que recibe los juegos nuevos e inyecta el
-  hook de VideoOut.
+  hook de VideoOut (`hook_module` en `import_hooks.cpp`).
 - `host/`: generador de shellcode (`shellcode_gen.cpp`, `shellcode_parse.hpp`,
   `shellcode/*.cpp`) que se ejecuta en el PC. Sus cabeceras salen en
   `host/generated/{release,debug}/` (no versionado).
-- `shared/`: librería común (proc, memoria, `backup_path`, notificaciones, log,
-  símbolos).
+- `shared/`: librería común (proc, memoria, tablas de importación
+  (`import_slots.*`), `backup_path`, notificaciones, log, símbolos).
 - `extern/`: submódulos `prospero-elfldr` (GPLv3: submódulo para no copiar su
   fuente, pero se enlaza en el ELF) y `pugixml`.
-- `tests/`: tests en el PC (detección, escaneo de memoria, título PS4, idioma,
-  helpers de `shared/`/`host/` y `sigqueue`, con ASan/UBSan en `tests/run.sh`).
+- `tests/`: tests en el PC (detección, escaneo de memoria, tablas de importación,
+  título PS4, idioma, helpers de `shared/`/`host/` y `sigqueue`, con ASan/UBSan
+  en `tests/run.sh`).
 - `cmake/`, `build.sh`, `.github/workflows/build.yml`.
 - `.github/ISSUE_TEMPLATE/compatibility-report.yml`: formulario de *issue* para
   reportar juegos probados (juego e ID PPSA, firmware, versión del ELF,
@@ -128,6 +129,32 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   otro proceso va bajo ese mutex. Para cerrar un servidor: SIGTERM, y SIGKILL
   solo si sigue vivo tras la espera (`kill_last_marked_pid`, `stop_own_server`).
 
+## Hook de los imports de VideoOut (v2.0.0)
+
+- El juego está parado mientras se parchea: lo que tarde `patch-server` es lo que
+  tarda el juego. No recorrer la memoria de los módulos en el camino normal: el
+  hueco sale de `import_slots_find()`, que lee la tabla de importaciones que
+  guarda el kernel (`dynlib_dynsec_t`), y casi ningún módulo importa
+  `sceVideoOut`.
+- `import_slots_find()` devuelve -1 (no 0) ante cualquier tabla rara: 0 significa
+  «no lo importa» y deja el módulo sin hook y sin buscar. Con -1 se usa la
+  búsqueda antigua (`scan_slots`), una vez por módulo. También se usa si en la
+  carga siguiente los huecos siguen sin poder engancharse.
+- Un hueco solo se escribe si contiene la función real o el salto *lazy* del
+  propio módulo (`import_slot_ready`). Un valor sin la base del módulo es que el
+  sistema aún no lo ha enlazado y pisaría el hook; otro valor es el hook de otro.
+- Los huecos se miran otra vez en cada carga de módulo: así se reintenta una
+  escritura fallida y se repone un hook que el sistema haya pisado al enlazar.
+- `stop_game()` manda SIGSTOP y espera a que el juego esté parado (100 ms como
+  mucho): un hilo dentro del kernel, por ejemplo enlazando el juego, sigue hasta
+  salir y podría pisar el hook. Usarla en todo parche nuevo, no `kill` a secas.
+  Como el kernel puede dar por parado a un juego que aún está enlazando,
+  `hook_module()` reintenta otros 100 ms si ningún hueco está listo la primera vez.
+- La idea viene de ps5-vicefx (GPLv3), que usa direcciones fijas de un solo
+  juego. No hay código suyo; si se copia algo, va a `NOTICE`.
+- Para medir en una consola: el log de la debug dice en cada carga
+  `N sceVideoOut import(s) hooked, stopped for X ms`.
+
 ## ps-patch-system (upstream), para la detección
 
 Además de lo que cuenta el README (sacado del código de upstream en la
@@ -145,6 +172,11 @@ investigación de la v1.6; aquí no está ese código para comprobarlo):
 - Sin probar en una PS5: que `ki_tdname` refleje el nombre que pone
   `pthread_set_name_np` (`OWN_SERVER_MARK`). Si no lo hace, cada recarga de
   120hz-force se tomaría por ps-patch-system.
+- Sin probar en una PS5 (v2.0.0): que `pltrela` y `rela` de `dynlib_dynsec_t`
+  estén donde dice el SDK en todos los firmwares (`symtab` y `strtab` sí los usa
+  ya `kernel_dynlib_dlsym`), y el tiempo real que se gana.
+- ps5-vicefx engancha `sceVideoOutRegisterBuffers2` en su juego; aquí solo se
+  enganchan `sceVideoOutOpen` y `sceVideoOutRegisterBuffers`.
 - Hallazgos que se dejaron así en las revisiones de la v1.6.1:
   - **resuelto**: el servidor escucha ahora en `INADDR_LOOPBACK` (`127.0.0.1`);
     sigue sin `SO_RCVTIMEO` a propósito para no cortar a un `SceShellCore`

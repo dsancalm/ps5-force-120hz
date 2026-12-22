@@ -40,6 +40,7 @@
 #include <pthread_np.h>
 
 #include "../shared/my_assert.h"
+#include "import_hooks.hpp"
 
 namespace patch_120hz
 {
@@ -51,8 +52,9 @@ struct patch_120hz_context
     dynlib_info* m_videoout;
     uint32_t m_vo_handle;
     uintptr_t codebase;
+    import_hook hooks[kHookedImports];
 
-    void apply_videoout_hooks_for_module(const dynlib_info& scan_mod, uintptr_t open_addr, uintptr_t regbuf_addr) const;
+    bool resolve_hooks();
     bool upload_symbols();
     bool install_videoout_shellcode();
 };

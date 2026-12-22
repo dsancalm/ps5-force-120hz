@@ -1,0 +1,91 @@
+#include "import_hooks.hpp"
+
+#include <stdio.h>
+#include <unistd.h>
+
+#include "../shared/macro.h"
+#include "../shared/memory.h"
+#include "../shared/notify.h"
+#include "../shared/proc_rw.h"
+
+/**
+ * Points every slot that is ready at its hook. Returns how many slots hold their hook.
+ **/
+static size_t write_slots(const pid_t pid, const import_hook (&hooks)[kHookedImports], const hfr_module& state)
+{
+    size_t hooked = 0;
+    for (const import_slot& slot : state.slots)
+    {
+        const import_hook& h = hooks[slot.which];
+        uintptr_t value = 0;
+        if (userland_copyout(pid, slot.addr, &value, sizeof(value)) != 0)
+        {
+            continue;
+        }
+        if (value == h.hook)
+        {
+            hooked++;
+        }
+        else if (import_slot_ready(pid, slot.addr, value, h.target))
+        {
+            const int r = userland_copyin(pid, &h.hook, slot.addr, sizeof(h.hook));
+            printf("%s slot 0x%lx: 0x%lx -> 0x%lx (%d)\n", h.nid, slot.addr, value, h.hook, r);
+            hooked += r == 0;
+        }
+    }
+    return hooked;
+}
+
+/**
+ * Fallback, the only way before v2.0.0: search the module's whole memory for the
+ * functions' addresses. Very slow in a big game.
+ **/
+static void scan_slots(const pid_t pid, const module_view& mod, const import_hook (&hooks)[kHookedImports], hfr_module& state)
+{
+    notify("no usable import table in %s, searching its memory, this will take some time...", mod.path);
+    state.scanned = true;
+    for (size_t i = 0; i < kHookedImports; i++)
+    {
+        const uintptr_t addr = pid_chunk_scan_data(pid, mod.mapbase, mod.mapsize, &hooks[i].target, sizeof(hooks[i].target), 0);
+        if (addr)
+        {
+            state.slots.push_back({addr, i});
+        }
+    }
+}
+
+size_t hook_module(const pid_t pid, const module_view& mod, const import_hook (&hooks)[kHookedImports], hfr_module& state)
+{
+    const bool first_time = state.mapbase != mod.mapbase;
+    if (first_time)
+    {
+        state = {};
+        state.mapbase = mod.mapbase;
+        const char* const nids[kHookedImports] = {hooks[0].nid, hooks[1].nid};
+        import_slot found[16] = {};
+        const int n = import_slots_find(mod.dynsec, mod.mapbase, mod.mapsize, nids, kHookedImports, found, _countof(found));
+        if (n < 0)
+        {
+            scan_slots(pid, mod, hooks, state);
+        }
+        else
+        {
+            state.slots.assign(found, found + n);
+        }
+    }
+    size_t hooked = write_slots(pid, hooks, state);
+    // the system may be linking the game right now, inside the kernel, even with the
+    // game stopped: give it 100 ms, there may not be another module load to retry on
+    for (int i = 0; first_time && !hooked && !state.slots.empty() && i < 50; i++)
+    {
+        usleep(2000);
+        hooked = write_slots(pid, hooks, state);
+    }
+    // the slots may just not be linked yet; if they still aren't on the next load, search the old way, once
+    if (!hooked && !first_time && !state.slots.empty() && !state.scanned)
+    {
+        scan_slots(pid, mod, hooks, state);
+        hooked = write_slots(pid, hooks, state);
+    }
+    return hooked;
+}
