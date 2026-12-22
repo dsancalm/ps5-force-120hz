@@ -42,8 +42,8 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
 - `extern/`: submódulos `prospero-elfldr` (GPLv3: submódulo para no copiar su
   fuente, pero se enlaza en el ELF) y `pugixml`.
 - `tests/`: tests en el PC (detección, escaneo de memoria, tablas de importación,
-  título PS4, idioma,
-  helpers de `shared/`/`host/` y `sigqueue`, con ASan/UBSan en `tests/run.sh`).
+  título PS4, idioma, helpers de `shared/`/`host/` y `sigqueue`, con ASan/UBSan
+  en `tests/run.sh`).
 - `cmake/`, `build.sh`, `.github/workflows/build.yml`.
 - `.github/ISSUE_TEMPLATE/compatibility-report.yml`: formulario de *issue* para
   reportar juegos probados (juego e ID PPSA, firmware, versión del ELF,
