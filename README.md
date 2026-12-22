@@ -31,6 +31,13 @@ project:
    `sceVideoOutRegisterBuffers` that calls `sceVideoOutConfigureOutput` with the
    120 Hz mode when the TV supports it (`sceVideoOutIsOutputSupported`).
 
+   Since v2.0.0 the payload finds where the game calls those functions in the
+   import table of each of its modules, instead of searching the game's whole
+   memory while it is stopped, which was very slow in a big game. It only writes
+   where the table and the current content agree; if a table can't be read, it
+   falls back to the old search. The debug build logs how long each game was
+   stopped (`stopped for … ms`). Untested on a PS5.
+
 The deployable payload (`120hz-force.elf`) is a *bundle*: when it runs it
 spawns its two internal components through the Prospero elfldr:
 
@@ -311,6 +318,8 @@ See [CHANGELOG.md](CHANGELOG.md) and the [releases](https://github.com/dsancalm/
   the `sigqueue` implementation.
 - [idlesauce](https://github.com/idlesauce) — the `proc_rw` memory-write technique
   on firmware 8.20+.
+- [windystrife / ps5-vicefx](https://github.com/windystrife/ps5-vicefx) — the idea
+  of going straight to the import slot (v2.0.0; no code of theirs is used).
 - [pugixml](https://github.com/zeux/pugixml) (MIT) — reads ps-patch-system's
   setting (v1.6).
 

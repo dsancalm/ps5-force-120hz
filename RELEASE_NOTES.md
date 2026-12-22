@@ -1,31 +1,28 @@
-## What's new in v1.6.8
-- **Reboot the PS5 to update or reload 120hz-force.** If it was already loaded
-  since the console was turned on, it now touches nothing and asks you to
-  reboot. The cache of patched offsets is rebuilt once after updating
+## What's new in v2.0.0
+- **Games no longer wait for a slow search to get 120 Hz.** `patch-server.elf`
+  used to search the game's whole memory, with the game stopped, to find where
+  it calls the video functions. It now reads that from the game's import table
+  and goes straight there; the old search only runs if a table can't be read
   (untested on a PS5).
-- The video patch now also reaches PRX modules a game loads later, and the game
-  stays paused during the whole initial patch (untested on a PS5).
-- `patch-server.elf` only listens on `127.0.0.1` (untested on a PS5).
-- Many robustness fixes: size and bounds checks before writing into
-  `SceShellCore` and games, safer process listing, cleaner SIGTERM handling
-  and a stricter shellcode generator (untested on a PS5).
+- A video hook that fails to be written is tried again the next time the game
+  loads a module, instead of leaving that game without 120 Hz (untested on a PS5).
+- `120hz-force-debug.elf` logs how long each game was kept stopped
+  (`stopped for … ms`) (untested on a PS5).
 
 **[How to install](https://github.com/dsancalm/ps5-force-120hz/blob/main/README.md#usage)**
 
 ---
 
-## Novedades en v1.6.8
-- **Para actualizar o recargar 120hz-force, reinicia la PS5.** Si ya se cargó
-  desde que se encendió la consola, ahora no toca nada y avisa de que hay que
-  reiniciar. La caché de offsets parcheados se rehace una vez tras actualizar
-  (sin probar en una PS5).
-- El parche de vídeo llega también a los módulos PRX que el juego carga más
-  tarde, y el juego queda en pausa durante todo el parche inicial (sin probar
-  en una PS5).
-- `patch-server.elf` solo escucha en `127.0.0.1` (sin probar en una PS5).
-- Muchos arreglos de robustez: comprobaciones de tamaño y límites antes de
-  escribir en `SceShellCore` y en los juegos, recorrido de procesos más seguro,
-  SIGTERM más limpio y generador de shellcode más estricto (sin probar en una
+## Novedades en v2.0.0
+- **Los juegos ya no esperan a una búsqueda lenta para salir a 120 Hz.**
+  `patch-server.elf` recorría toda la memoria del juego, con el juego parado,
+  para encontrar dónde llama a las funciones de vídeo. Ahora lo lee de la tabla
+  de importaciones del juego y va directo; la búsqueda anterior solo se usa si
+  una tabla no se puede leer (sin probar en una PS5).
+- Si falla la escritura de un hook de vídeo, se reintenta la siguiente vez que el
+  juego carga un módulo, en vez de dejar ese juego sin 120 Hz (sin probar en una
   PS5).
+- `120hz-force-debug.elf` apunta en su log cuánto estuvo parado cada juego
+  (`stopped for … ms`) (sin probar en una PS5).
 
 **[Cómo instalar](https://github.com/dsancalm/ps5-force-120hz/blob/main/README.es.md#uso)**

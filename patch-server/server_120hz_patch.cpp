@@ -63,7 +63,7 @@ size_t patch_120hz::patch_120hz_context::write_slots(const hfr_module& state) co
 
 /**
  * Fallback, the only way before v2.0.0: search the module's whole memory for the
- * functions' addresses. Takes from seconds to minutes in a big game.
+ * functions' addresses. Very slow in a big game.
  **/
 void patch_120hz::patch_120hz_context::scan_slots(const dynlib_info& mod, hfr_module& state) const
 {
