@@ -49,9 +49,11 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
 - `release.sh` y `changes/`: versión, texto de la release y changelog a partir de
   notas bilingües (ver «Versiones y releases»). `changes/` solo existe si hay
   notas.
-- `.github/assets/`: logo y banner de los README (SVG claro y oscuro). El banner
-  se anima una vez con CSS, sin JavaScript; `banner-static.svg` es la versión
-  sin animar, para donde no se admite `<picture>`.
+- `.github/assets/`: logo y banner de los README. El banner es una imagen que el
+  dueño generó con IA, metida en un SVG y animada con CSS, sin JavaScript; sirve
+  para los modos claro y oscuro porque lleva su propio fondo.
+  `banner-static.svg` es la versión sin animar. El logo es su cartel «⚡120»
+  redibujado, con variante clara y oscura.
 - `gen-notices.sh`: genera `THIRD-PARTY-NOTICES.md` (código de terceros que va en
   los ELF o copiado en el repo) desde los submódulos y `setup-local.sh`. No
   editar el `.md` a mano: relanzar el script al cambiar una versión fijada (el CI
