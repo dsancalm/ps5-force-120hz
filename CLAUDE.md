@@ -179,9 +179,10 @@ investigación de la v1.6; aquí no está ese código para comprobarlo):
 - Sin probar en una PS5: que `ki_tdname` refleje el nombre que pone
   `pthread_set_name_np` (`OWN_SERVER_MARK`). Si no lo hace, cada recarga de
   120hz-force se tomaría por ps-patch-system.
-- Probado en una sola PS5 (v2.0.0, 23-12-2026, PPSA02530): `pltrela` y `rela` de
-  `dynlib_dynsec_t` están donde dice el SDK, el juego estuvo parado 11 ms al
-  arrancar y 1-5 ms por módulo, y la tele pasó a 120 Hz. Sin probar en otros
+- Probado en una sola PS5 (v2.0.0, 23-12-2026, PPSA02530): el juego estuvo parado
+  11 ms al arrancar y 1-5 ms por módulo, y la tele pasó a 120 Hz. Es compatible
+  con que `pltrela` y `rela` de `dynlib_dynsec_t` estén donde dice el SDK, pero el
+  log no dice si se usó la tabla o la búsqueda antigua. Sin probar en otros
   firmwares.
 - ps5-vicefx engancha `sceVideoOutRegisterBuffers2` en su juego; aquí solo se
   enganchan `sceVideoOutOpen` y `sceVideoOutRegisterBuffers`.
@@ -212,10 +213,10 @@ investigación de la v1.6; aquí no está ese código para comprobarlo):
   versiones distintas, en orden. Cada versión espera a que la anterior esté
   publicada.
 - Tags `vX.Y.Z`. La release la crea el CI, siempre en borrador, lanzando el
-  workflow a mano con el input `version` (también con un tag `v*`). El dueño la
-  publica como pre-lanzamiento o final, y GitHub crea entonces el tag. Relanzar
-  la misma versión sustituye el borrador; si ya está publicada, falla. Los pushes
-  a `main` solo suben el artifact.
+  workflow a mano con el input `version`. El dueño la publica como
+  pre-lanzamiento o final, y GitHub crea entonces el tag (por eso el workflow no
+  se lanza con tags). Relanzar la misma versión sustituye el borrador; si ya está
+  publicada, falla. Los pushes a `main` solo suben el artifact.
 - La release se titula solo con la versión (`--title "$TAG"` en el workflow).
   Su cuerpo es `RELEASE_NOTES.md`, corto: primero «What's new in vX.Y.Z» y el
   enlace «How to install» (`README.md#usage`), y debajo «Novedades en vX.Y.Z» y
