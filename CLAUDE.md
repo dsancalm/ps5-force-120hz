@@ -49,6 +49,12 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
 - `release.sh` y `changes/`: versión, texto de la release y changelog a partir de
   notas bilingües (ver «Versiones y releases»). `changes/` solo existe si hay
   notas.
+- `docs/`: detalles que no caben en el README: `how-it-works`, `notifications`
+  (todos los avisos) y `ps-patch-system` (convivencia y detección), cada uno en
+  inglés (`.md`) y castellano (`.es.md`). Al cambiar un aviso o la detección, se
+  actualizan ahí, no en el README.
+- `CONTRIBUTING.md` (compilar, tests, notas y DCO) y `SECURITY.md`: bilingües en un
+  solo fichero, como `CHANGELOG.md`.
 - `.github/assets/`: banner de los README. Es una imagen que el dueño generó con
   IA, metida en un SVG y animada con CSS, sin JavaScript; sirve para los modos
   claro y oscuro porque lleva su propio fondo. `banner-static.svg` es la versión
@@ -171,8 +177,9 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
 
 ## ps-patch-system (upstream), para la detección
 
-Además de lo que cuenta el README (sacado del código de upstream en la
-investigación de la v1.6; aquí no está ese código para comprobarlo):
+Además de lo que cuenta `docs/ps-patch-system.es.md` (sacado del código de
+upstream en la investigación de la v1.6; aquí no está ese código para
+comprobarlo):
 
 - Su bundle siempre deja residente `patch-web.elf`.
 - Su hook de HFR/VRR en `SceShellCore` está siempre activo; solo el de VideoOut
@@ -245,7 +252,8 @@ investigación de la v1.6; aquí no está ese código para comprobarlo):
 - El README va en un fichero por idioma: `README.md` (inglés, el que muestra
   GitHub) y `README.es.md` (castellano), cada uno con el enlace al otro arriba.
   Mantener los dos iguales. Orden: banner, título, resumen de una línea, badges,
-  instalación, uso y el resto.
+  instalación, uso y el resto. Solo lleva lo que necesita quien lo usa: el detalle
+  va a `docs/`.
 - `CHANGELOG.md` es bilingüe ES/EN en un solo fichero, con el selector de idioma
   arriba. Mantener iguales las dos partes.
 - No reescribir historial ni mover tags publicados: los arreglos van en commits
