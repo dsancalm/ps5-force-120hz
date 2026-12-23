@@ -84,6 +84,19 @@ commit 'feat: breaking'
 eq "breaking change" "$(bash release.sh version)" v3.0.0
 has "reused file name" "$(bash release.sh notes)" '- Otro arreglo'
 
+# corrected on main after its version was published: that text is not published
+# yet, so it stays for the next one
+git rm -q changes/late.major.md
+commit 'revert: breaking'
+git tag v2.1.2
+note late.patch 'Another fix, corrected' 'Otro arreglo, corregido'
+commit 'docs: correct a note'
+bash release.sh changelog v2.1.2 2027-01-04T00:00:00Z
+has "the published text goes to CHANGELOG.md" "$(spanish)" '- Otro arreglo'
+! grep -q corregido CHANGELOG.md || fail "unpublished text is in v2.1.2"
+commit 'docs: changelog for v2.1.2'
+has "the corrected note stays" "$(bash release.sh notes)" '- Otro arreglo, corregido'
+
 # malformed notes: the CI has to stop them before they get to main
 bad() { printf -- "$2" >"changes/$1"; ! bash release.sh check 2>/dev/null || fail "check accepts $1"; rm "changes/$1"; }
 bad no-spanish.patch.md '- One\n'

@@ -212,8 +212,8 @@ investigación de la v1.6; aquí no está ese código para comprobarlo):
 
 ## Versiones y releases
 
-- Una versión por commit (o grupo de commits propio), sin mezclar cambios de
-  versiones distintas, en orden. Cada versión espera a que la anterior esté
+- Cada cambio va en su propio commit (o grupo de commits), sin mezclar, en orden.
+  Para que salga en una versión propia, se fusiona cuando la anterior ya está
   publicada.
 - La versión, el texto de la release, el changelog, el tag y el borrador los hace
   el CI (`release.sh`, `build.yml`, `changelog.yml`). No se escriben a mano.

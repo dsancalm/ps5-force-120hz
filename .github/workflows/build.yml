@@ -111,13 +111,21 @@ jobs:
       - name: Version and notes
         id: release
         run: |
+          # Every push to main has its own run, except changelog.yml's: an old run
+          # started again must not replace what a later one left.
+          newer="$(git rev-list --count --invert-grep --grep='^docs: changelog for v' "$GITHUB_SHA..origin/main")"
+          if [ "$newer" != 0 ]; then
+            echo "::notice::main has later commits, the draft release is left as it is"
+            exit 0
+          fi
           tag="$(bash release.sh version)"
-          echo "tag=$tag" >>"$GITHUB_OUTPUT"
+          printf 'latest=true\ntag=%s\n' "$tag" >>"$GITHUB_OUTPUT"
           if [ -n "$tag" ]; then bash release.sh notes >"$RUNNER_TEMP/notes.md"; fi
 
       # Also without new notes: if they were reverted, their draft must go too.
       # Published releases and drafts made by hand stay.
       - name: Delete the draft of an earlier run
+        if: steps.release.outputs.latest == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -140,6 +148,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.release.outputs.tag }}
         run: |
+          if [ -n "$(git ls-remote origin "refs/tags/$TAG")" ]; then
+            echo "$TAG has just been published, run this job again" >&2
+            exit 1
+          fi
           gh release create "$TAG" \
             dist/build_ps5/120hz-force/120hz-force.elf \
             dist/build_ps5_debug/120hz-force/120hz-force-debug.elf \
