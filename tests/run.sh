@@ -53,6 +53,14 @@ g++ -std=c++17 -Wall -Wextra -Werror $san '-D__FUNCSIG__="test"' \
     -o "$tmp/misc_test"
 "$tmp/misc_test"
 
+gcc -std=gnu2x -Wall -Wextra -Werror $san -D__PROSPERO__ '-D__FUNCSIG__="test"' \
+    -I tests/ps5_stub -c shared/proc_rw.c -o "$tmp/proc_rw.o"
+g++ -std=c++17 -Wall -Wextra -Werror $san -I tests/ps5_stub \
+    tests/proc_rw_test.cpp "$tmp/proc_rw.o" -o "$tmp/proc_rw_test"
+for fw in 0x08200001 0x09000040 0x13600001 0x14000001; do
+    "$tmp/proc_rw_test" "$fw"
+done
+
 gcc -std=gnu2x -Wall -Wextra -Werror $san \
     -c shared/sigqueue.c -o "$tmp/sigqueue.o"
 g++ -std=c++17 -Wall -Wextra -Werror $san \

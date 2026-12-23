@@ -135,6 +135,11 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   `exit_when_idle()` con ese mutex tomado. Toda lectura o escritura nueva en
   otro proceso va bajo ese mutex. Para cerrar un servidor: SIGTERM, y SIGKILL
   solo si sigue vivo tras la espera (`kill_last_marked_pid`, `stop_own_server`).
+- Escribir en otro proceso: siempre con `userland_copyin()` (`shared/proc_rw.c`),
+  nunca con `kernel_proc_copyin()` del SDK a secas. Si `mdbg_copyin()` falla (por
+  encima de 8.20), la del SDK fijado (6dfb63e, `crt/kernel_procio.c`) escribe de
+  más al cruzar una página de 4 KiB; `userland_copyin()` la llama página a página.
+  `kernel_proc_copyout()` tiene el mismo fallo.
 
 ## Hook de los imports de VideoOut (v2.0.0)
 
@@ -184,6 +189,8 @@ investigación de la v1.6; aquí no está ese código para comprobarlo):
   con que `pltrela` y `rela` de `dynlib_dynsec_t` estén donde dice el SDK, pero el
   log no dice si se usó la tabla o la búsqueda antigua. Sin probar en otros
   firmwares.
+- Sin probar en una PS5: la escritura con `kernel_proc_copyin()` del SDK (firmware
+  8.40 a 13.60), que sustituye a código sin licencia.
 - ps5-vicefx engancha `sceVideoOutRegisterBuffers2` en su juego; aquí solo se
   enganchan `sceVideoOutOpen` y `sceVideoOutRegisterBuffers`.
 - Hallazgos que se dejaron así en las revisiones de la v1.6.1:

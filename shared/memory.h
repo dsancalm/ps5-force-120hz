@@ -17,7 +17,6 @@ void hex_dump(const void* data, const size_t size, const uintptr_t real);
 int32_t pid_write_call_(const pid_t pid, const uintptr_t addr, const uintptr_t dest, const bool jmp, const char* user);
 uintptr_t pid_read_call_(const pid_t pid, const uintptr_t addr, const char* user);
 void gen_backup_path(const char* file, const char* pattn, const size_t pattn_offset, char* buf, const size_t len);
-int get_firmware_version_from_disk(uint32_t* out);
 int write_backup_to_disk_(const char* path, const void* data, const size_t len, const char* user);
 int read_backup_from_disk_(const char* path, void* data, const size_t len, const char* user);
 int restore_cached_backup_(const pid_t pid, const uintptr_t mapbase, const size_t mapsize, const char* patch_buf, void* backup, const size_t backup_size, const size_t backup_bytes_size, uintptr_t* out_addr, const bool is_ptr, const char* user);
