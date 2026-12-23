@@ -32,7 +32,8 @@ one it will be published under, for the version in progress).
   (hallazgo del PR 10).
 - El log de la debug dice cuántos imports se engancharon y cuántos milisegundos
   estuvo parado el juego.
-- Sin probar en una PS5.
+- Sin probar en una PS5 al publicarla. Probada el 23 dic en una, con PPSA02530:
+  120 Hz y 11 ms parado al arrancar.
 
 ### v1.6.8 — 15 dic
 - Commits: `f73faa7` (bugs con riesgo de cuelgue, comprobaciones y cadenas de
@@ -224,7 +225,8 @@ one it will be published under, for the version in progress).
   checked on every load, so a failed write is retried (finding from PR 10).
 - The debug log says how many imports were hooked and for how many milliseconds
   the game was stopped.
-- Untested on a PS5.
+- Untested on a PS5 when published. Tested on one on Dec 23, with PPSA02530:
+  120 Hz and stopped for 11 ms at launch.
 
 ### v1.6.8 — Dec 15
 - Commits: `f73faa7` (crash-risk bugs, checks and format strings), `51b5728`

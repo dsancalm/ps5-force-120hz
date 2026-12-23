@@ -2,10 +2,15 @@
 
 **🌐 [English](README.md) · Español**
 
-Payload ELF independiente para **PS5 con jailbreak** cuyo único propósito es
-**forzar la salida a 120 Hz en los juegos**. Al cargarlo, aplica el parche de
-120 Hz y nada más: no trae toolbox, ni servidor web, ni instalador de paquetes,
-ni parches XML, ni bloqueo de actualizaciones.
+Payload ELF que **fuerza la salida a 120 Hz en los juegos** en una PS5 con jailbreak.
+
+[![Estado de la compilación](https://img.shields.io/github/actions/workflow/status/dsancalm/ps5-force-120hz/build.yml?branch=main)](https://github.com/dsancalm/ps5-force-120hz/actions/workflows/build.yml)
+[![Última versión](https://img.shields.io/github/v/release/dsancalm/ps5-force-120hz)](https://github.com/dsancalm/ps5-force-120hz/releases/latest)
+[![Licencia del código fuente](https://img.shields.io/github/license/dsancalm/ps5-force-120hz)](LICENSE)
+[![Descargas totales](https://img.shields.io/github/downloads/dsancalm/ps5-force-120hz/total)](https://github.com/dsancalm/ps5-force-120hz/releases)
+
+Al cargarlo, aplica el parche de 120 Hz y nada más: no trae toolbox, ni servidor
+web, ni instalador de paquetes, ni parches XML, ni bloqueo de actualizaciones.
 
 Es un *fork reducido* de [illusionyy/ps-patch-system](https://github.com/illusionyy/ps-patch-system)
 (Apache-2.0), del que se ha extraído exclusivamente la funcionalidad de 120 Hz.
@@ -14,6 +19,50 @@ acredita a ese proyecto para su opción de «Forced 120Hz».
 
 > ⚠️ Solo para consolas que **ya tienen jailbreak**. Este payload **no** incluye
 > ningún exploit de kernel: necesitas cargarlo con tu cadena de exploit habitual.
+
+## Instalación
+
+No se instala nada en la consola. Descarga **`120hz-force.elf`** de la
+[última versión](https://github.com/dsancalm/ps5-force-120hz/releases/latest) y
+cárgalo en cada arranque, como se explica abajo. `120hz-force-debug.elf` es solo
+para diagnosticar problemas (ver [Versiones](#versiones-normal-y-debug)).
+
+## Uso
+
+1. Ejecuta tu exploit de kernel y carga tu `kstuff` como de costumbre.
+2. Carga `120hz-force.elf` (o `120hz-force-debug.elf` para diagnosticar) como
+   prefieras; valen las dos vías:
+   - envíalo a un `elfldr` escuchando en el puerto **9021**
+     ([ps5-payload-dev/elfldr](https://github.com/ps5-payload-dev/elfldr)), o
+   - lánzalo con [ps5-payload-manager](https://github.com/itsPLK/ps5-payload-manager).
+3. Lanza un juego: debería salir a 120 Hz si tu televisor y el juego lo permiten.
+
+Después quedan dos procesos en marcha, y es normal: `120hz-force.elf` (el
+vigilante, ver [Si ps-patch-system arranca después](#si-ps-patch-system-arranca-después);
+se llama así también en la versión debug) y `patch-server.elf` (el servidor
+residente que mete el parche en cada juego). `patch.elf` parchea
+`SceShellCore` y termina enseguida. Una lista de procesos como la de
+ps5-payload-manager muestra esos dos.
+
+Cárgalo una sola vez por arranque. Para actualizarlo (también desde ps5120hz,
+el nombre anterior) o cargarlo otra vez, reinicia la PS5 y carga solo el
+`120hz-force.elf` nuevo: el parche de `SceShellCore` de la carga anterior sigue
+ahí hasta reiniciar. Si `120hz-force.elf` encuentra su propio servidor en marcha
+(marca `120hz-force-srv`, o `ps5120hz-srv` de la v1.4 a la v1.6.2), no toca nada
+y avisa con `120hz-force ya se cargó desde que se encendió la consola…` /
+`120hz-force was already loaded since the console was turned on…`. Si el
+servidor ya no está pero `SceShellCore` sigue parcheado, `patch.elf` avisa con
+`SceShellCore ya está parcheado por una carga anterior…` /
+`SceShellCore is already patched by an earlier load…` en lugar del aviso de
+siempre. Los dos piden reiniciar.
+
+Las notificaciones de la versión normal empiezan todas por `120hz-force.elf:`. En
+la debug, las del payload residente empiezan por `120hz-force-debug.elf:` y las
+técnicas que aparecen dentro del juego (`sceVideoOut…`) salen sin prefijo,
+porque vienen del código inyectado. Solo la versión debug escribe el registro
+de eventos en `/data/user/patch_backup/120hz-force.log`. En esa carpeta ambas
+versiones guardan una pequeña caché de offsets parcheados (heredado del
+proyecto original) para acelerar relanzamientos; no es un log.
 
 ## Cómo funciona
 
@@ -38,7 +87,9 @@ proyecto original:
    escribe donde la tabla y el contenido actual coinciden; si una tabla no se
    puede leer, o lo que señala no se puede enganchar, usa una vez la búsqueda
    anterior. La versión debug apunta en su log cuánto estuvo parado cada juego
-   (`stopped for … ms`). Sin probar en una PS5.
+   (`stopped for … ms`). En una PS5 con la v2.0.0, el juego PPSA02530 salió a
+   120 Hz y estuvo parado 11 ms al arrancar y de 1 a 5 ms en cada carga de un
+   módulo; otros firmwares están sin probar.
 
 El payload desplegable (`120hz-force.elf`) es un *bundle*: al ejecutarse,
 lanza mediante el elfldr de Prospero sus dos componentes internos:
@@ -137,13 +188,15 @@ PPSA, firmware, versión del ELF y estabilidad) para añadirlo.
 | Juego | PPSA | Firmware | Versiones probadas | Resultado | Probado por |
 |-------|------|----------|--------------------|-----------|-------------|
 | Pragmata | — | 13.60 | v1.0.0, v1.6.2 | ✅ Funciona sin problemas | [@dsancalm](https://github.com/dsancalm) |
+| — | PPSA02530 | — | v2.0.0 (debug) | ✅ 120 Hz con VRR | [@dsancalm](https://github.com/dsancalm) |
 
 ## Compilar
 
 El binario lo compila automáticamente **GitHub Actions**
 (`.github/workflows/build.yml`) en cada *push*; el ELF queda como *artifact*.
-Las versiones (`vX.Y.Z`) se publican como *release* con `120hz-force.elf`,
-`120hz-force-debug.elf`, `NOTICE` y `COPYING` adjuntos.
+Las versiones (`vX.Y.Z`) salen como *release* en borrador, que publica el dueño del
+repositorio, con `120hz-force.elf`, `120hz-force-debug.elf`, `NOTICE`, `COPYING` y
+`THIRD-PARTY-NOTICES.md` adjuntos.
 
 Para compilar en local necesitas:
 
@@ -175,43 +228,6 @@ La variante se elige al configurar CMake: por defecto se compila la normal, y
 con `-DFORCE120HZ_DEBUG=ON` la de debug (usa un directorio de compilación para
 cada una). `host/shellcode_build.sh` genera el *shellcode* de ambas en
 `host/generated/{release,debug}/`.
-
-## Uso
-
-1. Ejecuta tu exploit de kernel y carga tu `kstuff` como de costumbre.
-2. Carga `120hz-force.elf` (o `120hz-force-debug.elf` para diagnosticar) como
-   prefieras; valen las dos vías:
-   - envíalo a un `elfldr` escuchando en el puerto **9021**
-     ([ps5-payload-dev/elfldr](https://github.com/ps5-payload-dev/elfldr)), o
-   - lánzalo con [ps5-payload-manager](https://github.com/itsPLK/ps5-payload-manager).
-3. Lanza un juego: debería salir a 120 Hz si tu televisor y el juego lo permiten.
-
-Después quedan dos procesos en marcha, y es normal: `120hz-force.elf` (el
-vigilante, ver [Si ps-patch-system arranca después](#si-ps-patch-system-arranca-después);
-se llama así también en la versión debug) y `patch-server.elf` (el servidor
-residente que mete el parche en cada juego). `patch.elf` parchea
-`SceShellCore` y termina enseguida. Una lista de procesos como la de
-ps5-payload-manager muestra esos dos.
-
-Cárgalo una sola vez por arranque. Para actualizarlo (también desde ps5120hz,
-el nombre anterior) o cargarlo otra vez, reinicia la PS5 y carga solo el
-`120hz-force.elf` nuevo: el parche de `SceShellCore` de la carga anterior sigue
-ahí hasta reiniciar. Si `120hz-force.elf` encuentra su propio servidor en marcha
-(marca `120hz-force-srv`, o `ps5120hz-srv` de la v1.4 a la v1.6.2), no toca nada
-y avisa con `120hz-force ya se cargó desde que se encendió la consola…` /
-`120hz-force was already loaded since the console was turned on…`. Si el
-servidor ya no está pero `SceShellCore` sigue parcheado, `patch.elf` avisa con
-`SceShellCore ya está parcheado por una carga anterior…` /
-`SceShellCore is already patched by an earlier load…` en lugar del aviso de
-siempre. Los dos piden reiniciar.
-
-Las notificaciones de la versión normal empiezan todas por `120hz-force.elf:`. En
-la debug, las del payload residente empiezan por `120hz-force-debug.elf:` y las
-técnicas que aparecen dentro del juego (`sceVideoOut…`) salen sin prefijo,
-porque vienen del código inyectado. Solo la versión debug escribe el registro
-de eventos en `/data/user/patch_backup/120hz-force.log`. En esa carpeta ambas
-versiones guardan una pequeña caché de offsets parcheados (heredado del
-proyecto original) para acelerar relanzamientos; no es un log.
 
 ## Cómo pararlo
 
@@ -336,7 +352,11 @@ Ver [CHANGELOG.md](CHANGELOG.md) y las [releases](https://github.com/dsancalm/ps
 El código fuente es [Apache-2.0](LICENSE), igual que el proyecto del que
 deriva, salvo `shared/sigqueue.c`/`.h` y el submódulo
 [elfldr](https://github.com/ps5-payload-dev/elfldr), que son GPLv3. Los ELF
-compilados (`120hz-force.elf` y `120hz-force-debug.elf`) llevan ese código GPLv3, así
-que se distribuyen bajo la [GPLv3](COPYING); su código fuente completo es este
-repositorio con sus submódulos. Consulta [`NOTICE`](NOTICE) para la atribución.
+compilados (`120hz-force.elf` y `120hz-force-debug.elf`) llevan ese código GPLv3 y
+el código de arranque y la libc de [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk),
+también GPLv3, así que se distribuyen bajo la [GPLv3](COPYING); su código fuente
+completo es este repositorio con sus submódulos, más ese SDK en el commit fijado
+en `setup-local.sh`. Consulta [`NOTICE`](NOTICE) para la atribución y
+[`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) para la versión y la licencia
+de cada componente de terceros.
 

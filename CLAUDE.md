@@ -10,10 +10,11 @@ salida a 120 Hz en los juegos de PS5. Es un fork mínimo de
 (Apache-2.0): se quitó todo lo que no es el camino de 120 Hz. Mantener la licencia
 Apache-2.0 y los créditos de `LICENSE` y `NOTICE`. Excepción: `shared/sigqueue.*`
 (con `shared/sigqueue.c` modificado en 2026 para `ps5-force-120hz`; mantener el
-aviso fechado GPLv3 §5(a) en su cabecera) y
-el elfldr son GPLv3 y van enlazados en el ELF, así que los ELF compilados se
-distribuyen bajo GPLv3 (`COPYING`, que se publica con cada release). Si se añade
-más código GPL, reflejarlo en `NOTICE` y en los dos README.
+aviso fechado GPLv3 §5(a) en su cabecera), el elfldr y el arranque y la libc del
+SDK de PS5 son GPLv3 y van enlazados en el ELF, así que los ELF compilados se
+distribuyen bajo GPLv3 (`COPYING`, que se publica con cada release) y no pueden
+pasar a otra licencia. Si se añade más código GPL, reflejarlo en `NOTICE` y en los
+dos README.
 
 El 120 Hz son dos parches que trabajan juntos:
 
@@ -45,6 +46,12 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   título PS4, idioma, helpers de `shared/`/`host/` y `sigqueue`, con ASan/UBSan
   en `tests/run.sh`).
 - `cmake/`, `build.sh`, `.github/workflows/build.yml`.
+- `gen-notices.sh`: genera `THIRD-PARTY-NOTICES.md` (código de terceros que va en
+  los ELF o copiado en el repo) desde los submódulos y `setup-local.sh`. No
+  editar el `.md` a mano: relanzar el script al cambiar una versión fijada (el CI
+  falla si no coincide) y añadirle a mano los componentes nuevos.
+- `.github/dependabot.yml`: acciones (semanal) y submódulos (mensual). Las
+  versiones de `setup-local.sh` no las ve Dependabot: se revisan a mano.
 - `.github/ISSUE_TEMPLATE/compatibility-report.yml`: formulario de *issue* para
   reportar juegos probados (juego e ID PPSA, firmware, versión del ELF,
   estabilidad). La tabla de compatibilidad de los README solo recoge lo
@@ -172,9 +179,10 @@ investigación de la v1.6; aquí no está ese código para comprobarlo):
 - Sin probar en una PS5: que `ki_tdname` refleje el nombre que pone
   `pthread_set_name_np` (`OWN_SERVER_MARK`). Si no lo hace, cada recarga de
   120hz-force se tomaría por ps-patch-system.
-- Sin probar en una PS5 (v2.0.0): que `pltrela` y `rela` de `dynlib_dynsec_t`
-  estén donde dice el SDK en todos los firmwares (`symtab` y `strtab` sí los usa
-  ya `kernel_dynlib_dlsym`), y el tiempo real que se gana.
+- Probado en una sola PS5 (v2.0.0, 23-12-2026, PPSA02530): `pltrela` y `rela` de
+  `dynlib_dynsec_t` están donde dice el SDK, el juego estuvo parado 11 ms al
+  arrancar y 1-5 ms por módulo, y la tele pasó a 120 Hz. Sin probar en otros
+  firmwares.
 - ps5-vicefx engancha `sceVideoOutRegisterBuffers2` en su juego; aquí solo se
   enganchan `sceVideoOutOpen` y `sceVideoOutRegisterBuffers`.
 - Hallazgos que se dejaron así en las revisiones de la v1.6.1:
@@ -203,8 +211,11 @@ investigación de la v1.6; aquí no está ese código para comprobarlo):
 - Una versión por commit (o grupo de commits propio), sin mezclar cambios de
   versiones distintas, en orden. Cada versión espera a que la anterior esté
   publicada.
-- Tags `vX.Y.Z`. La release la crea el CI: con un tag `v*` o lanzando el workflow
-  a mano con el input `version`. Los pushes a `main` solo suben el artifact.
+- Tags `vX.Y.Z`. La release la crea el CI, siempre en borrador, lanzando el
+  workflow a mano con el input `version` (también con un tag `v*`). El dueño la
+  publica como pre-lanzamiento o final, y GitHub crea entonces el tag. Relanzar
+  la misma versión sustituye el borrador; si ya está publicada, falla. Los pushes
+  a `main` solo suben el artifact.
 - La release se titula solo con la versión (`--title "$TAG"` en el workflow).
   Su cuerpo es `RELEASE_NOTES.md`, corto: primero «What's new in vX.Y.Z» y el
   enlace «How to install» (`README.md#usage`), y debajo «Novedades en vX.Y.Z» y
@@ -216,7 +227,8 @@ investigación de la v1.6; aquí no está ese código para comprobarlo):
 - `CHANGELOG.md` lista por versión los commits que entraron en su tag.
 - El README va en un fichero por idioma: `README.md` (inglés, el que muestra
   GitHub) y `README.es.md` (castellano), cada uno con el enlace al otro arriba.
-  Mantener los dos iguales.
+  Mantener los dos iguales. Orden: título, resumen de una línea, badges,
+  instalación, uso y el resto.
 - `CHANGELOG.md` es bilingüe ES/EN en un solo fichero, con el selector de idioma
   arriba. Mantener iguales las dos partes de `CHANGELOG.md` y de
   `RELEASE_NOTES.md`.
@@ -225,9 +237,9 @@ investigación de la v1.6; aquí no está ese código para comprobarlo):
 
 ## Flujo de trabajo (pedido por el dueño del repo)
 
-- Antes de publicar una versión, un verificador Opus con contexto fresco revisa
-  que cumple lo pedido; hace falta un 95 % o más. Lo que encuentre se arregla en
-  commits nuevos de esa versión.
+- Antes de dar por listo un PR, un verificador Opus con contexto fresco revisa
+  que cumple lo pedido; hace falta un APTO (sin bloqueantes). Lo que encuentre se
+  arregla en commits nuevos y se verifica otra vez.
 - Revisiones «ponytail»: el informe va en la raíz del repo (p. ej.
   `ponytail-revision-v1.md`) y se borra cuando ya está aplicado. Se repite
   verificación Opus fresca → arreglo con un agente fresco → nueva auditoría,
@@ -240,8 +252,7 @@ investigación de la v1.6; aquí no está ese código para comprobarlo):
 
 - El proxy de esas sesiones no deja empujar tags, crear, editar ni borrar
   releases, ni cambiar la visibilidad del repo (403). La release se lanza con el
-  workflow, con `main` ya en el commit de la versión (gh crea el tag en el
-  servidor):
+  workflow, con `main` ya en el commit de la versión, y sale en borrador:
   `echo '{"ref":"main","inputs":{"version":"vX.Y.Z"}}' | gh api -X POST repos/dsancalm/ps5-force-120hz/actions/workflows/build.yml/dispatches --input -`
 - Borrar tags, ramas o releases viejas lo hace el dueño del repo a mano.
 - El repo es público para que GitHub Actions sea gratis: con el repo privado,
