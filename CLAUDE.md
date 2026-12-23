@@ -49,11 +49,10 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
 - `release.sh` y `changes/`: versión, texto de la release y changelog a partir de
   notas bilingües (ver «Versiones y releases»). `changes/` solo existe si hay
   notas.
-- `.github/assets/`: logo y banner de los README. El banner es una imagen que el
-  dueño generó con IA, metida en un SVG y animada con CSS, sin JavaScript; sirve
-  para los modos claro y oscuro porque lleva su propio fondo.
-  `banner-static.svg` es la versión sin animar. El logo es su cartel «⚡120»
-  redibujado, con variante clara y oscura.
+- `.github/assets/`: banner de los README. Es una imagen que el dueño generó con
+  IA, metida en un SVG y animada con CSS, sin JavaScript; sirve para los modos
+  claro y oscuro porque lleva su propio fondo. `banner-static.svg` es la versión
+  sin animar. No hay logo aparte: el dueño lo quitó (23-12-2026).
 - `gen-notices.sh`: genera `THIRD-PARTY-NOTICES.md` (código de terceros que va en
   los ELF o copiado en el repo) desde los submódulos y `setup-local.sh`. No
   editar el `.md` a mano: relanzar el script al cambiar una versión fijada (el CI
@@ -245,8 +244,8 @@ investigación de la v1.6; aquí no está ese código para comprobarlo):
   el título de «Usage» o «Uso» en el README, cambiar los enlaces en `release.sh`.
 - El README va en un fichero por idioma: `README.md` (inglés, el que muestra
   GitHub) y `README.es.md` (castellano), cada uno con el enlace al otro arriba.
-  Mantener los dos iguales. Orden: banner, logo, título, resumen de una línea,
-  badges, instalación, uso y el resto.
+  Mantener los dos iguales. Orden: banner, título, resumen de una línea, badges,
+  instalación, uso y el resto.
 - `CHANGELOG.md` es bilingüe ES/EN en un solo fichero, con el selector de idioma
   arriba. Mantener iguales las dos partes.
 - No reescribir historial ni mover tags publicados: los arreglos van en commits

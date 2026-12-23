@@ -3,12 +3,6 @@
   <img src=".github/assets/banner.svg" alt="ps5-force-120hz banner: a console sends a pulse to a TV split between 60 and 120, and the 120 lights up" width="100%">
 </picture>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/logo-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset=".github/assets/logo-light.svg">
-  <img src=".github/assets/logo-light.svg" alt="ps5-force-120hz logo: a sign with a lightning bolt and the number 120" width="156">
-</picture>
-
 # ps5-force-120hz
 
 **🌐 English · [Español](README.es.md)**
