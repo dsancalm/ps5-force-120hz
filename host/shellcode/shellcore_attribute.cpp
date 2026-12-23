@@ -15,43 +15,11 @@ static bool disable_debug_print = true;
 
 #define dprintf(...) (disable_debug_print ? (void)0 : (void)printf(__VA_ARGS__))
 
-extern "C" int dynlib_get_obj_member(const uint32_t module_id, const size_t which, void** out);
-
-static int get_ps5_firmware_version_from_disk(uint32_t& out)
-{
-    static uint32_t cached = 0;
-    if (!cached)
-    {
-        void* sce_proc_param = 0;
-        int r = 0;
-        const uint32_t libkernel_sys = 0x2001;
-        perror_on_non_zero(r = dynlib_get_obj_member(libkernel_sys, 8, &sce_proc_param), r);
-        if (r || !sce_proc_param)
-        {
-            return -__LINE__;
-        }
-        const uint32_t* spp = (uint32_t*)sce_proc_param;
-        // on ps5, 4 is ps4 ver, 5 is ps5 ver
-        out = cached = spp[5];
-        return 0;
-    }
-    out = cached;
-    return 0;
-}
-
-static uint32_t get_fw()
-{
-    uint32_t c = 0;
-    if (get_ps5_firmware_version_from_disk(c) != 0)
-    {
-        return 0;
-    }
-    return c >> 16;
-}
+extern "C" uint32_t shellcode_fw();  // a value stub in the prelude, written by patch.elf
 
 static uintptr_t get_ps5_attr()
 {
-    const uint32_t fw = get_fw();
+    const uint32_t fw = shellcode_fw() >> 16;
     if (!fw)
     {
         return 0;

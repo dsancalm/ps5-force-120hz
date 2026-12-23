@@ -93,6 +93,8 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   VideoOut, que `patch.elf` y `patch-server` escriben antes de copiar el
   shellcode (`L10N_BY(shellcode_lang(), es, en)`); sin escribir (-1) es inglés.
   No meter stubs antes de `__export_handshake` en el prelude de `build_usercode`.
+  Igual llega el firmware al de SceShellCore: `shellcode_fw`, que escribe
+  `patch.elf` con `kernel_get_fw_version()`.
 - Aviso al cerrar (v1.6.4): el shellcode de VideoOut exporta su indicador
   `__export_g_120hz_on`; `patch-server` lo lee en el juego (`watch_120hz_games`,
   cada vez que despierta el hilo principal, cada 5 s o antes) y, si estaba
@@ -190,7 +192,8 @@ investigación de la v1.6; aquí no está ese código para comprobarlo):
   log no dice si se usó la tabla o la búsqueda antigua. Sin probar en otros
   firmwares.
 - Sin probar en una PS5: la escritura con `kernel_proc_copyin()` del SDK (firmware
-  8.40 a 13.60), que sustituye a código sin licencia.
+  8.40 a 13.60), que sustituye a código sin licencia, y el firmware que `patch.elf`
+  pasa al shellcode de `SceShellCore`.
 - ps5-vicefx engancha `sceVideoOutRegisterBuffers2` en su juego; aquí solo se
   enganchan `sceVideoOutOpen` y `sceVideoOutRegisterBuffers`.
 - Hallazgos que se dejaron así en las revisiones de la v1.6.1:

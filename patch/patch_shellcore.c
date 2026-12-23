@@ -155,6 +155,8 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
         memcpy(code_copy + onNewProcess_original_offset, &original_newproc, sizeof(original_newproc));
         const int64_t lang = g_console_lang;  // v1.6.3: the language of the shellcode's notices
         memcpy(code_copy + shellcode_lang_offset, &lang, sizeof(lang));
+        const uint64_t fw = kernel_get_fw_version();  // the shellcode picks the attribute's offset with it
+        memcpy(code_copy + shellcode_fw_offset, &fw, sizeof(fw));
         static const struct sym_entry symlist[] =
             {
                 sym(sysctl, 0x2001),
@@ -180,7 +182,6 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
                 sym(__error, 0x2001),
                 sym(strerror, 0x2),
                 sym(strncpy, 0x2),
-                sym(dynlib_get_obj_member, 0x2001),
             };
         if (write_syms(pid, code_copy, symlist, _countof(symlist)) == 0)
         {
