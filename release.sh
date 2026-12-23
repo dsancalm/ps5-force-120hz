@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Version, release notes and CHANGELOG, from the notes in changes/. The CI runs
-# it (build.yml and changelog.yml); nothing here creates tags or releases.
+# it (build.yml); nothing here creates tags or releases.
 #
-#   bash release.sh check                   notes in changes/ are well formed
-#   bash release.sh version                 next version (nothing if no new notes)
-#   bash release.sh notes                   text of its release
-#   bash release.sh changelog <tag> <date>  moves the notes of a published
-#                                           version to CHANGELOG.md
+#   bash release.sh check      notes in changes/ are well formed
+#   bash release.sh version    next version (nothing if no new notes)
+#   bash release.sh notes      text of its release
+#   bash release.sh changelog  moves the notes of the published versions that are
+#                              not in CHANGELOG.md yet to it
 #
 # A note is changes/<name>.<major|minor|patch>.md: the changes in English, a
 # "---" line and the same ones in Spanish, as "- " lists.
@@ -90,13 +90,17 @@ END
 }
 
 changelog() {
-  local tag="$1" date="$2" prev notes commits day month year file
+  local tag
+  for tag in $(git tag --merged HEAD --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=v:refname); do
+    [[ "$tag" == *-* ]] || grep -q "^### $tag " CHANGELOG.md || add_version "$tag"
+  done
+}
+
+# add_version <tag>
+add_version() {
+  local tag="$1" date prev notes commits day month year file
   local months=(ene feb mar abr may jun jul ago sep oct nov dic)
-  [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "invalid version: $tag"
-  if grep -q "^### $tag " CHANGELOG.md; then
-    echo "$tag is already in CHANGELOG.md"
-    return 0
-  fi
+  date="$(git log -1 --format=%cI "$tag")"
   prev="$(last_tag "$tag^")"
   notes="$(new_notes "$prev" "$tag")"
   [ -n "$notes" ] || die "$tag has no notes in changes/"
@@ -124,7 +128,6 @@ $(text 1 "$tag" "$notes")" \
 }
 
 case "${1:-}" in
-  check | version | notes) "$1" ;;
-  changelog) changelog "${2:?tag}" "${3:?date}" ;;
-  *) die "usage: release.sh check | version | notes | changelog <tag> <date>" ;;
+  check | version | notes | changelog) "$1" ;;
+  *) die "usage: release.sh check | version | notes | changelog" ;;
 esac

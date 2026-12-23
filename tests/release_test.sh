@@ -32,7 +32,7 @@ note fix.patch 'Fixed `x` & \1' 'Arreglado `x` y ñ'
 commit 'fix: "x" & y'
 eq "only fixes" "$(bash release.sh version)" v2.0.1
 note other.minor 'New thing' 'Cosa nueva'
-commit 'feat: thing'
+GIT_COMMITTER_DATE=2026-12-31T23:30:00Z commit 'feat: thing'
 bash release.sh check
 eq "a new feature" "$(bash release.sh version)" v2.1.0
 notes="$(bash release.sh notes)"
@@ -60,7 +60,7 @@ git tag v2.1.0
 eq "published notes are not released again" "$(bash release.sh version)" ""
 note late.patch 'Late fix' 'Arreglo tardío'
 commit 'fix: late'
-bash release.sh changelog v2.1.0 2026-12-31T23:30:00Z
+bash release.sh changelog
 eq "only the published notes go" "$(ls changes)" late.patch.md
 has "Spanish, date in Spain" "$(spanish)" "### v2.1.0 — 1 ene 2027"
 has "Spanish text" "$(spanish)" '- Arreglado `x` y ñ'
@@ -70,13 +70,13 @@ has "commits" "$(english)" "(fix: \"x\" & y), \`$(git rev-parse --short=7 v2.1.0
 ! grep -q 'Late fix\|fix: late' CHANGELOG.md || fail "a later change is in v2.1.0"
 eq "nothing is removed from CHANGELOG.md" "$(git diff --numstat CHANGELOG.md | cut -f2)" 0
 commit 'docs: changelog for v2.1.0'
-bash release.sh changelog v2.1.0 2027-01-02T00:00:00Z >/dev/null
+bash release.sh changelog
 git diff --quiet HEAD || fail "the same version is written twice"
 eq "next version" "$(bash release.sh version)" v2.1.1
 
 # same file name as a published note: it is still a new note
 git tag v2.1.1
-bash release.sh changelog v2.1.1 2027-01-03T00:00:00Z
+bash release.sh changelog
 commit 'docs: changelog for v2.1.1'
 note late.major 'Breaking' 'Incompatible'
 note late.patch 'Another fix' 'Otro arreglo'
@@ -91,11 +91,21 @@ commit 'revert: breaking'
 git tag v2.1.2
 note late.patch 'Another fix, corrected' 'Otro arreglo, corregido'
 commit 'docs: correct a note'
-bash release.sh changelog v2.1.2 2027-01-04T00:00:00Z
+bash release.sh changelog
 has "the published text goes to CHANGELOG.md" "$(spanish)" '- Otro arreglo'
 ! grep -q corregido CHANGELOG.md || fail "unpublished text is in v2.1.2"
 commit 'docs: changelog for v2.1.2'
 has "the corrected note stays" "$(bash release.sh notes)" '- Otro arreglo, corregido'
+
+# two versions still missing (the push to main failed the first time)
+git tag v2.1.3
+note one-more.patch 'One more' 'Uno mas'
+commit 'fix: one more'
+git tag v2.1.4
+bash release.sh changelog
+eq "both are written, newest first" "$(spanish | grep -o '^### v2.1.[34]' | tr '\n' ' ')" "### v2.1.4 ### v2.1.3 "
+eq "no notes left" "$(ls changes 2>/dev/null)" ""
+mkdir -p changes
 
 # malformed notes: the CI has to stop them before they get to main
 bad() { printf -- "$2" >"changes/$1"; ! bash release.sh check 2>/dev/null || fail "check accepts $1"; rm "changes/$1"; }

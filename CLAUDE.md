@@ -218,25 +218,24 @@ investigación de la v1.6; aquí no está ese código para comprobarlo):
 - Cada cambio va en su propio commit (o grupo de commits), sin mezclar, en orden.
   Para que salga en una versión propia, se fusiona cuando la anterior ya está
   publicada.
-- La versión, el texto de la release, el changelog, el tag y el borrador los hace
-  el CI (`release.sh`, `build.yml`, `changelog.yml`). No se escriben a mano.
+- La versión, el texto de la release, el changelog, el tag y la release los hace
+  el CI (`release.sh` y el job `release` de `build.yml`). No se escriben a mano.
 - Todo PR con cambios que note el usuario lleva su nota en
   `changes/<nombre>.<major|minor|patch>.md`: lista en inglés, línea `---` y la
   misma lista en castellano. `major`: rompe algo que ya funcionaba; `minor`:
   función nueva; `patch`: arreglo. Documentación, CI y tests no llevan nota. Lo
   que quede sin probar en una PS5 se dice dentro del propio punto. El CI falla si
   el formato está mal, pero no si falta la nota.
-- Con notas sin publicar en `main`, cada push a `main` deja un único borrador al
-  día: última versión publicada más el mayor nivel de las notas. Lo que se fusiona
-  antes de publicarlo entra en esa misma versión. Sustituye el borrador anterior
-  del CI, así que un texto retocado a mano en él se pierde: se corrige en la
-  nota, y se publica el borrador nuevo (si se publica el viejo, la nota corregida
-  sale otra vez en la versión siguiente). Sin notas no hay borrador.
-- El dueño publica el borrador como pre-lanzamiento o final y GitHub crea
-  entonces el tag (por eso el workflow no se lanza con tags). `changelog.yml` pasa
-  entonces las notas de esa versión a `CHANGELOG.md`, con sus commits, las borra
-  de `changes/` y hace commit en `main`. Si falla, relanzar ese job: las notas ya
-  publicadas no se repiten en la versión siguiente.
+- Fusionar en `main` un PR con nota publica la versión como pre-release, pública y
+  con su tag: última versión publicada más el mayor nivel de las notas. Lo que se
+  tenga que probar antes en una PS5 se prueba con el *artifact* del PR. Sin notas
+  nuevas no se publica nada.
+- Una versión publicada no se borra ni se rehace: un fallo se arregla en la
+  siguiente, y una errata del texto, editando la release (cambiar la nota en
+  `changes/` la publicaría otra vez). El dueño solo pasa pre-releases a final.
+- Tras publicar, el mismo job pasa las notas a `CHANGELOG.md`, con sus commits, las
+  borra de `changes/` y hace commit en `main`. Si ese push falla, lo hace la
+  ejecución siguiente (o relanzar el job).
 - La release se titula solo con la versión. Su texto sale de `release.sh notes`:
   «What's new in vX.Y.Z», «How to install» (`README.md#usage`), «Novedades en
   vX.Y.Z» y «Cómo instalar» (`README.es.md#uso`). Nada más: instrucciones, avisos
@@ -267,8 +266,8 @@ investigación de la v1.6; aquí no está ese código para comprobarlo):
 ## Publicar desde una sesión de Claude Code en la nube
 
 - El proxy de esas sesiones no deja empujar tags, crear, editar ni borrar
-  releases, ni cambiar la visibilidad del repo (403). El borrador sale solo al
-  fusionar en `main`. Para rehacerlo sin un push:
+  releases, ni cambiar la visibilidad del repo (403). La pre-release sale sola al
+  fusionar en `main`. Si falló, relanzar el job o, sin un push:
   `gh api -X POST repos/dsancalm/ps5-force-120hz/actions/workflows/build.yml/dispatches -f ref=main`
 - Borrar tags, ramas o releases viejas lo hace el dueño del repo a mano.
 - El repo es público para que GitHub Actions sea gratis: con el repo privado,

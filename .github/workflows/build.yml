@@ -90,16 +90,16 @@ jobs:
             build_ps5_debug/120hz-force/120hz-force-debug.elf
           if-no-files-found: error
 
-  # On main, while changes/ has notes that are not in a published version, keeps
-  # one draft release with the latest build. release.sh works out its version and
-  # text. The repo owner publishes it, and GitHub creates the tag then, so tag
-  # pushes must not trigger this workflow. Kept in a separate job so only this
-  # step holds contents: write.
+  # On main, when changes/ has notes that no version has published yet, publishes
+  # them as a pre-release with this build (gh creates the tag) and then moves
+  # them to CHANGELOG.md. release.sh works out the version and the text. The repo
+  # owner turns the pre-release into a final one. Kept in a separate job so only
+  # this one holds contents: write.
   release:
     needs: build
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
-    concurrency: draft-release
+    concurrency: release
     permissions:
       contents: write
     steps:
@@ -114,30 +114,22 @@ jobs:
           name: 120hz-force
           path: dist
 
-      - name: Replace the draft release
+      - name: Publish the pre-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # actions/checkout leaves origin/main at this run's commit, and a version
-          # may have been published since this run started.
+          # actions/checkout leaves origin/main at this run's commit.
           git fetch -q --tags origin +main:refs/remotes/origin/main
-          # Every push to main has its own run, except changelog.yml's: an old run
-          # started again must not replace what a later one left.
-          newer="$(git rev-list --count --invert-grep --grep='^docs: changelog for v' "$GITHUB_SHA..origin/main")"
+          # Later commits have their own run (except the changelog ones, see below),
+          # which publishes these notes too: an old run started again must not.
+          newer="$(git rev-list --count --invert-grep --grep='^docs: changelog of published versions$' "$GITHUB_SHA..origin/main")"
           if [ "$newer" != 0 ]; then
-            echo "::notice::main has later commits, the draft release is left as it is"
+            echo "::notice::main has later commits, their run publishes the version"
             exit 0
           fi
           tag="$(bash release.sh version)"
-          if [ -n "$tag" ]; then bash release.sh notes >"$RUNNER_TEMP/notes.md"; fi
-          # Also without new notes: if they were reverted, their draft must go too.
-          # Published releases and drafts made by hand stay.
-          drafts="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-            --jq '.[] | select(.draft and .author.login == "github-actions[bot]") | .id')"
-          for id in $drafts; do
-            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
-          done
           [ -n "$tag" ] || exit 0
+          bash release.sh notes >"$RUNNER_TEMP/notes.md"
           gh release create "$tag" \
             dist/build_ps5/120hz-force/120hz-force.elf \
             dist/build_ps5_debug/120hz-force/120hz-force-debug.elf \
@@ -147,4 +139,18 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "$tag" \
             --notes-file "$RUNNER_TEMP/notes.md" \
-            --draft
+            --prerelease
+
+      # Every published version that is not there yet, so if this fails the next
+      # run does it. A push with GITHUB_TOKEN starts no workflow: no build again.
+      - name: Update CHANGELOG.md on main
+        run: |
+          git fetch -q --tags origin +main:refs/remotes/origin/main
+          git checkout -q -B main origin/main
+          bash release.sh changelog
+          git add CHANGELOG.md
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "docs: changelog of published versions"
+          git push origin main
