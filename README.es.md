@@ -196,7 +196,9 @@ El binario lo compila automáticamente **GitHub Actions**
 (`.github/workflows/build.yml`) en cada *push*; el ELF queda como *artifact*.
 Las versiones (`vX.Y.Z`) salen como *release* en borrador, que publica el dueño del
 repositorio, con `120hz-force.elf`, `120hz-force-debug.elf`, `NOTICE`, `COPYING` y
-`THIRD-PARTY-NOTICES.md` adjuntos.
+`THIRD-PARTY-NOTICES.md` adjuntos. El CI calcula la versión y escribe el texto de
+la *release* y el changelog a partir de las notas de `changes/` (formato en
+`release.sh`).
 
 Para compilar en local necesitas:
 

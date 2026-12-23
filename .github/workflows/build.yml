@@ -5,11 +5,6 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Version tag of the draft release to create, e.g. v1.0.0 (leave empty for a plain build)."
-        required: false
-        default: ""
 
 permissions:
   contents: read
@@ -36,6 +31,9 @@ jobs:
         run: |
           bash gen-notices.sh
           git diff --exit-code -- THIRD-PARTY-NOTICES.md
+
+      - name: Check the release notes in changes/
+        run: bash release.sh check
 
   build:
     needs: host-tests
@@ -92,42 +90,51 @@ jobs:
             build_ps5_debug/120hz-force/120hz-force-debug.elf
           if-no-files-found: error
 
-  # Versioned releases: run the workflow manually with a "version" input (e.g.
-  # v1.0.0). The release is left as a draft: the repo owner publishes it, and
-  # GitHub creates the tag then, so tag pushes must not trigger this workflow.
-  # Kept in a separate job so only this step holds contents: write.
+  # On main, while changes/ has notes that are not in a published version, keeps
+  # one draft release with the latest build. release.sh works out its version and
+  # text. The repo owner publishes it, and GitHub creates the tag then, so tag
+  # pushes must not trigger this workflow. Kept in a separate job so only this
+  # step holds contents: write.
   release:
     needs: build
-    if: inputs.version != ''
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
+    concurrency: draft-release
     permissions:
       contents: write
     steps:
       - name: Checkout metadata
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # release.sh needs the tags and the commits since the last one
+
+      - name: Version and notes
+        id: release
+        run: |
+          tag="$(bash release.sh version)"
+          echo "tag=$tag" >>"$GITHUB_OUTPUT"
+          if [ -n "$tag" ]; then bash release.sh notes >"$RUNNER_TEMP/notes.md"; fi
 
       - name: Download payload
+        if: steps.release.outputs.tag != ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: 120hz-force
           path: dist
 
       - name: Create draft release
+        if: steps.release.outputs.tag != ''
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ inputs.version }}
+          TAG: ${{ steps.release.outputs.tag }}
         run: |
-          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$ ]]; then
-            echo "Invalid release tag: $TAG" >&2
-            exit 1
-          fi
-          # A draft left by an earlier run is replaced; a published release never is.
-          draft="$(gh release view "$TAG" --json isDraft --jq .isDraft 2>&1)" ||
-            [ "$draft" = "release not found" ] || { echo "$draft" >&2; exit 1; }
-          case "$draft" in
-            true) gh release delete "$TAG" --yes ;;
-            false) echo "$TAG is already published" >&2; exit 1 ;;
-          esac
+          # The draft of an earlier run is replaced, also when its version was
+          # another one. Published releases and drafts made by hand stay.
+          drafts="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft and .author.login == "github-actions[bot]") | .id')"
+          for id in $drafts; do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+          done
           gh release create "$TAG" \
             dist/build_ps5/120hz-force/120hz-force.elf \
             dist/build_ps5_debug/120hz-force/120hz-force-debug.elf \
@@ -136,5 +143,5 @@ jobs:
             THIRD-PARTY-NOTICES.md \
             --target "$GITHUB_SHA" \
             --title "$TAG" \
-            --notes-file RELEASE_NOTES.md \
+            --notes-file "$RUNNER_TEMP/notes.md" \
             --draft

@@ -59,3 +59,5 @@ g++ -std=c++17 -Wall -Wextra -Werror $san \
     tests/sigqueue_test.cpp "$tmp/sigqueue.o" \
     -o "$tmp/sigqueue_test"
 "$tmp/sigqueue_test"
+
+bash tests/release_test.sh
