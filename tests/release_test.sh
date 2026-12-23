@@ -6,8 +6,10 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/ps5-force-120hz-release.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
-cp release.sh CHANGELOG.md "$tmp"
+cp release.sh "$tmp"
 cd "$tmp"
+# not the real one: it will have the versions used here some day
+printf '# Changelog\n\n## Español\n\n### v2.0.0 — 22 dic\n- Uno\n\n---\n\n## English\n\n### v2.0.0 — Dec 22\n- One\n' >CHANGELOG.md
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 git init -q
@@ -88,6 +90,7 @@ bad no-spanish.patch.md '- One\n'
 bad empty-spanish.patch.md '- One\n\n---\n'
 bad fewer-in-spanish.patch.md '- One\n- Two\n\n---\n\n- Uno\n'
 bad no-list.patch.md 'One\n\n---\n\nUno\n'
+bad .hidden.patch.md '- One\n\n---\n\n- Uno\n'
 bad no-level.md '- One\n\n---\n\n- Uno\n'
 bash release.sh check
 echo "release_test: ok"

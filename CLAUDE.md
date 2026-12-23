@@ -227,7 +227,8 @@ investigación de la v1.6; aquí no está ese código para comprobarlo):
   día: última versión publicada más el mayor nivel de las notas. Lo que se fusiona
   antes de publicarlo entra en esa misma versión. Sustituye el borrador anterior
   del CI, así que un texto retocado a mano en él se pierde: se corrige en la
-  nota. Sin notas no hay borrador.
+  nota, y se publica el borrador nuevo (si se publica el viejo, la nota corregida
+  sale otra vez en la versión siguiente). Sin notas no hay borrador.
 - El dueño publica el borrador como pre-lanzamiento o final y GitHub crea
   entonces el tag (por eso el workflow no se lanza con tags). `changelog.yml` pasa
   entonces las notas de esa versión a `CHANGELOG.md`, con sus commits, las borra

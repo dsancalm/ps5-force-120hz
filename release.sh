@@ -39,6 +39,7 @@ text() {
 
 check() {
   local file
+  shopt -s dotglob
   for file in changes/*; do
     [ -e "$file" ] || continue
     [[ "$file" =~ ^changes/[A-Za-z0-9_-]+\.(major|minor|patch)\.md$ ]] ||
