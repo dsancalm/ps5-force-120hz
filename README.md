@@ -1,3 +1,15 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/assets/banner-light.svg">
+  <img src=".github/assets/banner-static.svg" alt="ps5-force-120hz banner: a slow wave that doubles its frequency" width="100%">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/logo-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/assets/logo-light.svg">
+  <img src=".github/assets/logo-light.svg" alt="ps5-force-120hz logo: one slow wave cycle followed by two fast ones" width="124">
+</picture>
+
 # ps5-force-120hz
 
 **🌐 English · [Español](README.es.md)**
@@ -190,9 +202,11 @@ version and stability) so it can be added.
 
 The binary is built automatically by **GitHub Actions**
 (`.github/workflows/build.yml`) on every push; the ELF is uploaded as an artifact.
-Versions (`vX.Y.Z`) come out as a draft release, which the repo owner publishes,
+Versions (`vX.Y.Z`) come out as a pre-release, which the repo owner makes final,
 with `120hz-force.elf`, `120hz-force-debug.elf`, `NOTICE`, `COPYING` and
-`THIRD-PARTY-NOTICES.md` attached.
+`THIRD-PARTY-NOTICES.md` attached. The CI works out the version and writes the
+release text and the changelog from the notes in `changes/` (format in
+`release.sh`).
 
 To build locally you need:
 

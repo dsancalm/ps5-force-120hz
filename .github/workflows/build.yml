@@ -5,18 +5,13 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Version tag of the draft release to create, e.g. v1.0.0 (leave empty for a plain build)."
-        required: false
-        default: ""
 
 permissions:
   contents: read
 
 concurrency:
   group: ${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # PC tests (tests/run.sh), no PS5 SDK.
@@ -36,6 +31,9 @@ jobs:
         run: |
           bash gen-notices.sh
           git diff --exit-code -- THIRD-PARTY-NOTICES.md
+
+      - name: Check the release notes in changes/
+        run: bash release.sh check
 
   build:
     needs: host-tests
@@ -92,19 +90,23 @@ jobs:
             build_ps5_debug/120hz-force/120hz-force-debug.elf
           if-no-files-found: error
 
-  # Versioned releases: run the workflow manually with a "version" input (e.g.
-  # v1.0.0). The release is left as a draft: the repo owner publishes it, and
-  # GitHub creates the tag then, so tag pushes must not trigger this workflow.
-  # Kept in a separate job so only this step holds contents: write.
+  # On main, when changes/ has notes that no version has published yet, publishes
+  # them as a pre-release with this build (gh creates the tag) and then moves
+  # them to CHANGELOG.md. release.sh works out the version and the text. The repo
+  # owner turns the pre-release into a final one. Kept in a separate job so only
+  # this one holds contents: write.
   release:
     needs: build
-    if: inputs.version != ''
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
+    concurrency: release
     permissions:
       contents: write
     steps:
       - name: Checkout metadata
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # release.sh needs the tags and the commits since the last one
 
       - name: Download payload
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -112,29 +114,43 @@ jobs:
           name: 120hz-force
           path: dist
 
-      - name: Create draft release
+      - name: Publish the pre-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ inputs.version }}
         run: |
-          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$ ]]; then
-            echo "Invalid release tag: $TAG" >&2
-            exit 1
+          # actions/checkout leaves origin/main at this run's commit.
+          git fetch -q --tags origin +main:refs/remotes/origin/main
+          # Later commits have their own run (except the changelog ones, see below),
+          # which publishes these notes too: an old run started again must not.
+          newer="$(git rev-list --count --invert-grep --grep='^docs: changelog of published versions$' "$GITHUB_SHA..origin/main")"
+          if [ "$newer" != 0 ]; then
+            echo "::notice::main has later commits, their run publishes the version"
+            exit 0
           fi
-          # A draft left by an earlier run is replaced; a published release never is.
-          draft="$(gh release view "$TAG" --json isDraft --jq .isDraft 2>&1)" ||
-            [ "$draft" = "release not found" ] || { echo "$draft" >&2; exit 1; }
-          case "$draft" in
-            true) gh release delete "$TAG" --yes ;;
-            false) echo "$TAG is already published" >&2; exit 1 ;;
-          esac
-          gh release create "$TAG" \
+          tag="$(bash release.sh version)"
+          [ -n "$tag" ] || exit 0
+          bash release.sh notes >"$RUNNER_TEMP/notes.md"
+          gh release create "$tag" \
             dist/build_ps5/120hz-force/120hz-force.elf \
             dist/build_ps5_debug/120hz-force/120hz-force-debug.elf \
             NOTICE \
             COPYING \
             THIRD-PARTY-NOTICES.md \
             --target "$GITHUB_SHA" \
-            --title "$TAG" \
-            --notes-file RELEASE_NOTES.md \
-            --draft
+            --title "$tag" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --prerelease
+
+      # Every published version that is not there yet, so if this fails the next
+      # run does it. A push with GITHUB_TOKEN starts no workflow: no build again.
+      - name: Update CHANGELOG.md on main
+        run: |
+          git fetch -q --tags origin +main:refs/remotes/origin/main
+          git checkout -q -B main origin/main
+          bash release.sh changelog
+          git add CHANGELOG.md
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "docs: changelog of published versions"
+          git push origin main
