@@ -34,6 +34,7 @@ static uint32_t g_fw;
 static std::vector<unsigned char> g_mem;  // the target process, from kBase
 static size_t g_mapped;                   // bytes of g_mem that are mapped
 static int g_mdbg_writes, g_sdk_writes;
+static bool g_silent;  // the SDK says it wrote, but didn't
 
 extern "C" uint32_t kernel_get_fw_version(void)
 {
@@ -62,6 +63,10 @@ extern "C" int mdbg_copyin(pid_t, const void* buf, intptr_t addr, size_t len)
 extern "C" int kernel_proc_copyin(pid_t, const void* buf, intptr_t addr, size_t len)
 {
     g_sdk_writes++;
+    if (g_silent)
+    {
+        return 0;
+    }
     size_t step;
     for (size_t i = 0; i < len; i += step)
     {
@@ -129,6 +134,14 @@ int main(int argc, char** argv)
         const long v = 1;
         EXPECT(userland_copyin_(1, &v, kBase + g_mapped - 4, sizeof(v), "test") != 0, "a write into unmapped memory must be reported");
         EXPECT(g_mem == before, "a write that can't be completed must not leave half a pointer");
+
+        if (by_page)
+        {
+            reset();
+            g_silent = true;
+            EXPECT(userland_copyin_(1, &v, kBase, sizeof(v), "test") != 0, "a write that never happened must not pass for a hook");
+            g_silent = false;
+        }
     }
 
     if (failures)

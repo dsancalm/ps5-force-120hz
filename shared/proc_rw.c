@@ -5,6 +5,7 @@
 #include "../shared/platform_kernel.h"
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 
 int userland_copyout_(pid_t pid, intptr_t addr, void* buf, size_t len, const char* user)
 {
@@ -55,31 +56,26 @@ int userland_copyin_(pid_t pid, const void* buf, intptr_t addr, size_t len, cons
     }
 
     int res = userland_copyout(pid, addr, tmp, len);
-    free(tmp);
-    if (res)
-    {
-        return -1;
-    }
 
     // one 4 KiB page per call: past a page boundary, the SDK's fallback
     // (crt/kernel_procio.c at 6dfb63e) writes beyond len
-    const unsigned char* src = buf;
-    while (len)
+    for (size_t i = 0, chk = 0; res == 0 && i < len; i += chk)
     {
-        size_t chk = 0x1000 - (addr & 0xfff);
-        if (len < chk)
+        chk = 0x1000 - ((addr + i) & 0xfff);
+        if (len - i < chk)
         {
-            chk = len;
+            chk = len - i;
         }
-        if (kernel_proc_copyin(pid, src, addr, chk))
-        {
-            return -1;
-        }
-        src += chk;
-        addr += chk;
-        len -= chk;
+        res = kernel_proc_copyin(pid, (const char*)buf + i, addr + i, chk);
     }
-    return 0;
+    // the SDK tries mdbg first and trusts its return value, which doesn't say
+    // how much was written: read it back
+    if (res == 0)
+    {
+        res = userland_copyout(pid, addr, tmp, len) || memcmp(tmp, buf, len);
+    }
+    free(tmp);
+    return res ? -1 : 0;
 #endif
 }
 

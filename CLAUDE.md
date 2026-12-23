@@ -141,7 +141,9 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   nunca con `kernel_proc_copyin()` del SDK a secas. Si `mdbg_copyin()` falla (por
   encima de 8.20), la del SDK fijado (6dfb63e, `crt/kernel_procio.c`) escribe de
   más al cruzar una página de 4 KiB; `userland_copyin()` la llama página a página.
-  `kernel_proc_copyout()` tiene el mismo fallo.
+  `kernel_proc_copyout()` tiene el mismo fallo. El SDK los arregló después
+  (1af8c2c y d7782fc, 16-12-2026): al subirlo, el troceado sobra. La relectura
+  del final no: `mdbg_copyin()` puede devolver 0 sin haberlo escrito todo.
 
 ## Hook de los imports de VideoOut (v2.0.0)
 
