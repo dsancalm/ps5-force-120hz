@@ -69,3 +69,6 @@ host/generated/
 
 # local toolchain (LLVM, SDKs, keystone, zydis), see .local/env.sh
 .local/
+
+# codebase-memory-mcp graph
+.codebase-memory/
