@@ -2,10 +2,10 @@
 
 # Changelog
 
-Las fechas son de 2026. Cada versión lista los commits que entraron en su tag
-(o en el que se publicará, para la versión en curso).
-Dates are in 2026. Each version lists the commits included in its tag (or the
-one it will be published under, for the version in progress).
+Las fechas sin año son de 2026. Cada versión lista los commits que entraron en su
+tag. Lo que aún no se ha publicado está en `changes/`.
+Dates without a year are in 2026. Each version lists the commits included in its
+tag. What is not published yet is in `changes/`.
 
 ---
 

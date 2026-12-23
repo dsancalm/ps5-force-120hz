@@ -44,8 +44,11 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   fuente, pero se enlaza en el ELF) y `pugixml`.
 - `tests/`: tests en el PC (detección, escaneo de memoria, tablas de importación,
   título PS4, idioma, helpers de `shared/`/`host/` y `sigqueue`, con ASan/UBSan
-  en `tests/run.sh`).
+  en `tests/run.sh`, y `release.sh`).
 - `cmake/`, `build.sh`, `.github/workflows/build.yml`.
+- `release.sh` y `changes/`: versión, texto de la release y changelog a partir de
+  notas bilingües (ver «Versiones y releases»). `changes/` solo existe si hay
+  notas.
 - `.github/assets/`: logo y banner de los README (SVG claro y oscuro). El banner
   se anima una vez con CSS, sin JavaScript; `banner-static.svg` es la versión
   sin animar, para donde no se admite `<picture>`.
@@ -212,30 +215,38 @@ investigación de la v1.6; aquí no está ese código para comprobarlo):
 
 ## Versiones y releases
 
-- Una versión por commit (o grupo de commits propio), sin mezclar cambios de
-  versiones distintas, en orden. Cada versión espera a que la anterior esté
+- Cada cambio va en su propio commit (o grupo de commits), sin mezclar, en orden.
+  Para que salga en una versión propia, se fusiona cuando la anterior ya está
   publicada.
-- Tags `vX.Y.Z`. La release la crea el CI, siempre en borrador, lanzando el
-  workflow a mano con el input `version`. El dueño la publica como
-  pre-lanzamiento o final, y GitHub crea entonces el tag (por eso el workflow no
-  se lanza con tags). Relanzar la misma versión sustituye el borrador; si ya está
-  publicada, falla. Los pushes a `main` solo suben el artifact.
-- La release se titula solo con la versión (`--title "$TAG"` en el workflow).
-  Su cuerpo es `RELEASE_NOTES.md`, corto: primero «What's new in vX.Y.Z» y el
-  enlace «How to install» (`README.md#usage`), y debajo «Novedades en vX.Y.Z» y
-  «Cómo instalar» (`README.es.md#uso`). Las novedades listan solo los cambios
-  de esa versión, nunca lo acumulado. Nada más: instrucciones, avisos y
-  licencia están en el README y en `NOTICE`/`COPYING` de la release. Lo que
-  quede sin probar en una PS5 se dice dentro del propio punto de novedades. Si
-  cambia el título de «Usage» o «Uso» en el README, cambiar los enlaces.
-- `CHANGELOG.md` lista por versión los commits que entraron en su tag.
+- La versión, el texto de la release, el changelog, el tag y la release los hace
+  el CI (`release.sh` y el job `release` de `build.yml`). No se escriben a mano.
+- Todo PR con cambios que note el usuario lleva su nota en
+  `changes/<nombre>.<major|minor|patch>.md`: lista en inglés, línea `---` y la
+  misma lista en castellano. `major`: rompe algo que ya funcionaba; `minor`:
+  función nueva; `patch`: arreglo. Documentación, CI y tests no llevan nota. Lo
+  que quede sin probar en una PS5 se dice dentro del propio punto. El CI falla si
+  el formato está mal, pero no si falta la nota.
+- Fusionar en `main` un PR con nota publica la versión como pre-release, pública y
+  con su tag: última versión publicada más el mayor nivel de las notas. Lo que se
+  tenga que probar antes en una PS5 se prueba con el *artifact* del PR. Sin notas
+  nuevas no se publica nada.
+- Una versión publicada no se borra ni se rehace: un fallo se arregla en la
+  siguiente, y una errata del texto, editando la release (cambiar la nota en
+  `changes/` la publicaría otra vez). El dueño solo pasa pre-releases a final.
+- Tras publicar, el mismo job pasa las notas a `CHANGELOG.md`, con sus commits, las
+  borra de `changes/` y hace commit en `main`. Si ese push falla, lo hace la
+  ejecución siguiente (o relanzar el job).
+- La release se titula solo con la versión. Su texto sale de `release.sh notes`:
+  «What's new in vX.Y.Z», «How to install» (`README.md#usage`), «Novedades en
+  vX.Y.Z» y «Cómo instalar» (`README.es.md#uso`). Nada más: instrucciones, avisos
+  y licencia están en el README y en `NOTICE`/`COPYING` de la release. Si cambia
+  el título de «Usage» o «Uso» en el README, cambiar los enlaces en `release.sh`.
 - El README va en un fichero por idioma: `README.md` (inglés, el que muestra
   GitHub) y `README.es.md` (castellano), cada uno con el enlace al otro arriba.
   Mantener los dos iguales. Orden: banner, logo, título, resumen de una línea,
   badges, instalación, uso y el resto.
 - `CHANGELOG.md` es bilingüe ES/EN en un solo fichero, con el selector de idioma
-  arriba. Mantener iguales las dos partes de `CHANGELOG.md` y de
-  `RELEASE_NOTES.md`.
+  arriba. Mantener iguales las dos partes.
 - No reescribir historial ni mover tags publicados: los arreglos van en commits
   nuevos.
 
@@ -255,9 +266,9 @@ investigación de la v1.6; aquí no está ese código para comprobarlo):
 ## Publicar desde una sesión de Claude Code en la nube
 
 - El proxy de esas sesiones no deja empujar tags, crear, editar ni borrar
-  releases, ni cambiar la visibilidad del repo (403). La release se lanza con el
-  workflow, con `main` ya en el commit de la versión, y sale en borrador:
-  `echo '{"ref":"main","inputs":{"version":"vX.Y.Z"}}' | gh api -X POST repos/dsancalm/ps5-force-120hz/actions/workflows/build.yml/dispatches --input -`
+  releases, ni cambiar la visibilidad del repo (403). La pre-release sale sola al
+  fusionar en `main`. Si falló, relanzar el job o, sin un push:
+  `gh api -X POST repos/dsancalm/ps5-force-120hz/actions/workflows/build.yml/dispatches -f ref=main`
 - Borrar tags, ramas o releases viejas lo hace el dueño del repo a mano.
 - El repo es público para que GitHub Actions sea gratis: con el repo privado,
   Actions no arrancaba por el límite de gasto de la cuenta.
