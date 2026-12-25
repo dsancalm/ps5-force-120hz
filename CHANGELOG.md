@@ -11,6 +11,30 @@ tag. What is not published yet is in `changes/`.
 
 ## Español
 
+### v2.1.0 — 25 dic 2026
+- Commits: `4b3c0f3` (ci: draft releases, Dependabot and ignore the code graph),
+  `20f4a5f` (docs: third-party notices, README order and badges, v2.0.0 PS5
+  test), `e9f6399` (ci: don't build again when a draft release is published;
+  list all copied code), `2686e4d` (ci: version, release notes and changelog
+  from the notes in changes/), `29cd521` (refactor: write into games and read
+  the firmware with the PS5 SDK), `70f4658` (refactor: pass the firmware to
+  the SceShellCore shellcode from patch.elf), `1f071e6` (docs: logo and
+  banner in both READMEs), `851a444` (ci: drop the draft of reverted notes;
+  keep the release test off the real CHANGELOG), `a76a4ad` (fix: read back
+  what was written into another process above 8.20), `9ca9501` (ci: an old
+  run never replaces a later draft), `4be225b` (ci: check the real tip of
+  main before replacing the draft), `5aae54d` (ci: publish versions as
+  pre-releases instead of drafts), `b05fafd` (docs: release note for the PS5
+  SDK memory writes), `a79c2c7` (docs: animated illustration as banner and
+  its 120 sign as logo), `643ddb4` (docs: remove the separate logo from both
+  READMEs), `040f8f8` (docs: PS5 test of the SDK memory writes, as v2.1.0).
+- Los ELF ya no llevan las funciones basadas en código sin licencia: escribir en el
+  sistema y en los juegos, y leer la versión de firmware, usa ahora ps5-payload-sdk.
+  Probado en una PS5 con firmware 13.60 (Pragmata y Crisis Core: Final Fantasy VII);
+  otros firmwares están sin probar.
+- En firmwares por encima de 8.20 se relee lo escrito: si no ha llegado, el payload
+  avisa del fallo en vez de decir «Activo» (ese fallo no se ha visto en una PS5).
+
 ### v2.0.0 — 22 dic
 - Commits: `41a2674` (hook por tabla de importaciones y sus tests), `2fcf4a9` y
   `ca134a2` (documentación), `ee8d94f` (primera verificación: esperar a que el
@@ -204,6 +228,31 @@ tag. What is not published yet is in `changes/`.
 ---
 
 ## English
+
+### v2.1.0 — Dec 25, 2026
+- Commits: `4b3c0f3` (ci: draft releases, Dependabot and ignore the code graph),
+  `20f4a5f` (docs: third-party notices, README order and badges, v2.0.0 PS5
+  test), `e9f6399` (ci: don't build again when a draft release is published;
+  list all copied code), `2686e4d` (ci: version, release notes and changelog
+  from the notes in changes/), `29cd521` (refactor: write into games and read
+  the firmware with the PS5 SDK), `70f4658` (refactor: pass the firmware to
+  the SceShellCore shellcode from patch.elf), `1f071e6` (docs: logo and
+  banner in both READMEs), `851a444` (ci: drop the draft of reverted notes;
+  keep the release test off the real CHANGELOG), `a76a4ad` (fix: read back
+  what was written into another process above 8.20), `9ca9501` (ci: an old
+  run never replaces a later draft), `4be225b` (ci: check the real tip of
+  main before replacing the draft), `5aae54d` (ci: publish versions as
+  pre-releases instead of drafts), `b05fafd` (docs: release note for the PS5
+  SDK memory writes), `a79c2c7` (docs: animated illustration as banner and
+  its 120 sign as logo), `643ddb4` (docs: remove the separate logo from both
+  READMEs), `040f8f8` (docs: PS5 test of the SDK memory writes, as v2.1.0).
+- The functions based on code without a license are gone from the ELF files:
+  writing into the system and the games, and reading the firmware version, now use
+  ps5-payload-sdk. Tested on one PS5 with firmware 13.60 (Pragmata and Crisis Core:
+  Final Fantasy VII); other firmware versions are untested.
+- On firmware above 8.20, what is written is read back: if it didn't get there, the
+  payload reports the failure instead of "Active" (that failure has not been seen on
+  a PS5).
 
 ### v2.0.0 — Dec 22
 - Commits: `41a2674` (hook through the import table and its tests), `2fcf4a9` and
