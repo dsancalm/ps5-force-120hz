@@ -1,4 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 72" width="124" height="72">
-<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" x2="124" y1="0" y2="0"><stop offset="0.5" stop-color="#7F78A8"/><stop offset="0.5" stop-color="#9B7BFF"/></linearGradient></defs>
-<path fill="none" stroke="url(#g)" stroke-width="9" stroke-linecap="round" d="M5 63h4C13.42 63 17.83 50.14 22.25 36C26.67 21.86 31.08 9 35.5 9C39.92 9 44.33 21.86 48.75 36C53.17 50.14 57.58 63 62 63C64.21 63 66.42 50.14 68.62 36C70.83 21.86 73.04 9 75.25 9C77.46 9 79.67 21.86 81.88 36C84.08 50.14 86.29 63 88.5 63C90.71 63 92.92 50.14 95.12 36C97.33 21.86 99.54 9 101.75 9C103.96 9 106.17 21.86 108.38 36C110.58 50.14 112.79 63 115 63h4"/>
-</svg>
