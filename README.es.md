@@ -192,7 +192,8 @@ PPSA, firmware, versión del ELF y estabilidad) para añadirlo.
 
 | Juego | PPSA | Firmware | Versiones probadas | Resultado | Probado por |
 |-------|------|----------|--------------------|-----------|-------------|
-| Pragmata | — | 13.60 | v1.0.0, v1.6.2 | ✅ Funciona sin problemas | [@dsancalm](https://github.com/dsancalm) |
+| Pragmata | — | 13.60 | v1.0.0, v1.6.2, v2.1.0 (debug) | ✅ Funciona sin problemas | [@dsancalm](https://github.com/dsancalm) |
+| Crisis Core: Final Fantasy VII | — | 13.60 | v2.1.0 (debug) | ✅ Funciona sin problemas | [@dsancalm](https://github.com/dsancalm) |
 | — | PPSA02530 | — | v2.0.0 (debug) | ✅ 120 Hz con VRR | [@dsancalm](https://github.com/dsancalm) |
 
 ## Compilar

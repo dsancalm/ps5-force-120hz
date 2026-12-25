@@ -200,9 +200,10 @@ investigación de la v1.6; aquí no está ese código para comprobarlo):
   con que `pltrela` y `rela` de `dynlib_dynsec_t` estén donde dice el SDK, pero el
   log no dice si se usó la tabla o la búsqueda antigua. Sin probar en otros
   firmwares.
-- Sin probar en una PS5: la escritura con `kernel_proc_copyin()` del SDK (firmware
-  8.40 a 13.60), que sustituye a código sin licencia, y el firmware que `patch.elf`
-  pasa al shellcode de `SceShellCore`.
+- Probado en una sola PS5 (v2.1.0, 25-12-2026, firmware 13.60, Pragmata y Crisis
+  Core: Final Fantasy VII, sin log): la escritura con `kernel_proc_copyin()` del SDK
+  (firmware 8.40 a 13.60), que sustituye a código sin licencia, y el firmware que
+  `patch.elf` pasa al shellcode de `SceShellCore`. Sin probar en otros firmwares.
 - ps5-vicefx engancha `sceVideoOutRegisterBuffers2` en su juego; aquí solo se
   enganchan `sceVideoOutOpen` y `sceVideoOutRegisterBuffers`.
 - Hallazgos que se dejaron así en las revisiones de la v1.6.1:
