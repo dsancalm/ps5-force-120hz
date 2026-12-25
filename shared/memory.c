@@ -12,6 +12,7 @@
 #include "../shared/path.h"
 #include "../shared/debug.h"
 #include "../shared/macro.h"
+#include "../shared/platform_kernel.h"
 #include "../shared/proc_rw.h"
 #include "backup_path.h"
 #include "memory.h"
@@ -100,35 +101,6 @@ uintptr_t pid_read_call_(const pid_t pid, const uintptr_t addr, const char* user
     return 0;
 }
 
-// https://github.com/sleirsgoevy/ps4-hamachi/blob/d41f328fb587cc17e567845ed314f89a2255976c/app/app/getfw.c#L6
-int dynlib_get_obj_member(const uint32_t module_id, const size_t which, void** out);
-
-int get_firmware_version_from_disk(uint32_t* out)
-{
-    static uint32_t cached = 0;
-    if (!cached)
-    {
-        void* sce_proc_param = 0;
-        int r = 0;
-        const uint32_t libkernel_sys = 0x1;
-        perror_on_non_zero(r = dynlib_get_obj_member(libkernel_sys, 8, &sce_proc_param), r);
-        if (r || !sce_proc_param)
-        {
-            return -__LINE__;
-        }
-        const uint32_t* spp = sce_proc_param;
-        // on ps5, 4 is ps4 ver, 5 is ps5 ver
-        *out = cached = spp[5];
-        return 0;
-    }
-    else
-    {
-        *out = cached;
-        return 0;
-    }
-    return -__LINE__;
-}
-
 static void make_backup_path(void)
 {
     mkdirs(BACKUP_DATA_PATCH_PATH "/");
@@ -141,13 +113,8 @@ void gen_backup_path(const char* file, const char* pattn, const size_t pattn_off
         buf[0] = '\0';
     }
     make_backup_path();
-    static uint32_t fw = 0;
-    int r = 0;
-    if (!fw)
-    {
-        func_ret(r = get_firmware_version_from_disk(&fw));
-    }
-    if (r == 0)
+    const uint32_t fw = kernel_get_fw_version();
+    if (fw)
     {
         format_backup_path(fw, file, pattn, pattn_offset, buf, len);
     }

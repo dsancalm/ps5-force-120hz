@@ -181,9 +181,10 @@ jmp rax
 strncpy:
 movabs rax, -1
 jmp rax
-dynlib_get_obj_member:
+# returns the firmware version (kernel_get_fw_version()); patch.elf writes it
+shellcode_fw:
 movabs rax, -1
-jmp rax
+ret
 # returns the console's language id; patch.elf writes it, -1 (not written) is English
 shellcode_lang:
 movabs rax, -1

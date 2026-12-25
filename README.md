@@ -188,7 +188,8 @@ version and stability) so it can be added.
 
 | Game | PPSA | Firmware | Versions tested | Result | Tested by |
 |------|------|----------|-----------------|--------|-----------|
-| Pragmata | — | 13.60 | v1.0.0, v1.6.2 | ✅ Works without problems | [@dsancalm](https://github.com/dsancalm) |
+| Pragmata | — | 13.60 | v1.0.0, v1.6.2, v2.1.0 (debug) | ✅ Works without problems | [@dsancalm](https://github.com/dsancalm) |
+| Crisis Core: Final Fantasy VII | — | 13.60 | v2.1.0 (debug) | ✅ Works without problems | [@dsancalm](https://github.com/dsancalm) |
 | — | PPSA02530 | — | v2.0.0 (debug) | ✅ 120 Hz with VRR | [@dsancalm](https://github.com/dsancalm) |
 
 ## Building

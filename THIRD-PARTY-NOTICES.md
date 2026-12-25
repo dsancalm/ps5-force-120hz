@@ -14,8 +14,6 @@ copied into this repository. The license of this project is in
 | [libc++, libc++abi, libunwind](https://github.com/llvm/llvm-project) | 18.1.8 (pacbrew v0.41.1) | Apache-2.0 WITH LLVM-exception | ELF files |
 | [pugixml](https://github.com/zeux/pugixml) | `8b863f56ade6` | MIT | `120hz-force.elf` (submodule) |
 | [Abseil](https://github.com/abseil/abseil-cpp) | `892f5132899d` | Apache-2.0 | `host/shellcode_parse.hpp` (build tool, not in the ELF files) |
-| [ps4jb-payloads](https://github.com/sleirsgoevy/ps4jb-payloads) | `6f2aad7c4773` | none stated | `virt2phys()` in `shared/proc_rw.c`, based on it |
-| [ps4-hamachi](https://github.com/sleirsgoevy/ps4-hamachi) | `d41f328fb587` | none stated | `get_firmware_version_from_disk()` in `shared/memory.c`, based on it |
 | [OpenOrbis-PS4-Toolchain](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain), [Orbis-Suite](https://github.com/OSM-Made/Orbis-Suite) | `0a1aaf9dd4a9`, `67be2f38902d` | GPL-3.0 | the 7 state constants in `shared/sys_state.h` |
 
 ## GPL-3.0-or-later: elfldr, ps5-payload-sdk, sigqueue
@@ -29,13 +27,6 @@ code the ELF files are distributed under the GNU General Public License,
 version 3; its text is in [COPYING](COPYING), attached to every release. The
 complete source code is this repository with its submodules, plus
 ps5-payload-sdk at the commit above.
-
-## ps4jb-payloads, ps4-hamachi
-
-By sleirsgoevy. Those repositories state no license. ps-patch-system brought in
-the code based on them. ps5-payload-sdk publishes the same page-table walk, with
-sleirsgoevy among its copyright holders, under GPL-3.0-or-later
-(`crt/kernel_procio.c`).
 
 ## Apache-2.0: ps-patch-system, Abseil
 

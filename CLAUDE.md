@@ -100,6 +100,8 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   VideoOut, que `patch.elf` y `patch-server` escriben antes de copiar el
   shellcode (`L10N_BY(shellcode_lang(), es, en)`); sin escribir (-1) es inglés.
   No meter stubs antes de `__export_handshake` en el prelude de `build_usercode`.
+  Igual llega el firmware al de SceShellCore: `shellcode_fw`, que escribe
+  `patch.elf` con `kernel_get_fw_version()`.
 - Aviso al cerrar (v1.6.4): el shellcode de VideoOut exporta su indicador
   `__export_g_120hz_on`; `patch-server` lo lee en el juego (`watch_120hz_games`,
   cada vez que despierta el hilo principal, cada 5 s o antes) y, si estaba
@@ -142,6 +144,13 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   `exit_when_idle()` con ese mutex tomado. Toda lectura o escritura nueva en
   otro proceso va bajo ese mutex. Para cerrar un servidor: SIGTERM, y SIGKILL
   solo si sigue vivo tras la espera (`kill_last_marked_pid`, `stop_own_server`).
+- Escribir en otro proceso: siempre con `userland_copyin()` (`shared/proc_rw.c`),
+  nunca con `kernel_proc_copyin()` del SDK a secas. Si `mdbg_copyin()` falla (por
+  encima de 8.20), la del SDK fijado (6dfb63e, `crt/kernel_procio.c`) escribe de
+  más al cruzar una página de 4 KiB; `userland_copyin()` la llama página a página.
+  `kernel_proc_copyout()` tiene el mismo fallo. El SDK los arregló después
+  (1af8c2c y d7782fc, 16-12-2026): al subirlo, el troceado sobra. La relectura
+  del final no: `mdbg_copyin()` puede devolver 0 sin haberlo escrito todo.
 
 ## Hook de los imports de VideoOut (v2.0.0)
 
@@ -191,6 +200,10 @@ investigación de la v1.6; aquí no está ese código para comprobarlo):
   con que `pltrela` y `rela` de `dynlib_dynsec_t` estén donde dice el SDK, pero el
   log no dice si se usó la tabla o la búsqueda antigua. Sin probar en otros
   firmwares.
+- Probado en una sola PS5 (v2.1.0, 25-12-2026, firmware 13.60, Pragmata y Crisis
+  Core: Final Fantasy VII, sin log): la escritura con `kernel_proc_copyin()` del SDK
+  (firmware 8.40 a 13.60), que sustituye a código sin licencia, y el firmware que
+  `patch.elf` pasa al shellcode de `SceShellCore`. Sin probar en otros firmwares.
 - ps5-vicefx engancha `sceVideoOutRegisterBuffers2` en su juego; aquí solo se
   enganchan `sceVideoOutOpen` y `sceVideoOutRegisterBuffers`.
 - Hallazgos que se dejaron así en las revisiones de la v1.6.1:

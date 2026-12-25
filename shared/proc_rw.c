@@ -1,11 +1,11 @@
 #include "proc_rw.h"
-#include "my_assert.h"
+#include "macro.h"
 
 #include "../shared/platform_mdbg.h"
 #include "../shared/platform_kernel.h"
 #include <stdlib.h>
-#include <sys/user.h>
 #include <stdio.h>
+#include <string.h>
 
 int userland_copyout_(pid_t pid, intptr_t addr, void* buf, size_t len, const char* user)
 {
@@ -28,137 +28,6 @@ static unsigned int get_fw_version(void)
     }
     return cache_fw_version;
 }
-
-static unsigned long vmspace_pmap(unsigned long vmspace_kaddr)
-{
-    switch (get_fw_version())
-    {
-        case 0x100 ... 0x102:
-            return vmspace_kaddr + 0x2C0;
-        case 0x105 ... 0x550:
-            return vmspace_kaddr + 0x2E0;
-        case 0x600 ... 0x1360:  // ← CHANGED: was 0x1340, now covers 13.42 and 13.60
-            return vmspace_kaddr + 0x2E8;
-        default:
-            return 0;
-    }
-}
-
-static unsigned long cache_kernel_dmap_base = 0;
-
-static unsigned long kernel_get_proc_cr3(int pid)
-{
-    unsigned long proc = kernel_get_proc(pid);
-    if (proc == 0)
-    {
-        return 0;
-    }
-
-    unsigned long vmspace = kernel_getlong(proc + KERNEL_OFFSET_PROC_P_VMSPACE);
-    if (vmspace == 0)
-    {
-        return 0;
-    }
-
-    // read pm_pml4 + pm_cr3, its free to read the extra 8 bytes and this way we can populate the dmap base cache
-    unsigned long pmap = vmspace_pmap(vmspace);
-    if (pmap == 0)
-    {
-        return 0;
-    }
-    unsigned long data[2];
-    if (kernel_copyout(pmap + 32, data, sizeof(data)))
-    {
-        return 0;
-    }
-
-    unsigned long pm_pml4 = data[0];  // KVA of level 4 page table - always within the direct map
-    unsigned long pm_cr3 = data[1];
-
-    cache_kernel_dmap_base = pm_pml4 - pm_cr3;
-    return pm_cr3;
-}
-
-static unsigned long kernel_get_dmap_base(void)
-{
-    if (cache_kernel_dmap_base == 0)
-    {
-        kernel_get_proc_cr3(-1);  // implicitly sets cache_kernel_dmap_base
-    }
-
-    return cache_kernel_dmap_base;
-}
-
-// based on:
-// https://github.com/sleirsgoevy/ps4jb-payloads/blob/6f2aad7c4773591913aecea405c54bb547d12822/ps5-kstuff/uelf/utils.c#L8
-// https://github.com/sleirsgoevy/ps4jb-payloads/blob/6f2aad7c4773591913aecea405c54bb547d12822/ps5-kstuff/main.c#L235
-static unsigned long virt2phys(unsigned long cr3, unsigned long va, unsigned long* phys_limit)
-{
-    unsigned long kernel_dmap_base = kernel_get_dmap_base();
-
-    cr3 &= PG_FRAME;
-
-    // PML4SHIFT (39) -> PDPSHIFT (30) -> PDRSHIFT (21) -> PAGE_SHIFT (12)
-    for (int i = 39; i >= 12; i -= 9)
-    {
-        unsigned long index = (va >> i) & ((1ull << 9) - 1);
-        unsigned long entry_offset = index * sizeof(unsigned long);  // pml4_entry_t is unsigned long
-        cr3 = kernel_getlong(kernel_dmap_base + cr3 + entry_offset);
-
-        if (!(cr3 & X86_PG_V))
-        {  // not present/valid
-            return -1;
-        }
-        if ((cr3 & X86_PG_PS) || i == 12)
-        {                                       // large page or last level
-            cr3 &= (1ull << 52) - (1ull << i);  // PG_PS_FRAME/PG_FRAME
-            cr3 |= va & ((1ull << i) - 1);      // PDPMASK/PDRMASK/PAGE_MASK
-            if (phys_limit)
-            {
-                *phys_limit = (cr3 | ((1ull << i) - 1)) + 1;
-            }
-            return cr3;
-        }
-        cr3 &= PG_FRAME;
-    }
-
-    assert_always(0 && "unreachable code reached");
-    return 0;
-}
-
-static int phys_copy_to_remote(unsigned long cr3, const void* from_local_vaddr, unsigned long to_remote_vaddr, unsigned long len)
-{
-    const unsigned char* p_src = from_local_vaddr;
-    unsigned long phys, phys_end;
-    unsigned long kernel_dmap_base = kernel_get_dmap_base();
-    if (kernel_dmap_base == 0)
-    {
-        return -1;
-    }
-    while (len)
-    {
-        phys = virt2phys(cr3, to_remote_vaddr, &phys_end);
-        if (phys == -1)
-        {
-            return -1;
-        }
-        size_t chk = phys_end - phys;
-        if (len < chk)
-        {
-            chk = len;
-        }
-
-        if (kernel_copyin(p_src, kernel_dmap_base + phys, chk))
-        {
-            return -1;
-        }
-
-        to_remote_vaddr += chk;
-        p_src += chk;
-        len -= chk;
-    }
-    return 0;
-}
 #endif
 
 int userland_copyin_(pid_t pid, const void* buf, intptr_t addr, size_t len, const char* user)
@@ -174,6 +43,11 @@ int userland_copyin_(pid_t pid, const void* buf, intptr_t addr, size_t len, cons
         }
         return r;
     }
+    // not checked on anything newer than 13.60: fail instead of patching it
+    if (get_fw_version() > 0x1360)
+    {
+        return -1;
+    }
     // make sure the target has the addr faulted in
     void* tmp = malloc(len);
     if (tmp == NULL)
@@ -182,19 +56,26 @@ int userland_copyin_(pid_t pid, const void* buf, intptr_t addr, size_t len, cons
     }
 
     int res = userland_copyout(pid, addr, tmp, len);
+
+    // one 4 KiB page per call: past a page boundary, the SDK's fallback
+    // (crt/kernel_procio.c at 6dfb63e) writes beyond len
+    for (size_t i = 0, chk = 0; res == 0 && i < len; i += chk)
+    {
+        chk = 0x1000 - ((addr + i) & 0xfff);
+        if (len - i < chk)
+        {
+            chk = len - i;
+        }
+        res = kernel_proc_copyin(pid, (const char*)buf + i, addr + i, chk);
+    }
+    // the SDK tries mdbg first and trusts its return value, which doesn't say
+    // how much was written: read it back
+    if (res == 0)
+    {
+        res = userland_copyout(pid, addr, tmp, len) || memcmp(tmp, buf, len);
+    }
     free(tmp);
-    if (res)
-    {
-        return -1;
-    }
-
-    unsigned long cr3 = kernel_get_proc_cr3(pid);
-    if (cr3 == 0)
-    {
-        return -1;
-    }
-
-    return phys_copy_to_remote(cr3, buf, addr, len);
+    return res ? -1 : 0;
 #endif
 }
 
