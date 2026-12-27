@@ -1,7 +1,7 @@
 // PC tests for patch-server/import_hooks.cpp (v2.0.0): what is done with a game's
-// sceVideoOut slots on each module load. The slow search of the whole memory, with
-// the game stopped, must stay the exception and never repeat; and a slot that was
-// not ready, or was overwritten, must get its hook on a later load.
+// sceVideoOut slots on each module load. The slow search of the whole memory, with the
+// game stopped, must only be used as an exception and never be repeated. A slot that
+// was not ready, or was overwritten, must get its hook on a later load.
 
 #include "../patch-server/import_hooks.hpp"
 

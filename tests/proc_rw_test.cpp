@@ -1,8 +1,8 @@
-// PC tests for shared/proc_rw.c: writing into another process must change exactly
-// the bytes asked for. On firmware above 8.20 the SDK writes by physical page, and
-// its fallback (crt/kernel_procio.c at 6dfb63e) limits each page to the total length
-// instead of what is left: a call that spans pages would write over the game's memory.
-// Usage: proc_rw_test <firmware>, one per run: proc_rw.c reads the firmware once.
+// PC tests for shared/proc_rw.c: writing into another process must change exactly the
+// requested bytes. On firmware above 8.20 the SDK writes by physical page, and its
+// fallback (crt/kernel_procio.c at 6dfb63e) limits each page to the total length instead
+// of the remaining one, so a call that spans pages would write over the game's memory.
+// Usage: proc_rw_test <firmware>, one per run, because proc_rw.c reads the firmware once.
 
 #include "../shared/proc_rw.h"
 
@@ -59,7 +59,7 @@ extern "C" int mdbg_copyin(pid_t, const void* buf, intptr_t addr, size_t len)
     memcpy(&g_mem[addr - kBase], buf, len);
     return 0;
 }
-// same page steps as the SDK's fallback, its wrong limit included
+// same page steps as the SDK's fallback, including its wrong limit
 extern "C" int kernel_proc_copyin(pid_t, const void* buf, intptr_t addr, size_t len)
 {
     g_sdk_writes++;

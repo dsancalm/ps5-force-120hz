@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Writes THIRD-PARTY-NOTICES.md: the third-party code inside the ELF files or
-# copied into this repo. Versions come from where they are pinned (submodules
-# and setup-local.sh) and license texts from those exact versions, so run it
-# again after changing any of them. The CI fails if the file is out of date.
+# Writes THIRD-PARTY-NOTICES.md, which lists the third-party code inside the ELF
+# files or copied into this repo. The versions come from where they are pinned
+# (submodules and setup-local.sh) and the license texts from those exact versions.
+# It must be run again after changing any of them, or the CI fails.
 #
 #   git submodule update --init --depth 1 && bash gen-notices.sh
 #
-# Needs git and curl. Build and test tools (LLVM, cmake, keystone, zydis, the
-# PS4 SDK...) are not listed: none of their code ends up in the ELF files.
-# shortcut: which SDK files get linked is a fixed list, taken from the v2.0.0
-# ELF; after an SDK change, check it with the FILE symbols of the new ELF
+# Needs git and curl. The build and test tools (LLVM, cmake, keystone, zydis, the
+# PS4 SDK...) are not listed, because none of their code ends up in the ELF files.
+# shortcut: the SDK files that get linked are a fixed list, taken from the v2.0.0
+# ELF. After an SDK change, check it with the FILE symbols of the new ELF
 # (readelf -sW 120hz-force.elf | grep FILE, same for the two ELF files inside).
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"

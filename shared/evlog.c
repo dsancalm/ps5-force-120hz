@@ -31,7 +31,7 @@ void evlog(const char* fmt, ...)
     printf("[" PAYLOAD_NAME "] %s %s\n", stamp, msg);
 
 #if defined(FORCE120HZ_RELEASE)
-    // release build: console only, never write a log file
+    // release build: prints to the console only and never writes a log file
     return;
 #endif
 
@@ -39,7 +39,7 @@ void evlog(const char* fmt, ...)
     static bool dir_made = false;
     if (!dir_made)
     {
-        // retry on the next call if it failed
+        // if it failed, the next call tries again
         dir_made = mkdirs(EVLOG_PATH) == SUCCESS;
     }
     struct stat st;

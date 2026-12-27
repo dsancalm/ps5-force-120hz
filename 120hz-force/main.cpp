@@ -1,18 +1,18 @@
-// ps5-force-120hz — single-payload bundle.
+// ps5-force-120hz: bundle distributed as a single payload.
 //
 // This ELF embeds the two sub-payloads of the 120Hz feature and spawns them
 // through the Prospero elfldr:
-//   * patch-server.elf — resident; receives new-game notifications from the
+//   * patch-server.elf: resident. Receives new-game notifications from the
 //     SceShellCore hook and injects the sceVideoOut 120Hz patch into each game.
-//   * patch.elf        — one-shot; patches SceShellCore to (a) unlock the
-//     kHFR/kVRR app attributes and (b) notify patch-server on each game launch.
+//   * patch.elf: runs once. Patches SceShellCore to unlock the kHFR/kVRR app
+//     attributes and to notify patch-server on each game launch.
 // It then stays resident as a watcher (v1.6, watch_ps_patch_system below).
 //
 // Derived from illusionyy/ps-patch-system (Apache-2.0); see NOTICE.
 
 #include <stdio.h>
-#include <stdint.h>  // need this order nya
-#include <unistd.h>  // need this order nya
+#include <stdint.h>  // this include order is required
+#include <unistd.h>  // this include order is required
 #include <fcntl.h>
 #include <sys/user.h>
 #include <sys/syscall.h>
@@ -72,7 +72,7 @@ static check_result port_in_use_addr(const int port, const uint32_t host_addr)
     addr.sin_port = htons(port);
     addr.sin_addr.s_addr = htonl(host_addr);
     const int rc = bind(fd, (struct sockaddr*)&addr, sizeof(addr));
-    const int err = errno;  // before close() can change it
+    const int err = errno;  // saved before close() can change it
     close(fd);
     if (rc == 0)
     {
@@ -87,11 +87,11 @@ static check_result port_in_use_addr(const int port, const uint32_t host_addr)
 }
 
 /**
- * CHECK_YES if something already listens on 0.0.0.0:port or 127.0.0.1:port
- * (bind fails with EADDRINUSE), CHECK_NO if both are free, CHECK_UNKNOWN on
- * any other error. SO_REUSEADDR skips TIME_WAIT leftovers; probing both
- * addresses covers listeners bound strictly to loopback on BSD as well as
- * wildcard listeners.
+ * Returns CHECK_YES if something already listens on 0.0.0.0:port or
+ * 127.0.0.1:port (bind fails with EADDRINUSE), CHECK_NO if both are free, and
+ * CHECK_UNKNOWN on any other error. SO_REUSEADDR skips TIME_WAIT leftovers.
+ * Both addresses are probed to cover wildcard listeners and, on BSD, those
+ * bound strictly to loopback.
  **/
 static check_result port_in_use(const int port)
 {
@@ -104,9 +104,9 @@ static check_result port_in_use(const int port)
 }
 
 /**
- * CHECK_YES if one of pid's threads is named with our server's mark, the
- * current or the old one (pps_is_own_server_mark). CHECK_UNKNOWN if the
- * listing could not be read or does not look right.
+ * Returns CHECK_YES if one of pid's threads is named with our server's mark,
+ * the current or the old one (pps_is_own_server_mark), and CHECK_UNKNOWN if
+ * the listing could not be read or is not valid.
  **/
 static_assert(sizeof(OWN_SERVER_MARK) <= TDNAMLEN + 1, "OWN_SERVER_MARK must fit in ki_tdname");
 static_assert(sizeof(OLD_OWN_SERVER_MARK) <= TDNAMLEN + 1, "OLD_OWN_SERVER_MARK must fit in ki_tdname");
@@ -181,11 +181,11 @@ static bool detect_proc_cb(const struct kinfo_proc* ki, void* arg)
 }
 
 /**
- * Returns the notice to show if ps-patch-system may be running, or if
+ * Returns the notice to show if ps-patch-system may be running or if
  * 120hz-force was already loaded in this boot (a reboot is needed), or 0 if
- * nothing points to either. Walks the whole process list (not only the lowest pid)
- * so a foreign patch-server.elf next to our own is never missed, and fails
- * closed if the process list itself cannot be read.
+ * nothing points to either. The whole process list is walked, not only the
+ * lowest pid, so that a foreign patch-server.elf next to our own is never
+ * missed. If the process list itself cannot be read, a notice is returned too.
  **/
 static const char* detect_ps_patch_system(void)
 {
@@ -197,13 +197,13 @@ static const char* detect_ps_patch_system(void)
         return L10N("No se pudieron comprobar los procesos activos (¿ps-patch-system?)." NOT_APPLIED_ES,
                     "Could not check running processes (ps-patch-system?)." NOT_APPLIED_EN);
     }
-    // ps-patch-system's web UI; 120hz-force never runs it
+    // ps-patch-system's web UI, which 120hz-force never runs
     if (c.has_web)
     {
         return pps_notice(pps_read_120hz(PPS_SETTINGS_PATH), console_lang_id());
     }
-    // a server without our mark: ps-patch-system, a payload that bundles it,
-    // or ps5120hz v1.2 or older, the old name (those had no mark)
+    // A server without our mark belongs to ps-patch-system, to a payload that
+    // bundles it, or to ps5120hz (the old name) v1.2 or older, which had no mark.
     if (c.has_foreign_server)
     {
         return L10N("ps-patch-system (o ps5120hz <= v1.2) ya está activo (proceso patch-server.elf)." NOT_APPLIED_ES,
@@ -214,16 +214,16 @@ static const char* detect_ps_patch_system(void)
         return L10N("No se pudo comprobar de quién es el proceso patch-server.elf (¿ps-patch-system?)." NOT_APPLIED_ES,
                     "Could not check whose process patch-server.elf is (ps-patch-system?)." NOT_APPLIED_EN);
     }
-    // a server of ours (current or ps5120hz mark): 120hz-force was already loaded
-    // in this boot. SceShellCore keeps that load's hooks and the patched-offset
+    // A server of ours (current or ps5120hz mark) means that 120hz-force was already
+    // loaded in this boot. SceShellCore keeps that load's hooks and the patched-offset
     // cache may be of another version, so a new load only works after a reboot.
     if (c.has_own_server)
     {
         return L10N("120hz-force ya se cargó desde que se encendió la consola (proceso patch-server.elf). Para cargarlo otra vez o actualizarlo, reinicia la PS5 y carga solo 120hz-force.elf." NOT_APPLIED_ES,
                     "120hz-force was already loaded since the console was turned on (process patch-server.elf). To load it again or update it, reboot the PS5 and load only 120hz-force.elf." NOT_APPLIED_EN);
     }
-    // its ports, in case it runs under other process names. Any program could
-    // use them, so the notice only says the port is taken.
+    // The ports are checked in case it runs under other process names. Any program
+    // could use them, so the notice only says that the port is taken.
     switch (port_in_use(WEB_PORT))
     {
         case CHECK_NO:
@@ -249,10 +249,10 @@ static const char* detect_ps_patch_system(void)
     return 0;
 }
 
-// pid of the running watcher; a newer 120hz-force load takes over by writing its own
+// pid of the running watcher. A newer 120hz-force load takes over by writing its own.
 #define WATCH_PID_FILE BACKUP_DATA_PATCH_PATH "/120hz-force-watch.pid"
 #define WATCH_PERIOD_S 2
-// ps-patch-system's server kills ours as it starts, give it this long first
+// time given to ps-patch-system's server, which kills ours as it starts
 #define OWN_SERVER_GRACE_S 3
 
 // v1.6.3: the watcher of v1.6 to v1.6.2, then called ps5120hz
@@ -260,9 +260,9 @@ static const char* detect_ps_patch_system(void)
 #define OLD_WATCH_PID_FILE BACKUP_DATA_PATCH_PATH "/ps5120hz-watch.pid"
 
 /**
- * After an update the old watcher would keep running next to ours: it
- * doesn't know our pid file. It only sleeps between checks and leaves
- * SIGTERM to its default action, so SIGTERM ends it safely.
+ * After an update the old watcher would keep running next to ours, because it
+ * does not know our pid file. It only sleeps between checks and leaves SIGTERM
+ * to its default action, so SIGTERM ends it safely.
  **/
 static void stop_old_watcher(void)
 {
@@ -272,8 +272,8 @@ static void stop_old_watcher(void)
         const int r = kill(old, SIGTERM);
         evlog("old watcher " OLD_WATCH_NAME " pid %d: SIGTERM %s (errno %d)", old, r == 0 ? "sent" : "failed", r == 0 ? 0 : errno);
     }
-    // it also exits on its next check when its pid file names another watcher,
-    // in case it runs under another process name (payload.elf)
+    // It also exits on its next check when its pid file names another watcher, which
+    // covers a watcher that runs under another process name (payload.elf).
     if (FILE* f = fopen(OLD_WATCH_PID_FILE, "w"))
     {
         fprintf(f, "%d\n", getpid());
@@ -282,7 +282,7 @@ static void stop_old_watcher(void)
 }
 
 /**
- * The pid in the watcher's pid file, or 0 if it can't be read.
+ * Returns the pid in the watcher's pid file, or 0 if it can't be read.
  **/
 static pid_t read_watch_pid(void)
 {
@@ -301,10 +301,10 @@ static pid_t read_watch_pid(void)
 }
 
 /**
- * The sub-payloads are our children (elfldr_spawn forks them), and now that
- * this process stays alive a child that exits may stay a zombie until it is
- * reaped: patch.elf right away, patch-server.elf once killed. A zombie still
- * shows up in the process list under its name, so reap them before any lookup.
+ * The sub-payloads are our children (elfldr_spawn forks them). Since this
+ * process stays alive, a child that exits may stay a zombie until it is reaped:
+ * patch.elf right away, patch-server.elf once killed. A zombie still shows up in
+ * the process list under its name, so they are reaped before any lookup.
  * If SIGCHLD is ignored (elfldr's socket server sets that), there are no
  * zombies and waitpid() just fails with ECHILD.
  **/
@@ -315,14 +315,14 @@ static void reap_children(void)
     }
 }
 
-// v1.6.3: how long our server gets after SIGTERM before SIGKILL, when we wait
+// v1.6.3: time our server gets between SIGTERM and SIGKILL, when we wait
 #define SERVER_TERM_WAIT_MS (5 * 1000)
 
 /**
- * v1.6.3: SIGTERM to our server, which finishes the patch in progress (it
- * resumes the game) and exits. With wait, SIGKILL if it is still running
- * SERVER_TERM_WAIT_MS later. False only if a signal could not be sent to a
- * still-living server (ESRCH means it already exited).
+ * v1.6.3: sends SIGTERM to our server, which finishes the patch in progress,
+ * resumes the game and exits. With wait, sends SIGKILL if it is still running
+ * SERVER_TERM_WAIT_MS later. Returns false only if a signal could not be sent to
+ * a server that is still alive (ESRCH means that it already exited).
  **/
 static bool stop_own_server(const pid_t server, const bool wait)
 {
@@ -376,7 +376,7 @@ static bool kill_own_cb(const struct kinfo_proc* ki, void* arg)
     const check_result mark = has_own_mark_thread(server);
     if (pps_own_server_action(server, mark) == OWN_SERVER_KILL)
     {
-        // ours. After ps-patch-system started this frees the port: its server retries the bind every second
+        // It is ours. After ps-patch-system started this frees the port, and its server retries the bind every second.
         if (!stop_own_server(server, c->wait))
         {
             c->all_ours_stopped = false;
@@ -384,7 +384,7 @@ static bool kill_own_cb(const struct kinfo_proc* ki, void* arg)
     }
     else if (mark == CHECK_UNKNOWN && proc_gone(server))
     {
-        // exited between proc_foreach and thread lookup
+        // it exited between proc_foreach and the thread lookup
     }
     else
     {
@@ -398,15 +398,15 @@ static bool kill_own_cb(const struct kinfo_proc* ki, void* arg)
 }
 
 /**
- * Stops every "patch-server.elf" that is surely ours (has the OWN_SERVER_MARK
- * or OLD_OWN_SERVER_MARK thread) with stop_own_server(); one without the mark,
- * or that can't be checked, may be ps-patch-system's and is left alone. Walks
- * the whole process list. True only if the list was read cleanly, every live
+ * Stops with stop_own_server() every "patch-server.elf" in the process list that
+ * is surely ours (it has the OWN_SERVER_MARK or OLD_OWN_SERVER_MARK thread). One
+ * without the mark, or that can't be checked, may be ps-patch-system's and is
+ * left alone. Returns true only if the list was read cleanly, every live
  * "patch-server.elf" in it was ours and each one got its signal (or exited).
  **/
 static bool kill_own_servers(const bool wait)
 {
-    reap_children();  // an exited server of ours must not show up as one that can't be checked
+    reap_children();  // otherwise an exited server of ours would show up as one that can't be checked
     kill_own_ctx c = {.wait = wait, .all_ours_stopped = true};
     if (proc_foreach(kill_own_cb, &c) != 0)
     {
@@ -417,7 +417,7 @@ static bool kill_own_servers(const bool wait)
     return c.all_ours_stopped;
 }
 
-// v1.6.3: set by SIGTERM; the watcher stops our servers and exits
+// v1.6.3: set by SIGTERM, after which the watcher stops our servers and exits
 static volatile sig_atomic_t g_sigterm = 0;
 static bool g_use_sigqueue = false;
 
@@ -436,8 +436,8 @@ static void on_sigterm_fallback(int)
 
 static void setup_sigterm(void)
 {
-    // Prefer sigqueue (self-pipe + poll) to avoid a check-then-sleep race against
-    // ps5-payload-manager's ~1.5 s SIGKILL timeout.
+    // sigqueue (self-pipe + poll) is preferred because it avoids a check-then-sleep
+    // race against the ~1.5 s SIGKILL timeout of ps5-payload-manager.
     if (sigqueue_init() == 0 && sigqueue_subscribe(SIGTERM) == 0)
     {
         g_use_sigqueue = true;
@@ -448,14 +448,14 @@ static void setup_sigterm(void)
     struct sigaction sa = {};
     sa.sa_handler = on_sigterm_fallback;
     sigemptyset(&sa.sa_mask);
-    sa.sa_flags = 0;  // no SA_RESTART so sleep wakes promptly
+    sa.sa_flags = 0;  // without SA_RESTART, so that sleep wakes promptly
     sigaction(SIGTERM, &sa, 0);
 }
 
 /**
- * v1.6.3: SIGTERM, e.g. from ps5-payload-manager, which sends SIGKILL about
- * 1.5 s later. Tell our servers to stop and exit at once, without waiting for
- * them: each one finishes the patch in progress, resumes its game and exits.
+ * v1.6.3: handles SIGTERM, sent for example by ps5-payload-manager, which sends
+ * SIGKILL about 1.5 s later. Our servers are told to stop and we exit at once,
+ * without waiting for each one to finish its patch, resume its game and exit.
  **/
 static void stop_on_sigterm(const bool own_pid_file)
 {
@@ -467,7 +467,7 @@ static void stop_on_sigterm(const bool own_pid_file)
     evlog("watcher: SIGTERM, %s, exiting", all_stopped ? "our servers were told to stop" : "could not tell every server to stop");
     if (all_stopped)
     {
-        // only when it is true: no server of ours is left to patch new games
+        // shown only when it is true: no server of ours is left to patch new games
         notify("watcher: SIGTERM, patch-server.elf told to stop, exiting");
         notify_release(L10N("Detenido. El parche de 120 Hz ya no se aplicará a los juegos que abras.",
                             "Stopped. The 120 Hz patch will no longer be applied to games you open."));
@@ -476,18 +476,18 @@ static void stop_on_sigterm(const bool own_pid_file)
 
 /**
  * v1.6: stays resident after the sub-payloads are spawned. When ps-patch-system
- * starts (its patch-web.elf appears; 120hz-force never runs it), it takes over the
- * process name and port of our server, so 120hz-force tells the user and turns
- * itself off: our server must be gone, then the watcher ends. Nothing of
- * ps-patch-system and no game is touched.
+ * starts (its patch-web.elf appears, which 120hz-force never runs), it takes over
+ * the process name and port of our server. 120hz-force then tells the user and
+ * turns itself off: it makes sure that our server is gone and the watcher ends.
+ * Nothing in ps-patch-system or in any game is modified.
  **/
 static void watch_ps_patch_system(void)
 {
     const pid_t me = getpid();
-    mkdir(BACKUP_DATA_PATCH_PATH, 0777);  // may already exist
-    // a newer load takes over by writing its own pid. Only if ours was written
-    // and read back: a stale file of another session must not stop us, better
-    // two watchers than none.
+    mkdir(BACKUP_DATA_PATCH_PATH, 0777);  // it may already exist
+    // A newer load takes over by writing its own pid. This is checked only if ours
+    // was written and read back, because a stale file of another session must not
+    // stop us. Two watchers are better than none.
     bool tracked = false;
     if (FILE* f = fopen(WATCH_PID_FILE, "w"))
     {
@@ -510,7 +510,7 @@ static void watch_ps_patch_system(void)
             }
             else
             {
-                sleep(WATCH_PERIOD_S);  // SIGTERM cuts it short
+                sleep(WATCH_PERIOD_S);  // interrupted by SIGTERM
             }
         }
         if (g_sigterm)
@@ -540,7 +540,7 @@ static void watch_ps_patch_system(void)
     }
     const pps_120hz setting = pps_read_120hz(PPS_SETTINGS_PATH);
     evlog("watcher: ps-patch-system started, its 120Hz setting is %s", setting == PPS_120HZ_ON ? "on" : "off");
-    // shown in both variants: the user must know why 120Hz is no longer ours
+    // shown in both variants, so that the user knows why 120Hz is no longer ours
     notify_(true, 0, "%s", pps_notice(setting, console_lang_id()));
     sleep(OWN_SERVER_GRACE_S);
     kill_own_servers(true);
@@ -556,23 +556,23 @@ int main()
     signal(SIGPIPE, SIG_IGN);
     if (const char* notice = detect_ps_patch_system())
     {
-        // touch nothing: both would hook the same functions
-        // shown in both variants: the user must know why nothing happened
+        // Nothing is modified, because both would hook the same functions. The notice is
+        // shown in both variants, so that the user knows why nothing happened.
         notify_(true, 0, "%s", notice);
         return 0;
     }
     stop_old_watcher();
-    setup_sigterm();  // v1.6.3: from now on SIGTERM stops our servers too, see stop_on_sigterm()
+    setup_sigterm();  // v1.6.3: from this point SIGTERM stops our servers too (see stop_on_sigterm())
     notify(
         "start\n"
         "Built: " DATE_TIME "\n");
     const char* argv[] = {"payload.elf", 0};
-    const int console_fd = open("/dev/console", O_WRONLY);  // not enough permission yet, so open it for them
+    const int console_fd = open("/dev/console", O_WRONLY);  // the sub-payloads don't have enough permission yet, so it is opened for them
     if (console_fd < 0)
     {
         evlog("could not open /dev/console (errno %d), spawning without redirected stdio", errno);
     }
-    // start the resident server first so it is listening before shellcore starts notifying.
+    // The resident server starts first, so that it is listening before SceShellCore starts notifying.
     argv[0] = path_basename(patch_server_elf_path);
     int server_pid = 0;
     func_ret(server_pid = elfldr_spawn(console_fd, (char* const*)argv, (uint8_t*)patch_server_elf_data, sizeof(patch_server_elf_data)));

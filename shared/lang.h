@@ -4,18 +4,18 @@
 #include <sys/cdefs.h>
 
 /**
- * v1.6.3: user notices come in the console's language when it is Spanish,
- * in English otherwise. Values of SCE_SYSTEM_SERVICE_PARAM_ID_LANG from
- * OpenOrbis include/orbis/_types/sys_service.h:55-74 (the PS4 list; that the
- * PS5 uses the same values is not verified).
+ * v1.6.3: user notices are shown in Spanish if it is the console's language, and in
+ * English otherwise. The values are those of SCE_SYSTEM_SERVICE_PARAM_ID_LANG in
+ * OpenOrbis include/orbis/_types/sys_service.h:55-74, which is the PS4 list. It is
+ * not verified that the PS5 uses the same values.
  **/
 #define LANG_ID_UNKNOWN -1
 #define LANG_ID_SPANISH 3
 #define LANG_ID_SPANISH_LA 20
 
 /**
- * Spanish (Spain or Latin America) or not. Anything else, an unknown value
- * included, is English. No libc and no data, so the shellcode can use it too.
+ * Returns true for Spanish (Spain or Latin America). Any other value, even an unknown
+ * one, is English. It uses no libc and no data, so that the shellcode can use it too.
  **/
 static inline bool lang_is_spanish(const int lang_id)
 {
@@ -24,8 +24,8 @@ static inline bool lang_is_spanish(const int lang_id)
 
 __BEGIN_DECLS
 /**
- * The console's language (sceSystemServiceParamGetInt), or LANG_ID_UNKNOWN
- * if it can't be read. Needs SceSystemService.
+ * Returns the console's language (sceSystemServiceParamGetInt), or LANG_ID_UNKNOWN
+ * if it can't be read. Requires SceSystemService.
  **/
 int console_lang_id(void);
 __END_DECLS

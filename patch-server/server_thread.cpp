@@ -90,8 +90,8 @@ static bool send_all(const int fd, const void* buf, const size_t len)
 }
 
 /**
- * Log a setup failure; only the first of a streak and then once a minute,
- * so a port held by another process doesn't flood the log.
+ * Logs a setup failure. Only the first one of a streak is logged and then one per
+ * minute, so that a port held by another process doesn't flood the log.
  **/
 static void setup_failed(const char* what, size_t& streak)
 {
@@ -192,7 +192,7 @@ static void run_server(void)
 
 static void* server_thread(void* arg)
 {
-    pthread_set_name_np(pthread_self(), OWN_SERVER_MARK);  // lets 120hz-force.elf recognise this instance as ours
+    pthread_set_name_np(pthread_self(), OWN_SERVER_MARK);  // used by 120hz-force.elf to recognise this instance as ours
     (void)arg;
     run_server();
     pthread_exit(0);

@@ -26,10 +26,10 @@ __END_DECLS
 
 #define assert_on_false(e) my_assert__(my_assert_, (e), #e, 0)
 #define assert_on_true(e) my_assert__(my_assert_, !(e), #e, 0)
-// this will always hit, useful for unreachable code
+// always fails, useful for unreachable code
 #define assert_always(e) my_assert__(my_assert_, 0, #e, 0)
 
-// format ver
+// version with a format string
 #define assertf_on_false(e, ...) my_assert__(my_assertf_, (e), #e, __VA_ARGS__)
 #define assertf_on_true(e, ...) my_assert__(my_assertf_, !(e), #e, __VA_ARGS__)
 #define assertf_always(e, ...) my_assert__(my_assertf_, 0, #e, __VA_ARGS__)

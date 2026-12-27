@@ -1,5 +1,5 @@
-// PC tests for 120hz-force/pps_watch.cpp (v1.6). Built and run by the CI job
-// "host-tests": g++ with pugixml from extern/, no PS5 SDK.
+// PC tests for 120hz-force/pps_watch.cpp (v1.6). The CI job "host-tests" builds and
+// runs them with g++ and the pugixml from extern/, without the PS5 SDK.
 
 #include "../120hz-force/pps_watch.hpp"
 
@@ -46,7 +46,7 @@ static void test_read_setting(void)
     EXPECT(pps_read_120hz(settings_with("<Settings apply_patch_diagnostic=\"1\"/>")) == PPS_120HZ_OFF,
            "another setting turned on must not read as the 120Hz one");
 
-    // the web writes "1"/"0"; pugixml as_bool looks at the first character only
+    // the web writes "1"/"0", and pugixml's as_bool only looks at the first character
     const char* on[] = {"1", "true", "True", "yes", "Y"};
     for (const char* v : on)
     {

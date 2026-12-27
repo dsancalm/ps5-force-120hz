@@ -7,7 +7,7 @@ extern "C"
 {
 #define NOTIFY_NO_UI_PERROR
 #include "../../shared/notify.c"
-int shellcode_lang();  // a value stub in the prelude, written by patch-server
+int shellcode_lang();  // value stub in the prelude, written by patch-server
 int sceVideoOutOpen(const uint32_t param_1, const uint32_t param_2, const uint32_t param_3, const void* param_4);
 int sceVideoOutConfigureOutput(const uint32_t handle, const uint32_t request_type, const void* param_3, const void* param_4, const void* param_5);
 int sceVideoOutIsOutputSupported(const uint32_t handle, const uint32_t request_type, const void* param_3, const void* param_4, const void* param_5);
@@ -25,15 +25,15 @@ static int sceVideoOutConfigureOutput2(const uint32_t h, const uint32_t r)
 }
 
 static bool print_debug_notify = true;
-// set once 120Hz is on: "activated" is shown once per game. v1.6.4: exported, so
-// patch-server reads it (__export_g_120hz_on_offset) and tells when such a game closes
+// Set once 120Hz is on, so that "activated" is shown once per game. Exported since v1.6.4:
+// patch-server reads it (__export_g_120hz_on_offset) and shows a notice when such a game closes.
 extern "C" __attribute__((visibility("hidden"))) bool __export_g_120hz_on = false;
 static bool g_120hz_off_notified = false;  // release build: "not activated" shown once per game
 
 /**
  * Tries to turn 120Hz on for handle. Returns true once it is on.
- * not_supported is set when the system answered that this output cannot do
- * 120Hz (IsOutputSupported == 0); an error code (< 0) is not taken as an answer.
+ * not_supported is set when the system answered that this output does not support
+ * 120Hz (IsOutputSupported == 0). An error code (< 0) does not count as an answer.
  **/
 static bool set120hz(const uint32_t handle, bool* not_supported)
 {
@@ -49,7 +49,7 @@ static bool set120hz(const uint32_t handle, bool* not_supported)
             "sceVideoOutConfigureOutput 0x%x\n",
             supported,
             configured);
-        // release build: one short message per game, only once 120Hz is really on.
+        // Release build: one short message per game, only once 120Hz is really on.
         if (configured >= 0 && !__export_g_120hz_on)
         {
             __export_g_120hz_on = true;
@@ -74,8 +74,8 @@ int __export_sceVideoOutOpen_hook(const uint32_t param_1, const uint32_t param_2
     {
         unotify("sceVideoOutOpen 0x%x", r);
     }
-    // first try: may fail only because the output is not set up yet
-    // (or r is an error code), so it never shows the "not activated" notice
+    // First try. It may fail only because the output is not set up yet (or because r is
+    // an error code), so it never shows the "not activated" notice.
     bool not_supported = false;
     set120hz(r, &not_supported);
     return r;
@@ -87,9 +87,9 @@ int __export_sceVideoOutRegisterBuffers_hook(const uint32_t param_1, const uint3
     {
         notify_static(FILE_FUNC_LINE);
     }
-    // try again once the game registers its buffers. The release build tells the
-    // user once if 120Hz is still off and the system said this output cannot do
-    // it; an error code is not an answer, so it stays silent (v1.4.1 false notice).
+    // Second try, once the game registers its buffers. The release build tells the user
+    // once if 120Hz is still off and the system said that this output does not support
+    // it. An error code is not an answer, so nothing is shown (v1.4.1 false notice).
     // If a later call turns 120Hz on, "120Hz activado" is still shown.
     bool not_supported = false;
     const bool on = set120hz(param_1, &not_supported);

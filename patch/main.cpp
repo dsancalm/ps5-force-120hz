@@ -60,7 +60,7 @@ int main(void)
         "shellcore patch (%s) start\n"
         "Built: " DATE_TIME "\n",
         ELF_NAME);
-    // read it now: patchShellcore() stops SceShellCore, and this call may need it
+    // It is read here because patchShellcore() stops SceShellCore and this call may need it.
     g_console_lang = console_lang_id();
     func_ret(patch_apps());
     if (g_shellcore_patched)

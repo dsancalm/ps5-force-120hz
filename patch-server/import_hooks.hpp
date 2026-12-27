@@ -8,7 +8,7 @@
 
 #include "../shared/import_slots.h"
 
-// v2.0.0. Kept free of PS5 headers so tests/import_hooks_test.cpp can build it on the PC.
+// v2.0.0. It includes no PS5 headers, so that tests/import_hooks_test.cpp can build it on the PC.
 
 constexpr size_t kHookedImports = 2;  // sceVideoOutOpen, sceVideoOutRegisterBuffers
 
@@ -19,7 +19,7 @@ struct import_hook
     uintptr_t hook;    // ours
 };
 
-// what the kernel says about a module of the game
+// what the kernel reports about a module of the game
 struct module_view
 {
     const char* path;
@@ -28,17 +28,17 @@ struct module_view
     size_t mapsize;
 };
 
-// what we know about it, kept between module loads
+// what is known about it, kept between module loads
 struct hfr_module
 {
     uintptr_t mapbase;
-    bool scanned;  // its whole memory was already searched (slow, only as a fallback)
+    bool scanned;  // its whole memory was already searched (slow, used only as a fallback)
     std::vector<import_slot> slots;
 };
 
 /**
- * Hooks the module's imports. Called again on every module load: it costs a read
- * per slot, and it retries a failed write and puts back a hook that the system
+ * Hooks the module's imports. It is called again on every module load, at the cost of
+ * one read per slot, to retry a failed write and to restore a hook that the system
  * overwrote when it linked a slot later. Returns how many slots hold their hook.
  **/
 size_t hook_module(const pid_t pid, const module_view& mod, const import_hook (&hooks)[kHookedImports], hfr_module& state);

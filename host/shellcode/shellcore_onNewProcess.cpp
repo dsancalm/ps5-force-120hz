@@ -25,7 +25,7 @@
 #include <netinet/in.h>
 
 extern "C" int sceKernelGetProcessName(int pid, char* buf, const size_t nbuf);
-extern "C" int shellcode_lang();  // a value stub in the prelude, written by patch.elf
+extern "C" int shellcode_lang();  // value stub in the prelude, written by patch.elf
 
 static bool shellcode_send_all(const int fd, const void* buf, const size_t len)
 {
@@ -148,11 +148,11 @@ static bool ignore_procname(const pid_t pid)
     switch (sid(cmd))
     {
         case sid("payload.elf"):  // PS5
-        case sid("Payload"):      // PS4, nyaaa, why the fuck is it different?
-                                  // i'm not insane right? nya
+        case sid("Payload"):      // PS4, where the name is different
+                                  // The PS5 elfldr sets it through argv[0]:
                                   // https://github.com/ps5-payload-dev/elfldr/blob/699e8bcff03e91e8d6ca6eba281af25c5a58d8c2/socksrv.c#L219
-                                  // sets by argv[0], https://github.com/ps5-payload-dev/elfldr/blob/699e8bcff03e91e8d6ca6eba281af25c5a58d8c2/elfldr.c#L704
-                                  // https://github.com/ps4-payload-dev/elfldr/blob/b3ee49746cb9f3464e8dc75ec6387e8408558b8a/elfldr.c#L587
+                                  // https://github.com/ps5-payload-dev/elfldr/blob/699e8bcff03e91e8d6ca6eba281af25c5a58d8c2/elfldr.c#L704
+                                  // PS4: https://github.com/ps4-payload-dev/elfldr/blob/b3ee49746cb9f3464e8dc75ec6387e8408558b8a/elfldr.c#L587
         {
             printf("ignoring %s process %d\n", cmd, pid);
             return true;

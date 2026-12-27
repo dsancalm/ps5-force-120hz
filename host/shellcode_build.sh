@@ -12,16 +12,16 @@ compile_asm() {
     local base_name="${cpp_file##*/}"
     local out_file="${base_name%.cpp}${postfix}.txt"
     local -a cflags=(
-        "-fplt" # force plt so functions aren't read by pointer `call -> jmp qword ptr` instead of `call qword ptr`
-        "-fno-jump-tables" # don't do it, clang-chan its gonna break our shellcode!
+        "-fplt" # forces the PLT, so that functions use `call -> jmp qword ptr` instead of being read by pointer with `call qword ptr`
+        "-fno-jump-tables" # jump tables would break the shellcode
         "-fno-inline" # saves space on sid(s)
-        "-fvisibility-nodllstorageclass=hidden" # don't know what it does, but global vars have @GOTPCREL as pointers, nyaaa
+        "-fvisibility-nodllstorageclass=hidden" # exact effect not known, but global variables have @GOTPCREL as pointers
                                                 # https://github.com/ps4-payload-dev/sdk/blob/14ffdcbc5bef2315ece33082be9a777ee163fd64/host/bin/orbis-clang%2B%2B#L71
                                                 # https://github.com/ps5-payload-dev/sdk/blob/9e7b5f8ccae6f4bf684de32c5c425d9edbfaeea5/host/bin/prospero-clang%2B%2B#L77
         "-Wall"
         "-Werror"
-        "-fms-extensions" # inline function information
-        "-Wno-microsoft-string-literal-from-predefined" # above
+        "-fms-extensions" # for inline function information
+        "-Wno-microsoft-string-literal-from-predefined" # for the option above
     )
 
     "$clang" -S -mllvm --x86-asm-syntax=intel \
@@ -89,7 +89,7 @@ compile_asm() {
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$here"
 
-# headers from older versions lived next to the sources and would shadow these
+# headers from older versions were next to the sources and would take precedence over these
 rm -f ../patch/shellcore_onNewProcess.h ../patch-server/usermode_prx_load.h ../patch-server/videoout_120hz.h
 
 clang++ -std=c++17 -Wall -Wextra -Werror shellcode_gen.cpp -o shellcode_gen.elf -lkeystone -lZydis

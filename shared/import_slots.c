@@ -1,4 +1,4 @@
-// Kept free of PS5 headers so tests/import_slots_test.cpp can build it on the PC.
+// This file includes no PS5 headers, so that tests/import_slots_test.cpp can build it on the PC.
 #include "import_slots.h"
 
 #include <elf.h>
@@ -14,8 +14,8 @@ int kernel_copyout(unsigned long kaddr, void* uaddr, unsigned long len);
 #define MAX_TABLE_SIZE (64ul * 1024 * 1024)
 
 /**
- * The start of the kernel's dynlib_dynsec_t (ps5-payload-dev/sdk, crt/kernel.h):
- * the same symtab and strtab kernel_dynlib_dlsym() uses.
+ * Start of the kernel's dynlib_dynsec_t (ps5-payload-dev/sdk, crt/kernel.h), with
+ * the same symtab and strtab that kernel_dynlib_dlsym() uses.
  **/
 struct dynsec_head
 {
@@ -35,7 +35,7 @@ struct dynsec_head
 
 static bool table_ok(const unsigned long kaddr, const unsigned long size, const size_t entry)
 {
-    // only kernel addresses: these pointers go straight to kernel_copyout()
+    // only kernel addresses are accepted, because these pointers go straight to kernel_copyout()
     return kaddr >= 0xffff800000000000ul && size && size % entry == 0 && size <= MAX_TABLE_SIZE;
 }
 
@@ -56,7 +56,7 @@ static void* read_table(const unsigned long kaddr, const unsigned long size, con
 
 /**
  * Adds the slots of one relocation table to out[count...]. Returns the new count, or -1.
- * Read in pieces: a big game's table has tens of MB.
+ * The table is read in pieces, because that of a big game has tens of MB.
  **/
 static int scan_rela(const unsigned long kaddr, const unsigned long size, const size_t* sym_nid, const size_t nsyms, const uintptr_t mapbase, const size_t mapsize, struct import_slot* out, const size_t max, int count)
 {
@@ -116,7 +116,7 @@ int import_slots_find(const unsigned long dynsec, const uintptr_t mapbase, const
     Elf64_Sym* const symtab = read_table(d.symtab, d.symtabsize, sizeof(Elf64_Sym));
     char* const strtab = read_table(d.strtab, d.strtabsize, 1);
     const size_t nsyms = d.symtabsize / sizeof(Elf64_Sym);
-    // symbol index -> 1 + index in nids, 0 for every other symbol
+    // maps a symbol index to 1 + its index in nids, or to 0 for every other symbol
     size_t* const sym_nid = symtab && strtab ? calloc(nsyms, sizeof(*sym_nid)) : 0;
     if (sym_nid)
     {
@@ -133,7 +133,7 @@ int import_slots_find(const unsigned long dynsec, const uintptr_t mapbase, const
             }
         }
         count = 0;
-        // most modules import none of them: skip their relocations, the big part
+        // Most modules import none of them, so their relocations, which are the big part, are skipped.
         if (imports)
         {
             count = scan_rela(d.pltrela, d.pltrelasize, sym_nid, nsyms, mapbase, mapsize, out, max, count);
@@ -143,7 +143,7 @@ int import_slots_find(const unsigned long dynsec, const uintptr_t mapbase, const
             }
             if (count == 0)
             {
-                count = -1;  // imported but no slot: not a table we understand either
+                count = -1;  // imported but without a slot, so this table is not understood either
             }
         }
     }
@@ -159,7 +159,7 @@ bool import_slot_ready(const int pid, const uintptr_t slot, const uintptr_t valu
     {
         return true;
     }
-    // a lazy slot points back at its PLT stub, just past "ff 25 disp32" (jmp [rip + disp32])
+    // a lazy slot points back at its PLT stub, just after "ff 25 disp32" (jmp [rip + disp32])
     uint8_t stub[6] = {};
     int32_t disp = 0;
     if (value < sizeof(stub) || userland_copyout(pid, value - sizeof(stub), stub, sizeof(stub)) != 0)

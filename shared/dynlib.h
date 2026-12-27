@@ -4,7 +4,7 @@
 
 #if defined(__PROSPERO__)
 /**
- * an ELF loaded in kernel memory.
+ * An ELF loaded in kernel memory.
  **/
 typedef struct dynlib_obj
 {
@@ -73,8 +73,8 @@ typedef struct dynlib_info
 
 __BEGIN_DECLS
 /**
- * obj and path of every module of pid (name is left empty), in one walk of the kernel's
- * list. Returns how many, or a negative value.
+ * Gets obj and path of every module of pid (name is left empty) in one walk of the
+ * kernel's list. Returns how many there are, or a negative value.
  **/
 int kernel_dynlib_info_list(const int pid, dynlib_info* out, const unsigned long max_count);
 int kernel_dynlib_info2(const int pid, const unsigned int handle, dynlib_info* info);

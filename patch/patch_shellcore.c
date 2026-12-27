@@ -1,6 +1,6 @@
 #include <sys/types.h>
 #include <sys/user.h>
-#include <sys/sysctl.h>  // kinfo_proc and stuff
+#include <sys/sysctl.h>  // kinfo_proc and related definitions
 #include <sys/file.h>
 
 #include <stdio.h>
@@ -34,8 +34,8 @@
 
 // set by patchShellcore(): true only when every 120Hz hook was installed
 bool g_shellcore_patched = false;
-// set by patchShellcore(): SceShellCore already carries a hook from an earlier load
-// (120hz-force or ps-patch-system) in this boot, so only a reboot gives a clean state
+// Set by patchShellcore(): SceShellCore already carries a hook from an earlier load
+// (120hz-force or ps-patch-system) in this boot, so only a reboot gives a clean state.
 bool g_shellcore_needs_reboot = false;
 // v1.6.3: the console's language, read by main() before SceShellCore is stopped
 int g_console_lang = LANG_ID_UNKNOWN;
@@ -155,7 +155,7 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
         memcpy(code_copy + onNewProcess_original_offset, &original_newproc, sizeof(original_newproc));
         const int64_t lang = g_console_lang;  // v1.6.3: the language of the shellcode's notices
         memcpy(code_copy + shellcode_lang_offset, &lang, sizeof(lang));
-        const uint64_t fw = kernel_get_fw_version();  // the shellcode picks the attribute's offset with it
+        const uint64_t fw = kernel_get_fw_version();  // used by the shellcode to choose the attribute's offset
         memcpy(code_copy + shellcode_fw_offset, &fw, sizeof(fw));
         static const struct sym_entry symlist[] =
             {
@@ -204,7 +204,7 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
                 memcpy(OnNewProcPtrBackup.bytes, &ptr_off, sizeof(ptr_off));
                 write_backup_to_disk(patch_buf, &OnNewProcPtrBackup, sizeof(OnNewProcPtrBackup));
             }
-            // v1.6.1: the shellcode first, so onNewProcess is never pointed at an eh_frame without it
+            // v1.6.1: the shellcode is written first, so that onNewProcess is never pointed at an eh_frame without it
             if (userland_copyin(pid, code_copy, codebase, nbytes) != 0)
             {
                 notify(__FUNCTION__ ": failed to write the shellcode nya");
@@ -225,7 +225,7 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
             patch_failed = true;
             return;
         }
-        // ps5-force-120hz: mount-root and update-check patches removed; this payload only forces 120Hz.
+        // ps5-force-120hz: the mount-root and update-check patches were removed. This payload only forces 120Hz.
         frame->frame_start += nbytes;
         frame->frame_consumed += nbytes;
         frame->frame_size -= nbytes;
@@ -239,8 +239,8 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
 }
 
 /**
- * True (and g_shellcore_needs_reboot set) if the call at call_site already jumps
- * into eh_frame: an earlier load hooked SceShellCore in this boot.
+ * Returns true (and sets g_shellcore_needs_reboot) if the call at call_site already
+ * jumps into eh_frame, that is, if an earlier load hooked SceShellCore in this boot.
  **/
 static bool getappinfo_already_hooked(const pid_t pid, const uintptr_t call_site, const patch_frame_context* frame)
 {
@@ -258,11 +258,11 @@ static bool getappinfo_already_hooked(const pid_t pid, const uintptr_t call_site
 
 /**
  * Finds the call to getAppInfoFromDB (from the cache or by pattern) and backs up
- * its original bytes. Returns 0 if it can't be found, or if it already calls
- * into eh_frame: then SceShellCore was hooked by an earlier load in this boot,
- * nothing is written (no cache restore, and no backup, which would store the
- * hook as the original) and g_shellcore_needs_reboot is set. Keeps its old name: FUNC_N(0)
- * is part of the cache file name. The hook itself is hookGetAppInfoSfo().
+ * its original bytes. Returns 0 if it can't be found, or if it already calls into
+ * eh_frame because an earlier load hooked SceShellCore in this boot. In that case
+ * g_shellcore_needs_reboot is set and nothing is written: neither the cache is
+ * restored nor a backup made, which would store the hook as the original. The hook
+ * is hookGetAppInfoSfo(). The old name stays: FUNC_N(0) is part of the cache file name.
  **/
 static uintptr_t patchGetAppInfoSfo(const patch_frame_context* frame, const dynlib_info* obj, const pid_t pid, bool* out_is_new_fw_ps5)
 {
@@ -293,7 +293,7 @@ static uintptr_t patchGetAppInfoSfo(const patch_frame_context* frame, const dynl
 
         if (idx > 0)
         {
-            // some new firmware, this function chnaged, nyaa
+            // this function changed in some newer firmware
             debugf("couldn't find first call_to_getappinfo, trying (\"%s\" + %ld)!\n", patten, patten_offset);
             memset(patch_buf, 0, sizeof(patch_buf));
             memset(&sfo_backup, 0, sizeof(sfo_backup));
@@ -301,8 +301,8 @@ static uintptr_t patchGetAppInfoSfo(const patch_frame_context* frame, const dynl
 
         gen_backup_path(FUNC_N(0), patten, patten_offset, patch_buf, _countof_1(patch_buf));
 
-        // v1.6.8: look at the cached call site before restoring it: the restore
-        // would undo an earlier load's hook and hide it
+        // v1.6.8: the cached call site is checked before it is restored, because the
+        // restore would undo an earlier load's hook and hide it.
         if (patch_buf[0] && file_exists(patch_buf) == SUCCESS &&
             read_backup_from_disk(patch_buf, &sfo_backup, sizeof(sfo_backup)) == 0 &&
             sfo_backup.addr && sfo_backup.addr < mapsize &&
@@ -375,7 +375,7 @@ static void hookGetAppInfoSfo(patch_frame_context* frame, const pid_t pid, const
         patch_failed = true;
         return;
     }
-    // no need to modify frame
+    // the frame does not need to be modified
 }
 
 void patchShellcore(const pid_t pid)
@@ -416,15 +416,15 @@ void patchShellcore(const pid_t pid)
         const uintptr_t fb = obj.obj.eh_frame;
         const uintptr_t fs = obj.obj.eh_frame_size;
         patch_frame_context f = {.frame_base = fb, .frame_start = fb, .frame_size = fs};
-        // first, before any hook is written: a call that already jumps into
-        // eh_frame means an earlier load hooked SceShellCore in this boot
+        // This is checked before any hook is written: a call that already jumps into
+        // eh_frame means that an earlier load hooked SceShellCore in this boot.
         bool is_new_fw_ps5 = false;
         const uintptr_t call_to_getappinfo = patchGetAppInfoSfo(&f, &obj, pid, &is_new_fw_ps5);
         if (!patch_failed)
         {
             patchOnNewProcess(&f, &obj, pid);
         }
-        // v1.6.1: the GetAppInfo hook lives in the shellcode patchOnNewProcess writes; without it the call would jump into eh_frame
+        // v1.6.1: the GetAppInfo hook is part of the shellcode that patchOnNewProcess writes. Without it the call would jump into eh_frame.
         if (!patch_failed)
         {
             hookGetAppInfoSfo(&f, pid, call_to_getappinfo, is_new_fw_ps5);

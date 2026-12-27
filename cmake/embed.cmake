@@ -75,7 +75,7 @@ function(_embed_add_files TARGET TOOL_TARGET TOOL_EXECUTABLE_PROP)
             VERBATIM
         )
 
-        # add this binary dir to include list
+        # adds this binary dir to the include list
         include_directories(${BASE_DIR})
         target_sources(${TARGET} PRIVATE "${OUT_C}" "${OUT_H}")
     endforeach()

@@ -97,7 +97,7 @@ void run_main_thread(void)
             watch_120hz_games();  // v1.6.4
         }
     }
-    // no sigqueue_fini(): exit_when_idle() exits the process once the patch in
-    // progress is done, and until then a SIGUSR2 must not write to a closed fd
+    // sigqueue_fini() is not called: exit_when_idle() exits the process once the patch
+    // in progress is done, and until then a SIGUSR2 must not write to a closed fd.
 }
 

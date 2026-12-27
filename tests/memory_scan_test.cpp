@@ -1,6 +1,6 @@
 // PC tests for shared/memory_scan.c (v1.6.1): the scans that find the game's
-// sceVideoOut import slot and the SceShellCore hook sites. Built and run by the
-// CI job "host-tests" (tests/run.sh), with a fake userland_copyout over a buffer.
+// sceVideoOut import slot and the SceShellCore hook sites. The CI job "host-tests"
+// builds and runs them (tests/run.sh) with a fake userland_copyout over a buffer.
 
 #include "../shared/memory.h"
 
@@ -40,7 +40,7 @@ extern "C" int userland_copyout_(pid_t, intptr_t addr, void* buf, size_t len, co
     }
     if (a < g_hole_end && a + len > g_hole_start)
     {
-        return -1;  // buf is left as it was, like a failed mdbg read
+        return -1;  // buf is left unchanged, like in a failed mdbg read
     }
     memcpy(buf, g_mem.data() + (a - kBase), len);
     return 0;
@@ -84,8 +84,8 @@ static uintptr_t scan_pattern(const size_t offset)
 
 static void test_scan_data(void)
 {
-    // v1.6 stopped one chunk early: a game whose sceVideoOutOpen slot sat in the
-    // last 8 KiB of a module silently got no 120Hz
+    // v1.6 stopped one chunk early, so a game whose sceVideoOutOpen slot was in the
+    // last 8 KiB of a module got no 120Hz and no warning.
     module(96 * 1024, 0);
     put_sym(96 * 1024 - 8);
     EXPECT(scan_sym() == kBase + 96 * 1024 - 8, "a slot in the module's last 8 bytes is found");
@@ -99,8 +99,8 @@ static void test_scan_data(void)
     put_sym(8190);
     EXPECT(scan_sym() == kBase + 8190, "a value across a chunk border is found");
 
-    // which slot gets patched must not change by accident: the GOT and
-    // SceShellCore's onNewProcess pointer are patched where v1.6 found them
+    // The slot that gets patched must not change by accident: the GOT and
+    // SceShellCore's onNewProcess pointer are patched where v1.6 found them.
     module(96 * 1024, 0);
     put_sym(100);
     put_sym(40 * 1024);
@@ -114,7 +114,7 @@ static void test_scan_data(void)
     put_sym(0);
     EXPECT(scan_sym() == kBase, "a module of exactly one chunk is scanned (v1.6 read nothing)");
 
-    // v1.6: mem_sz - chunk_size wrapped around and the loop read far past the module
+    // in v1.6, mem_sz - chunk_size wrapped around and the loop read far past the module
     module(4096, 0);
     put_sym(4088);
     EXPECT(scan_sym() == kBase + 4088 && g_reads_outside == 0, "a module smaller than a chunk is scanned to its end, and no further");
@@ -123,8 +123,8 @@ static void test_scan_data(void)
     module(0, 0);
     EXPECT(scan_sym() == 0 && g_reads == 0, "an empty module reads nothing");
 
-    // a failed read must not be scanned with the previous chunk's bytes: that
-    // reported the match at the wrong address, and the hook was written there
+    // A failed read must not be scanned with the bytes of the previous chunk. That
+    // reported the match at the wrong address, and the hook was written there.
     module(32 * 1024, 0);
     put_sym(100);
     g_hole_start = kBase + 8 * 1024;
@@ -158,7 +158,7 @@ static void test_scan_pattern(void)
     put_pattern(4096 - sizeof(kPatternBytes));
     EXPECT(scan_pattern(0) == kBase + 4096 - sizeof(kPatternBytes) && g_reads_outside == 0, "a module smaller than a chunk is scanned to its end, and no further");
 
-    // null / empty / invalid patterns must reject without reading target memory
+    // null / empty / invalid patterns must be rejected without reading target memory
     module(4096, 0x90);
     EXPECT(pid_chunk_scan(1, kBase, g_mem.size(), nullptr, 0) == 0 && g_reads == 0, "null pattern reads nothing");
     EXPECT(pid_chunk_scan(1, kBase, g_mem.size(), "", 0) == 0 && g_reads == 0, "empty pattern reads nothing");
@@ -166,7 +166,7 @@ static void test_scan_pattern(void)
     EXPECT(pid_chunk_scan(1, kBase, g_mem.size(), "48 c", 0) == 0 && g_reads == 0, "odd nibble pattern reads nothing");
     EXPECT(pid_chunk_scan(1, kBase, g_mem.size(), "48 zz", 0) == 0 && g_reads == 0, "invalid hex pattern reads nothing");
 
-    // null / empty data must reject without reading target memory
+    // null / empty data must be rejected without reading target memory
     EXPECT(pid_chunk_scan_data(1, kBase, g_mem.size(), nullptr, 8, 0) == 0 && g_reads == 0, "null data reads nothing");
     EXPECT(pid_chunk_scan_data(1, kBase, g_mem.size(), &kSym, 0, 0) == 0 && g_reads == 0, "zero data_sz reads nothing");
 
@@ -207,7 +207,7 @@ static void test_pattern_compile(void)
     EXPECT(PatternScanCompiled(hay, sizeof(hay), buf, 0, 0) == 0,
            "PatternScanCompiled rejects empty pattern");
 
-    // pattern exceeding PATTERN_MAX_BYTES is rejected by PatternScan
+    // PatternScan rejects a pattern longer than PATTERN_MAX_BYTES
     std::string huge;
     for (int i = 0; i <= PATTERN_MAX_BYTES; i++)
     {

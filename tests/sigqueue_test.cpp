@@ -40,7 +40,7 @@ int main(void)
     EXPECT(sigqueue_consume(on_sig, 0) == -1 && errno == EBADF,
            "consume before init fails with EBADF");
 
-    // fini before init is a safe no-op
+    // calling fini before init is safe and does nothing
     sigqueue_fini();
 
     EXPECT(sigqueue_init() == 0, "sigqueue_init succeeds");
@@ -88,7 +88,7 @@ int main(void)
     EXPECT(sigqueue_consume(on_sig, 0) == -1 && errno == EBADF,
            "consume after fini fails with EBADF");
 
-    // re-init works cleanly
+    // init works again after fini
     EXPECT(sigqueue_init() == 0, "re-init succeeds");
     union sigval sv = {};
     sv.sival_int = 99;

@@ -1,5 +1,5 @@
 #pragma once
-// stand-in for the SDK header: only what shared/proc_rw.c uses
+// replacement for the SDK header, with only what shared/proc_rw.c uses
 #include <stddef.h>
 #include <stdint.h>
 #include <sys/cdefs.h>

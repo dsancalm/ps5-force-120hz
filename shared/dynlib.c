@@ -45,7 +45,7 @@ int kernel_dynlib_info_list(const int pid, dynlib_info* out, const unsigned long
         kaddr = info->obj.next;
         if (!info->obj.path || kernel_copyout(info->obj.path, info->path, sizeof(info->path)) < 0)
         {
-            continue;  // no path: skipped, like a module kernel_dynlib_info2() fails on
+            continue;  // without a path it is skipped, like a module on which kernel_dynlib_info2() fails
         }
         info->path[_countof_1(info->path)] = '\0';
         info->name[0] = '\0';

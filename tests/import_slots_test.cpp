@@ -1,7 +1,7 @@
-// PC tests for shared/import_slots.c (v2.0.0): finding where a game keeps the
-// address of sceVideoOutOpen from its import table. A wrong answer writes a hook
-// over the game's memory, and "none" on a table we misread silently leaves the
-// game without 120Hz, so unreadable or odd tables must say -1 (search the memory).
+// PC tests for shared/import_slots.c (v2.0.0), which finds in the import table where a
+// game keeps the address of sceVideoOutOpen. A wrong answer writes a hook over the
+// game's memory, and answering "none" for a misread table leaves the game without
+// 120Hz and no warning, so unreadable or odd tables must return -1 (search the memory).
 
 #include "../shared/import_slots.h"
 
@@ -144,7 +144,7 @@ static int find(const size_t max = 8)
     return import_slots_find(kDynsec, kBase, kSize, kNids, 2, g_out, max);
 }
 
-// a game like the real ones: other imports around ours, names with the "#lib#module" suffix
+// a game like the real ones, with other imports around ours and names with the "#lib#module" suffix
 static Module game(void)
 {
     Module m;
@@ -171,7 +171,7 @@ static void test_find(void)
     EXPECT(find() == 4, "a game that also keeps the function's address elsewhere gets those slots too");
     EXPECT(g_out[2].addr == kBase + 0x3000 && g_out[3].addr == kBase + 0x3008, "but not one that points past the function");
 
-    // the reason for v2.0.0: most modules don't import sceVideoOut, and must cost nothing
+    // this is the reason for v2.0.0: most modules don't import sceVideoOut and must have no cost
     m = Module();
     const size_t other = m.import("AAAAAAAAAAA#A#B");
     m.plt = {reloc(0x1000, other, 7)};
@@ -180,7 +180,7 @@ static void test_find(void)
     EXPECT(find() == 0, "a module that doesn't import them has no slots, and is not searched");
     EXPECT(g_kernel_bytes < 1024, "and its relocations are not even read");
 
-    // a big table is read in pieces: one at its very end must not be lost
+    // a big table is read in pieces, and an import at its very end must not be lost
     m = Module();
     const size_t open = m.import("Up36PTk687E#C#D");
     m.rela.assign(8192 * 3 + 5, reloc(0x2000, 0, 8));
@@ -205,7 +205,7 @@ static void test_bad_tables(void)
     for (const int field : {kFieldSymtab, kFieldStrtab, kFieldPltrela, kFieldRela})
     {
         std::vector<uint64_t> d = load(game());
-        const auto table = g_kernel[d[field]];  // readable there too: it must be refused, not fail by luck
+        const auto table = g_kernel[d[field]];  // also readable there: the table must be refused, not fail by chance
         d[field] = 0x800001000ul;
         g_kernel[d[field]] = table;
         put(kDynsec, d);
