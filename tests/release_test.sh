@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# release.sh in a throwaway repo: the version comes from the notes in changes/,
-# and their text gets to the release and to CHANGELOG.md in both languages, once.
+# Tests release.sh in a temporary repo. The version comes from the notes in changes/,
+# and their text reaches the release and CHANGELOG.md in both languages, only once.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -8,7 +8,7 @@ tmp="$(mktemp -d "${TMPDIR:-/tmp}/ps5-force-120hz-release.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
 cp release.sh "$tmp"
 cd "$tmp"
-# not the real one: it will have the versions used here some day
+# The real one is not used, because it will have the versions used here some day.
 printf '# Changelog\n\n## Español\n\n### v2.0.0 — 22 dic\n- Uno\n\n---\n\n## English\n\n### v2.0.0 — Dec 22\n- One\n' >CHANGELOG.md
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
@@ -19,7 +19,7 @@ eq() { [ "$2" = "$3" ] || fail "$1: expected '$3', got '$2'"; }
 has() { grep -qF -- "$3" <<<"$2" || fail "$1: '$3' is missing in: $2"; }
 note() { mkdir -p changes; printf -- '- %s\n  second line\n\n---\n\n- %s\n' "$2" "$3" >"changes/$1.md"; }
 commit() { git add -A; git commit -qm "$1"; }
-# part of CHANGELOG.md in one language
+# prints the part of CHANGELOG.md in one language
 spanish() { sed '/^## English$/,$d' CHANGELOG.md; }
 english() { sed '1,/^## English$/d' CHANGELOG.md; }
 
@@ -55,7 +55,7 @@ eq "release text" "$notes" "$(cat <<'END'
 END
 )"
 
-# published; meanwhile another change gets to main before the CHANGELOG commit
+# The version is published and another change reaches main before the CHANGELOG commit.
 git tag v2.1.0
 eq "published notes are not released again" "$(bash release.sh version)" ""
 note late.patch 'Late fix' 'Arreglo tardío'
@@ -74,7 +74,7 @@ bash release.sh changelog
 git diff --quiet HEAD || fail "the same version is written twice"
 eq "next version" "$(bash release.sh version)" v2.1.1
 
-# same file name as a published note: it is still a new note
+# a note with the same file name as a published one is still a new note
 git tag v2.1.1
 bash release.sh changelog
 commit 'docs: changelog for v2.1.1'
@@ -84,8 +84,8 @@ commit 'feat: breaking'
 eq "breaking change" "$(bash release.sh version)" v3.0.0
 has "reused file name" "$(bash release.sh notes)" '- Otro arreglo'
 
-# corrected on main after its version was published: that text is not published
-# yet, so it stays for the next one
+# A note corrected on main after its version was published: that text is not
+# published yet, so it stays for the next version.
 git rm -q changes/late.major.md
 commit 'revert: breaking'
 git tag v2.1.2
@@ -97,7 +97,7 @@ has "the published text goes to CHANGELOG.md" "$(spanish)" '- Otro arreglo'
 commit 'docs: changelog for v2.1.2'
 has "the corrected note stays" "$(bash release.sh notes)" '- Otro arreglo, corregido'
 
-# two versions still missing (the push to main failed the first time)
+# two versions are still missing (the push to main failed the first time)
 git tag v2.1.3
 note one-more.patch 'One more' 'Uno mas'
 commit 'fix: one more'
@@ -107,7 +107,7 @@ eq "both are written, newest first" "$(spanish | grep -o '^### v2.1.[34]' | tr '
 eq "no notes left" "$(ls changes 2>/dev/null)" ""
 mkdir -p changes
 
-# malformed notes: the CI has to stop them before they get to main
+# the CI has to stop malformed notes before they reach main
 bad() { printf -- "$2" >"changes/$1"; ! bash release.sh check 2>/dev/null || fail "check accepts $1"; rm "changes/$1"; }
 bad no-spanish.patch.md '- One\n'
 bad empty-spanish.patch.md '- One\n\n---\n'

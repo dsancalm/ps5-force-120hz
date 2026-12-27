@@ -2,7 +2,7 @@
 
 #include "lang.h"
 
-// libSceSystemService. No header of the SDK declares it; this is the signature
+// From libSceSystemService. No SDK header declares it. This is the signature that
 // OpenOrbis uses on the PS4 (not verified on the PS5).
 int sceSystemServiceParamGetInt(int param_id, int32_t* value);
 

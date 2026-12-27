@@ -1,5 +1,5 @@
-// PC tests for pure shared/ and host/ helpers: sys_state, stringid,
-// format_backup_path, and host/shellcode_parse.hpp.
+// PC tests for the pure helpers of shared/ and host/: sys_state, stringid,
+// format_backup_path and host/shellcode_parse.hpp.
 
 #include <stdarg.h>
 #include <stdint.h>

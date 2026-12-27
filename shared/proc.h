@@ -10,18 +10,18 @@ struct kinfo_proc;
 
 __BEGIN_DECLS
 /**
- * Callback for proc_foreach / proc_foreach_thread. Return false to stop early.
+ * Callback for proc_foreach / proc_foreach_thread. It returns false to stop early.
  **/
 typedef bool (*proc_iter_cb_t)(const struct kinfo_proc* ki, void* ctx);
 /**
- * Iterates all processes (KERN_PROC_PROC), validating buffer bounds and
- * ki_structsize, retrying on ENOMEM. Returns 0 on success (including early
+ * Iterates over all processes (KERN_PROC_PROC). It validates the buffer bounds and
+ * ki_structsize, and retries on ENOMEM. Returns 0 on success (including an early
  * stop) or -1 on error (with errno set).
  **/
 int proc_foreach(proc_iter_cb_t cb, void* ctx);
 /**
- * Iterates all threads of pid (KERN_PROC_PID | KERN_PROC_INC_THREAD).
- * Returns 0 on success (including early stop) or -1 on error (with errno set).
+ * Iterates over all threads of pid (KERN_PROC_PID | KERN_PROC_INC_THREAD).
+ * Returns 0 on success (including an early stop) or -1 on error (with errno set).
  **/
 int proc_foreach_thread(const pid_t pid, proc_iter_cb_t cb, void* ctx);
 /**
@@ -30,22 +30,22 @@ int proc_foreach_thread(const pid_t pid, proc_iter_cb_t cb, void* ctx);
  **/
 int proc_has_thread_mark(const pid_t pid, const char* mark1, const char* mark2);
 /**
- * Retrieves thread name of given pid, max size for buf is 32 bytes,
- * any larger buf will be truncated to 31 characters + null term.
+ * Gets the thread name of the given pid. The maximum size of buf is 32 bytes: in a
+ * larger one the name is still truncated to 31 characters plus the null terminator.
  **/
 int sys_thr_get_name(const int pid, char buf[PROC_BUFF_N]);
 /**
- * Find the pid of a process with the given name (excluding the caller). If
- * multiple processes share the same name, the lowest pid is returned.
+ * Finds the pid of a process with the given name (excluding the caller). If
+ * several processes share the name, the lowest pid is returned.
  * Returns -1 (errno == ESRCH) when no such process exists, or <= -2 on error.
  **/
 pid_t findpid(const char* procname);
-// v1.6.3: how long stop helpers wait after SIGTERM before sending SIGKILL
+// v1.6.3: time that the stop helpers wait between SIGTERM and SIGKILL
 #define KILL_TERM_WAIT_MS (5 * 1000)
 /**
- * Ends every other process named procname that carries a thread named mark1
- * (or mark2), leaving unmarked or unreadable ones untouched. Returns true if
- * the listing succeeded and no foreign/unreadable procname was left running.
+ * Ends every other process named procname that has a thread named mark1 (or
+ * mark2). Those without the mark, or that can't be read, are left untouched. Returns
+ * true if the listing succeeded and no foreign/unreadable procname was left running.
  **/
 bool kill_last_marked_pid(const char* procname, const char* mark1, const char* mark2);
 /**
@@ -54,8 +54,8 @@ bool kill_last_marked_pid(const char* procname, const char* mark1, const char* m
  **/
 int proc_is_stopped(const pid_t pid);
 /**
- * True only if the process no longer exists (kill(pid, 0) fails with ESRCH).
- * Use it to tell an exited process from a state that can't be read.
+ * Returns true only if the process no longer exists (kill(pid, 0) fails with ESRCH).
+ * It tells an exited process from one whose state can't be read.
  **/
 bool proc_gone(const pid_t pid);
 __END_DECLS

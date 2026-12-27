@@ -1,7 +1,7 @@
 #pragma once
 
 // Pure text/assembly parsing helpers for host/shellcode_gen.cpp.
-// Kept free of Keystone/Zydis headers so PC unit tests can exercise them directly.
+// They include no Keystone/Zydis headers, so that the PC unit tests can call them directly.
 
 #include <cstdint>
 #include <sstream>
@@ -515,9 +515,9 @@ inline uint8_t parse_skip_fill(const std::string& line)
 
 /**
  * Returns the labels in the handwritten prelude whose first instruction is
- * "movabs rax, -1". Restricting patchable-symbol detection to this set stops
- * an ordinary -1ULL constant inside compiled C++ code from being exported as a
- * stub offset.
+ * "movabs rax, -1". Patchable symbols are only looked for in this set, so that
+ * an ordinary -1ULL constant inside compiled C++ code is not exported as a stub
+ * offset.
  **/
 inline std::unordered_set<std::string> collect_prelude_stubs(const std::string& prelude)
 {

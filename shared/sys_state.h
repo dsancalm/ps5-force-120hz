@@ -19,12 +19,12 @@ enum
 __BEGIN_DECLS
 bool isPatchAllowed_(const char* user);
 /**
- * sceSystemStateMgrGetCurrentState() without a notification.
+ * Calls sceSystemStateMgrGetCurrentState() without showing a notification.
  **/
 int sys_state_current(void);
 const char* sys_state_name(const int state);
 /**
- * False while the console is initializing, shutting down or going to / in rest mode.
+ * Returns false while the console is initializing, shutting down or going to / in rest mode.
  **/
 bool sys_state_allows_patch(const int state);
 __END_DECLS

@@ -22,7 +22,7 @@ host/generated/
 # archives
 **/*.7z
 **/*.zip
-# ew
+# RAR archives
 **/*.rar
 
 # Prerequisites

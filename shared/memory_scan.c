@@ -1,4 +1,4 @@
-// pid_chunk_scan*, kept apart from memory.c so tests/memory_scan_test.cpp can build them on the PC.
+// pid_chunk_scan* functions, kept apart from memory.c so that tests/memory_scan_test.cpp can build them on the PC.
 #include <stdint.h>
 #include <stdio.h>
 #include <stdbool.h>
@@ -11,14 +11,14 @@
 int sceKernelUsleep(int);
 
 #define chunk_size (8ul * 1024)
-// bytes of the next chunk read along with each chunk, so a match that crosses
-// the border is found: must be >= the longest pattern or data - 1
+// Bytes of the next chunk read along with each chunk, so that a match that crosses the
+// border is found. It must be at least the length of the longest pattern or data - 1.
 #define chunk_overlap 64ul
 
 /**
  * Reads the chunk at mem_start + i, plus up to chunk_overlap bytes of the next one,
- * never past mem_sz. Returns the bytes read, or 0 if the chunk can't be read:
- * a failed read is skipped, never scanned with the previous chunk's bytes.
+ * never past mem_sz. Returns the bytes read, or 0 if the chunk can't be read. A failed
+ * read is skipped and never scanned with the bytes of the previous chunk.
  **/
 static size_t read_chunk(const int pid, const uintptr_t mem_start, const uintptr_t mem_sz, const size_t i, uint8_t* mem)
 {
@@ -28,7 +28,7 @@ static size_t read_chunk(const int pid, const uintptr_t mem_start, const uintptr
     {
         return n;
     }
-    // the next chunk may be unreadable: this one alone is still worth a look
+    // the next chunk may be unreadable, so this one is also tried on its own
     if (n > chunk_size && userland_copyout(pid, mem_start + i, mem, chunk_size) == 0)
     {
         return chunk_size;
@@ -49,8 +49,8 @@ uintptr_t pid_chunk_scan_data(const int pid, const uintptr_t mem_start, const ui
         uint8_t mem[chunk_size + chunk_overlap];
         const uintptr_t chunk_start = mem_start + i;
         const size_t n = read_chunk(pid, mem_start, mem_sz, i, mem);
-        // each chunk owns the matches that start inside it; like before, the first
-        // match of a chunk wins and a later chunk's match replaces it
+        // Each chunk owns the matches that start inside it. As before, the first match of a
+        // chunk wins and a match in a later chunk replaces it.
         for (size_t j = 0; j < chunk_size && j + data_sz <= n; j++)
         {
             if (memcmp((void*)(mem + j), data, data_sz) == 0)

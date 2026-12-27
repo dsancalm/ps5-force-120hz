@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # PC tests (tests/run.sh), no PS5 SDK.
+  # PC tests (tests/run.sh), without the PS5 SDK.
   host-tests:
     runs-on: ubuntu-26.04
     steps:
@@ -26,7 +26,7 @@ jobs:
       - name: Run PC tests
         run: sh tests/run.sh
 
-      # Fails when a pinned version changed and gen-notices.sh was not run again.
+      # Fails if a pinned version changed and gen-notices.sh was not run again.
       - name: Check THIRD-PARTY-NOTICES.md
         run: |
           bash gen-notices.sh
@@ -37,7 +37,7 @@ jobs:
 
   build:
     needs: host-tests
-    # pinned, not ubuntu-latest: the image must not change under a release
+    # Pinned instead of ubuntu-latest, so that the image does not change under a release.
     runs-on: ubuntu-26.04
     steps:
       - name: Checkout payload
@@ -45,11 +45,11 @@ jobs:
         with:
           submodules: recursive
 
-      # setup-local.sh pins every tool version (LLVM, cmake, keystone, zydis and
-      # both payload SDKs), so its hash is the cache key: a version change there
-      # builds a new toolchain. Left out of the cache: downloads, sources and
-      # LLVM (8 GB unpacked), which setup-local.sh symlinks from the runner's
-      # system LLVM 21 when the exact version is installed (or downloads otherwise).
+      # setup-local.sh pins every tool version (LLVM, cmake, keystone, zydis and both
+      # payload SDKs), so its hash is the cache key and a version change there builds a
+      # new toolchain. Downloads, sources and LLVM (8 GB unpacked) are left out of the
+      # cache. setup-local.sh symlinks LLVM from the runner's system LLVM 21 when the
+      # exact version is installed, and downloads it otherwise.
       - name: Cache toolchain
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -73,9 +73,9 @@ jobs:
           cmake --version | head -1
           clang++ --version | head -1
 
-      # Shellcode and both variants: release (120hz-force.elf, short user messages,
-      # no log file) and debug (120hz-force-debug.elf, technical notifications +
-      # 120hz-force.log).
+      # Generates the shellcode and builds both variants: release (120hz-force.elf, short
+      # user messages, no log file) and debug (120hz-force-debug.elf, technical
+      # notifications and 120hz-force.log).
       - name: Build PS5 payload (release and debug)
         run: |
           source .local/env.sh
@@ -90,11 +90,11 @@ jobs:
             build_ps5_debug/120hz-force/120hz-force-debug.elf
           if-no-files-found: error
 
-  # On main, when changes/ has notes that no version has published yet, publishes
-  # them as a pre-release with this build (gh creates the tag) and then moves
-  # them to CHANGELOG.md. release.sh works out the version and the text. The repo
-  # owner turns the pre-release into a final one. Kept in a separate job so only
-  # this one holds contents: write.
+  # Runs on main. If changes/ has notes that no version has published yet, it
+  # publishes them as a pre-release with this build (gh creates the tag) and then
+  # moves them to CHANGELOG.md. release.sh works out the version and the text. The
+  # repo owner turns the pre-release into a final one. It is a separate job so that
+  # only this one has contents: write.
   release:
     needs: build
     if: github.ref == 'refs/heads/main'
@@ -120,8 +120,8 @@ jobs:
         run: |
           # actions/checkout leaves origin/main at this run's commit.
           git fetch -q --tags origin +main:refs/remotes/origin/main
-          # Later commits have their own run (except the changelog ones, see below),
-          # which publishes these notes too: an old run started again must not.
+          # Later commits have their own run (except the changelog ones, see below), which
+          # also publishes these notes, so an old run started again must not do it.
           newer="$(git rev-list --count --invert-grep --grep='^docs: changelog of published versions$' "$GITHUB_SHA..origin/main")"
           if [ "$newer" != 0 ]; then
             echo "::notice::main has later commits, their run publishes the version"
@@ -141,8 +141,8 @@ jobs:
             --notes-file "$RUNNER_TEMP/notes.md" \
             --prerelease
 
-      # Every published version that is not there yet, so if this fails the next
-      # run does it. A push with GITHUB_TOKEN starts no workflow: no build again.
+      # Writes every published version that is not there yet, so if this fails the next
+      # run does it. A push with GITHUB_TOKEN starts no workflow, so nothing is built again.
       - name: Update CHANGELOG.md on main
         run: |
           git fetch -q --tags origin +main:refs/remotes/origin/main

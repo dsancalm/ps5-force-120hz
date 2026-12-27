@@ -15,7 +15,7 @@ static bool disable_debug_print = true;
 
 #define dprintf(...) (disable_debug_print ? (void)0 : (void)printf(__VA_ARGS__))
 
-extern "C" uint32_t shellcode_fw();  // a value stub in the prelude, written by patch.elf
+extern "C" uint32_t shellcode_fw();  // value stub in the prelude, written by patch.elf
 
 static uintptr_t get_ps5_attr()
 {
@@ -48,7 +48,7 @@ static uintptr_t get_ps5_attr()
 
 static void enableHFR(const char* title_id, ATTRIBUTE3& a3)
 {
-    // v1.5: PS4 titles keep their attributes as they are
+    // v1.5: PS4 titles keep their attributes unchanged
     if (is_ps4_title_id(title_id))
     {
         dprintf("(%s) PS4 title, HFR/VRR left untouched\n", title_id);

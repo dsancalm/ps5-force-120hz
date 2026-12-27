@@ -87,7 +87,7 @@ typedef struct SceNotificationRequest
             char arg3[180];  // 0x195
         };
 
-        struct  // Ensure proper size.
+        struct  // ensures the proper size
         {
             char buffer[0xC03];  // 0x2D
         };
@@ -123,8 +123,8 @@ __END_DECLS
 #define _notify_static_cond(u, c, a) notify_fixed_(NOTIFY_DEBUG_DISPLAY && (c), _SRC(u), a)
 #define _notify_cond(u, c, ...) notify_(NOTIFY_DEBUG_DISPLAY && (c), _SRC(u), __VA_ARGS__)
 
-// Short, user-facing message. Shown only by the release build; the debug build
-// already shows the technical notification next to it.
+// Short message for the user. Only the release build shows it, because the debug
+// build already shows the technical notification next to it.
 #define notify_release(a) notify_fixed_(!NOTIFY_DEBUG_DISPLAY, 0, a)
 
 #define notify_static(a) _notify_static(HAS_SRC, a)

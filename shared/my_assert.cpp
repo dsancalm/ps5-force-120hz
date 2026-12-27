@@ -16,7 +16,7 @@ _Noreturn void my_assert_(const assert_info* pInfo, const char* extra_msg)
     struct buf
     {
         char program[PROC_BUFF_N];
-        char msg[(msg_buf * 2) + sizeof(program)];  // yes, actually need cpp mode for this. nyaa. just to avoid inline memset.
+        char msg[(msg_buf * 2) + sizeof(program)];  // this line needs C++ mode, which is used only to avoid an inline memset
     } buf = {};
 
     sys_thr_get_name(getpid(), buf.program);

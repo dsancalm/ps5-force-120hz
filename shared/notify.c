@@ -14,8 +14,8 @@ void notify_fixed_(const bool display, const char* file_func_line, const char* m
     req.Type = Message;
     req.TargetId = -1;
 #ifdef PAYLOAD_NAME
-    // payload processes tag every notification with the payload name; the
-    // shellcode builds (host/shellcode) don't define PAYLOAD_NAME and stay as-is.
+    // Payload processes prefix every notification with the payload name. The shellcode
+    // builds (host/shellcode) don't define PAYLOAD_NAME and leave the text as is.
     snprintf(req.Message, _countof_1(req.Message), PAYLOAD_NAME ": %s", message);
 #else
     strncpy(req.Message, message, _countof_1(req.Message));
@@ -23,7 +23,7 @@ void notify_fixed_(const bool display, const char* file_func_line, const char* m
     // memmove(req.Message, message, _countof_1(req.Message));
     const size_t len = strlen(req.Message);
     size_t len2 = len;
-    // trim newline
+    // removes the trailing newline
     while (len2 > 0 && req.Message[len2 - 1] == '\n')
     {
         req.Message[--len2] = '\0';

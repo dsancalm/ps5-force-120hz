@@ -11,14 +11,14 @@ int __export_post_prx_load_append_module(const void* param_1, const void* param_
 int __export_post_prx_load_append_module_hook(const void* param_1, const void* param_2, const void* param_3, const void* param_4, const void* param_5)
 {
     const int r = __export_post_prx_load_append_module(param_1, param_2, param_3, param_4, param_5);
-    // patch-server stops us, patches, writes ack >= seq, then resumes us
+    // patch-server stops this process, patches it, writes ack >= seq and then resumes it
     const unsigned seq = handshake_begin();
-    for (int i = 0; i < 1000 && (int)(handshake_acked() - seq) < 0; i++)  // ~2 s of our running time
+    for (int i = 0; i < 1000 && (int)(handshake_acked() - seq) < 0; i++)  // ~2 s of the game's running time
     {
-        // re-send every 100 ms: a coalesced or lost SIGUSR2 is harmless
+        // It is sent again every 100 ms, so a coalesced or lost SIGUSR2 has no effect.
         if (i % 50 == 0 && kill(payload_pid(), SIGUSR2) != 0)
         {
-            break;  // patch-server is gone (e.g. reloaded with a new pid)
+            break;  // patch-server is gone (for example, reloaded with a new pid)
         }
         usleep(2000);
     }

@@ -47,7 +47,7 @@ void run_main_thread(void);
 
 static int run_main(void)
 {
-    // subscribe to SIGTERM/SIGUSR2 before the server thread can start patching
+    // SIGTERM/SIGUSR2 are subscribed to before the server thread can start patching
     if (!init_main_signals())
     {
         evlog("server: failed to initialize signal queue, exiting");

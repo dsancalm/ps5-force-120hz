@@ -1,4 +1,4 @@
-// C don't seem to support `static_assert`
+// C does not seem to support `static_assert`
 
 #include "macro.h"
 #include "notify.h"

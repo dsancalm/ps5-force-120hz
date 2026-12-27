@@ -9,7 +9,7 @@
 
 int userland_copyout_(pid_t pid, intptr_t addr, void* buf, size_t len, const char* user)
 {
-    // unpatched on 8.20+
+    // mdbg copyout also works on 8.20+, where it is not patched
     const int r = mdbg_copyout(pid, addr, buf, len);
     if (0 && r == 0)
     {
@@ -43,12 +43,12 @@ int userland_copyin_(pid_t pid, const void* buf, intptr_t addr, size_t len, cons
         }
         return r;
     }
-    // not checked on anything newer than 13.60: fail instead of patching it
+    // Nothing newer than 13.60 has been checked, so it fails there instead of patching.
     if (get_fw_version() > 0x1360)
     {
         return -1;
     }
-    // make sure the target has the addr faulted in
+    // makes sure that the target has the address faulted in
     void* tmp = malloc(len);
     if (tmp == NULL)
     {
@@ -57,8 +57,8 @@ int userland_copyin_(pid_t pid, const void* buf, intptr_t addr, size_t len, cons
 
     int res = userland_copyout(pid, addr, tmp, len);
 
-    // one 4 KiB page per call: past a page boundary, the SDK's fallback
-    // (crt/kernel_procio.c at 6dfb63e) writes beyond len
+    // Each call writes one 4 KiB page at most, because past a page boundary the SDK's
+    // fallback (crt/kernel_procio.c at 6dfb63e) writes beyond len.
     for (size_t i = 0, chk = 0; res == 0 && i < len; i += chk)
     {
         chk = 0x1000 - ((addr + i) & 0xfff);
@@ -68,8 +68,8 @@ int userland_copyin_(pid_t pid, const void* buf, intptr_t addr, size_t len, cons
         }
         res = kernel_proc_copyin(pid, (const char*)buf + i, addr + i, chk);
     }
-    // the SDK tries mdbg first and trusts its return value, which doesn't say
-    // how much was written: read it back
+    // The SDK tries mdbg first and trusts its return value, which doesn't say how much
+    // was written, so the data is read back.
     if (res == 0)
     {
         res = userland_copyout(pid, addr, tmp, len) || memcmp(tmp, buf, len);

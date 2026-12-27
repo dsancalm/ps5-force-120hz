@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Version, release notes and CHANGELOG, from the notes in changes/. The CI runs
-# it (build.yml); nothing here creates tags or releases.
+# Works out the version, the release notes and CHANGELOG.md from the notes in
+# changes/. The CI runs it (build.yml). It never creates tags or releases.
 #
 #   bash release.sh check      notes in changes/ are well formed
 #   bash release.sh version    next version (nothing if no new notes)
@@ -8,8 +8,8 @@
 #   bash release.sh changelog  moves the notes of the published versions that are
 #                              not in CHANGELOG.md yet to it
 #
-# A note is changes/<name>.<major|minor|patch>.md: the changes in English, a
-# "---" line and the same ones in Spanish, as "- " lists.
+# A note is a changes/<name>.<major|minor|patch>.md file with the changes in
+# English, a "---" line and the same changes in Spanish, both as "- " lists.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
@@ -19,8 +19,8 @@ die() { echo "release.sh: $*" >&2; exit 1; }
 last_tag() { git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' --exclude '*-*' "$1"; }
 
 # new_notes <tag> <commit>: notes written since that version, biggest change
-# first. Compared with the tag, so a note still in changes/ is not released twice.
-# M: a new note may reuse the file name of a published one.
+# first. The comparison is with the tag, so a note still in changes/ is not released
+# twice. M is included because a new note may reuse the file name of a published one.
 new_notes() {
   local all level
   all="$(git diff --name-only --no-renames --diff-filter=AM "$1" "$2" -- changes/)"
@@ -122,7 +122,7 @@ $(text 1 "$tag" "$notes")" \
     ' CHANGELOG.md >CHANGELOG.md.new || die "CHANGELOG.md: language headings not found"
   mv CHANGELOG.md.new CHANGELOG.md
   while read -r file; do
-    # one that changed on main since the tag is a new note, for the next version
+    # a note that changed on main since the tag is a new one, for the next version
     if git diff --quiet "$tag" -- "$file"; then git rm -q -- "$file"; fi
   done <<<"$notes"
 }

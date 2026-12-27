@@ -1,4 +1,4 @@
-// PC tests for shared/lang.h (v1.6.3): which language a user notice comes in.
+// PC tests for shared/lang.h (v1.6.3): the language in which a user notice is shown.
 // Run by tests/run.sh.
 
 #include "../shared/lang.h"

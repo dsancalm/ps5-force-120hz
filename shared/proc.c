@@ -18,7 +18,7 @@
 int sys_thr_get_name(const int pid, char buf[PROC_BUFF_N])
 {
     const int SYS_thr_get_name = 0x268;
-    // note: cant use sizeof(buf), compiler will tell you sizeof(char*)!
+    // sizeof(buf) can't be used here, because it would be sizeof(char*)
     return syscall(SYS_thr_get_name, pid, buf, PROC_BUFF_N);
 }
 
@@ -183,8 +183,8 @@ struct stopped_ctx
 static bool proc_is_stopped_cb(const struct kinfo_proc* ki, void* arg)
 {
     struct stopped_ctx* c = (struct stopped_ctx*)arg;
-    // SSTOP is also reported while a process exits (P_STOPPED_SINGLE)
-    // or sits in a debugger, count only a SIGSTOP of a live, untraced process
+    // SSTOP is also reported while a process exits (P_STOPPED_SINGLE) or is in a
+    // debugger, so only a SIGSTOP of a live, untraced process counts.
     c->result = ki->ki_pid == c->pid && ki->ki_stat == SSTOP && (ki->ki_flag & PROC_P_STOPPED_SIG) &&
                 !(ki->ki_flag & (PROC_P_WEXIT | PROC_P_TRACED));
     return false;
@@ -207,7 +207,7 @@ bool proc_gone(const pid_t pid)
 }
 
 /**
- * True once pid is gone, false if it still exists after max_ms.
+ * Returns true once pid is gone, or false if it still exists after max_ms.
  **/
 static bool wait_pid_gone(const pid_t pid, const int max_ms)
 {
@@ -224,7 +224,7 @@ static bool wait_pid_gone(const pid_t pid, const int max_ms)
 
 static bool stop_pid_gracefully(const pid_t pid, const char* procname)
 {
-    // v1.6.3: SIGTERM first, so a patch-server.elf finishes the patch in progress and exits clean
+    // v1.6.3: SIGTERM is sent first, so that a patch-server.elf finishes the patch in progress and exits cleanly
     if (kill(pid, SIGTERM) != 0)
     {
         if (errno == ESRCH)

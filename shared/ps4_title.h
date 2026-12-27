@@ -3,14 +3,14 @@
 #include <stdbool.h>
 
 /**
- * ps5-force-120hz v1.5: true if title_id is a PS4 title, which we leave alone.
- * On PS5 every app, PS4 ones included, goes through the PS5 GetAppInfo hook,
- * so the title_id prefix is how we tell them apart.
+ * ps5-force-120hz v1.5: returns true if title_id is a PS4 title, which is left alone.
+ * On PS5 every app, including PS4 ones, goes through the PS5 GetAppInfo hook, so
+ * they are told apart by the title_id prefix.
  * PS4 prefixes from https://www.psdevwiki.com/ps4/Game_ID : CUSA, PCJS, PLJM, PLJS.
- * PCAS, PLAS, PCKS and PLKS are PS4 Asia/Korea prefixes not listed there (unverified);
- * none of them is a PS5 prefix (PPSA, ECAS, ELAS, ELJM, see
+ * PCAS, PLAS, PCKS and PLKS are PS4 Asia/Korea prefixes not listed there (unverified).
+ * None of them is a PS5 prefix (PPSA, ECAS, ELAS, ELJM, see
  * https://playstationdev.wiki/ps5devwiki/index.php/Title_IDs ).
- * No libc and no data, so the shellcore shellcode can use it too.
+ * It uses no libc and no data, so that the SceShellCore shellcode can use it too.
  **/
 static inline bool is_ps4_title_id(const char* id)
 {
@@ -39,11 +39,11 @@ static inline bool is_ps4_title_id(const char* id)
 }
 
 /**
- * ps5-force-120hz v1.6.1: true if title_id is a system app (NPXS...), not a game.
- * patch-server leaves them alone, so no 120Hz hook and no "120Hz activado" in them.
+ * ps5-force-120hz v1.6.1: returns true if title_id is a system app (NPXS...), not a game.
+ * patch-server leaves them alone, so they get no 120Hz hook and no "120Hz activado".
  * The SceShellCore GetAppInfo hook still sets their HFR/VRR bits, as every tested
- * version did since v1.0; changing that needs a test on a PS5.
- * No libc, like is_ps4_title_id.
+ * version has done since v1.0. Changing that requires a test on a PS5.
+ * It uses no libc, like is_ps4_title_id.
  **/
 static inline bool is_system_title_id(const char* id)
 {

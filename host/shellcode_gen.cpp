@@ -502,7 +502,7 @@ static int build_code(const std::string& prelude, const std::string& body, const
                 offsets.push_back({r.label, static_cast<size_t>(r.addr - OG_ADDR)});
             }
         }
-        // Only record 64-bit immediate offsets for known prelude stubs (`movabs rax, -1` = 48 b8 ...)
+        // 64-bit immediate offsets are only recorded for known prelude stubs (`movabs rax, -1` = 48 b8 ...)
         if (r.bytes.size() == 10 && r.bytes[0] == 0x48 && r.bytes[1] == 0xb8 &&
             prelude_stubs.count(r.label) && !emitted_stubs.count(r.label))
         {

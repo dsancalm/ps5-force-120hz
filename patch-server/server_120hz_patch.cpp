@@ -93,7 +93,7 @@ bool patch_120hz::patch_120hz_context::upload_symbols()
 
 /**
  * Returns false, with the game's imports untouched, if the shellcode could not be
- * written: pointing them at eh_frame without it would crash the game.
+ * written. Pointing them at eh_frame without it would crash the game.
  **/
 bool patch_120hz::patch_120hz_context::install_videoout_shellcode()
 {

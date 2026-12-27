@@ -1,5 +1,5 @@
 #!/bin/sh
-# PC tests (no PS5 SDK needed). Usage: sh tests/run.sh
+# PC tests, without the PS5 SDK. Usage: sh tests/run.sh
 set -eu
 cd "$(dirname "$0")/.."
 
