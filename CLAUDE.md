@@ -57,8 +57,9 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   los ELF o copiado en el repo) desde los submódulos y `setup-local.sh`. No
   editar el `.md` a mano: relanzar el script al cambiar una versión fijada (el CI
   falla si no coincide) y añadirle a mano los componentes nuevos.
-- `.github/dependabot.yml`: acciones (semanal) y submódulos (mensual). Las
-  versiones de `setup-local.sh` no las ve Dependabot: se revisan a mano.
+- `.github/dependabot.yml`: acciones y submódulos, cada lunes y agrupados; una
+  versión mayor de una acción sale en su propio PR. Las versiones de
+  `setup-local.sh` no las ve Dependabot: se revisan a mano.
 - `.github/ISSUE_TEMPLATE/compatibility-report.yml`: formulario de *issue* para
   reportar juegos probados (juego e ID PPSA, firmware, versión del ELF,
   estabilidad). La tabla de compatibilidad de los README solo recoge lo

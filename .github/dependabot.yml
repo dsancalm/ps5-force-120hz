@@ -7,6 +7,7 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+        update-types: [minor, patch]
     commit-message:
       prefix: ci
 
@@ -15,6 +16,10 @@ updates:
   - package-ecosystem: gitsubmodule
     directory: /
     schedule:
-      interval: monthly
+      interval: weekly
+    # No update-types: submodules move by commit, without a semantic version.
+    groups:
+      submodules:
+        patterns: ["*"]
     commit-message:
       prefix: chore
