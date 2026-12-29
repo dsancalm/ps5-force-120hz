@@ -61,6 +61,16 @@ for fw in 0x08200001 0x09000040 0x13600001 0x14000001; do
     "$tmp/proc_rw_test" "$fw"
 done
 
+# __FUNCTION__ joins string literals only with -fms-extensions, as in the PS5 build
+for src in shared/memory.c tests/patch_shellcore_test.c; do
+    gcc -std=gnu2x -Wall -Wextra -Wno-missing-field-initializers -Werror $san -D__PROSPERO__ '-D__FUNCSIG__="test"' '-D__FUNCTION__="test"' \
+        -I tests/ps5_stub -c "$src" -o "$tmp/$(basename "$src" .c).o"
+done
+g++ $san '-D__FUNCSIG__="test"' shared/memory.cpp \
+    "$tmp/patch_shellcore_test.o" "$tmp/memory.o" "$tmp/memory_scan.o" "$tmp/backup_path.o" \
+    -o "$tmp/patch_shellcore_test"
+"$tmp/patch_shellcore_test"
+
 gcc -std=gnu2x -Wall -Wextra -Werror $san \
     -c shared/sigqueue.c -o "$tmp/sigqueue.o"
 g++ -std=c++17 -Wall -Wextra -Werror $san \

@@ -44,7 +44,7 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
 - `extern/`: submódulos `prospero-elfldr` y `pugixml`. El primero es GPLv3 y se
   incluye como submódulo para no copiar su fuente, pero se enlaza en el ELF.
 - `tests/`: tests en el PC (detección, escaneo de memoria, tablas de importación,
-  título PS4, idioma, helpers de `shared/`/`host/` y `sigqueue`, con ASan/UBSan
+  búsqueda de la llamada a GetAppInfo, título PS4, idioma, helpers de `shared/`/`host/` y `sigqueue`, con ASan/UBSan
   en `tests/run.sh`, y `release.sh`).
 - `cmake/`, `build.sh`, `.github/workflows/build.yml`: compilación.
 - `release.sh` y `changes/`: versión, texto de la release y changelog a partir de
@@ -210,6 +210,10 @@ en la investigación de la v1.6, y aquí no está ese código para comprobarlos:
   Core: Final Fantasy VII, sin log): la escritura con `kernel_proc_copyin()` del SDK
   (firmware 8.40 a 13.60), que sustituye a código sin licencia, y el firmware que
   `patch.elf` pasa al shellcode de `SceShellCore`. Sin probar en otros firmwares.
+- Sin probar en una PS5: que `patch.elf` consulte la caché de todos los patrones de
+  GetAppInfo antes de escanear. Si se añade un patrón para un firmware en el que ya
+  encajaba otro, se debe subir `UPDATE_VER` (`shared/backup_path.h`), porque si no se
+  sigue usando la dirección guardada.
 - ps5-vicefx engancha `sceVideoOutRegisterBuffers2` en su juego. Aquí solo se
   enganchan `sceVideoOutOpen` y `sceVideoOutRegisterBuffers`.
 - Hallazgos que se dejaron así en las revisiones de la v1.6.1:
