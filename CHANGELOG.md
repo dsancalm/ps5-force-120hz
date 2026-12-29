@@ -11,6 +11,17 @@ tag. What is not published yet is in `changes/`.
 
 ## Español
 
+### v2.1.1 — 29 dic 2026
+- Commits: `837e586` (docs: changelog of published versions), `8ea762e` (ci:
+  Dependabot weekly submodules, group only minor and patch actions),
+  `cebd0f0` (docs: plainer wording in both READMEs), `c50e5c8` (docs: plainer
+  wording in the changelog), `0bf63a8` (docs: plainer wording in CLAUDE.md),
+  `54d45e0` (docs: plainer wording in the comments, no code changes),
+  `5c08f13` (fix: update pugixml to 1.16), `de62dda` (docs: PS5 test of
+  pugixml 1.16).
+- pugixml, la librería que lee el ajuste de ps-patch-system, pasa de la 1.15 a la
+  1.16. El payload funciona igual que antes (probado en una PS5).
+
 ### v2.1.0 — 25 dic 2026
 - Commits: `4b3c0f3` (ci: draft releases, Dependabot and ignore the code graph),
   `20f4a5f` (docs: third-party notices, README order and badges, v2.0.0 PS5
@@ -226,6 +237,17 @@ tag. What is not published yet is in `changes/`.
 ---
 
 ## English
+
+### v2.1.1 — Dec 29, 2026
+- Commits: `837e586` (docs: changelog of published versions), `8ea762e` (ci:
+  Dependabot weekly submodules, group only minor and patch actions),
+  `cebd0f0` (docs: plainer wording in both READMEs), `c50e5c8` (docs: plainer
+  wording in the changelog), `0bf63a8` (docs: plainer wording in CLAUDE.md),
+  `54d45e0` (docs: plainer wording in the comments, no code changes),
+  `5c08f13` (fix: update pugixml to 1.16), `de62dda` (docs: PS5 test of
+  pugixml 1.16).
+- pugixml, the library that reads ps-patch-system's setting, is updated from 1.15 to
+  1.16. Nothing changes in how the payload works (tested on one PS5).
 
 ### v2.1.0 — Dec 25, 2026
 - Commits: `4b3c0f3` (ci: draft releases, Dependabot and ignore the code graph),
