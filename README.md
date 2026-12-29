@@ -98,7 +98,7 @@ relaunches and is not a log.
    to can't be hooked, the old search is used once.
 
    The debug build logs how long each game was stopped (`stopped for … ms`). On a PS5
-   with v2.0.0, the game PPSA02530 went to 120 Hz and was stopped for 11 ms at launch
+   with v2.0.0, Pragmata (PPSA02530) went to 120 Hz and was stopped for 11 ms at launch
    and for 1 to 5 ms each time it loaded a module. Other firmware versions are
    untested.
 
@@ -202,9 +202,8 @@ The table lists only what has been reported on real consoles. To add a result, u
 
 | Game | PPSA | Firmware | Versions tested | Result | Tested by |
 |------|------|----------|-----------------|--------|-----------|
-| Pragmata | — | 13.60 | v1.0.0, v1.6.2, v2.1.0 (debug) | ✅ Works without problems | [@dsancalm](https://github.com/dsancalm) |
-| Crisis Core: Final Fantasy VII | — | 13.60 | v2.1.0 (debug) | ✅ Works without problems | [@dsancalm](https://github.com/dsancalm) |
-| — | PPSA02530 | — | v2.0.0 (debug) | ✅ 120 Hz with VRR | [@dsancalm](https://github.com/dsancalm) |
+| Pragmata | PPSA02530 | 13.60 | v1.0.0, v1.6.2, v2.0.0 (debug), v2.1.0 (debug), v2.2.0 (debug) | ✅ Works without problems, 120 Hz with VRR | [@dsancalm](https://github.com/dsancalm) |
+| Crisis Core: Final Fantasy VII | — | 13.60 | v2.1.0 (debug), v2.2.0 (debug) | ✅ Works without problems | [@dsancalm](https://github.com/dsancalm) |
 
 ## Building
 

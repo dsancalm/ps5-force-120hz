@@ -203,7 +203,7 @@ en la investigación de la v1.6, y aquí no está ese código para comprobarlos:
 - Sin probar en una PS5: que `ki_tdname` refleje el nombre que pone
   `pthread_set_name_np` (`OWN_SERVER_MARK`). Si no lo hace, cada recarga de
   120hz-force se tomaría por ps-patch-system.
-- Probado en una sola PS5 (v2.0.0, 23-12-2026, PPSA02530): el juego estuvo parado
+- Probado en una sola PS5 (v2.0.0, 23-12-2026, Pragmata, PPSA02530): el juego estuvo parado
   11 ms al arrancar y 1-5 ms por módulo, y el televisor pasó a 120 Hz. Es compatible
   con que `pltrela` y `rela` de `dynlib_dynsec_t` estén donde dice el SDK, pero el
   log no dice si se usó la tabla o la búsqueda antigua. Sin probar en otros
@@ -212,6 +212,8 @@ en la investigación de la v1.6, y aquí no está ese código para comprobarlos:
   Core: Final Fantasy VII, sin log): la escritura con `kernel_proc_copyin()` del SDK
   (firmware 8.40 a 13.60), que sustituye a código sin licencia, y el firmware que
   `patch.elf` pasa al shellcode de `SceShellCore`. Sin probar en otros firmwares.
+- Probado en una sola PS5 (debug del PR 24, 29-12-2026, firmware 13.60, Pragmata y
+  Crisis Core: Final Fantasy VII, sin log): el SDK dfcd88c.
 - Sin probar en una PS5: el firmware 14.00 a 14.42 (*issue* 22). El patrón de
   `getAppInfoFromDB` de la 14.40 viene del PR 55 de ps-patch-system, probado allí en
   la 14.42. No hay confirmación de que los patrones anteriores encajen en 14.00-14.23,
