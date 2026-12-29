@@ -44,8 +44,8 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
 - `extern/`: submódulos `prospero-elfldr` y `pugixml`. El primero es GPLv3 y se
   incluye como submódulo para no copiar su fuente, pero se enlaza en el ELF.
 - `tests/`: tests en el PC (detección, escaneo de memoria, tablas de importación,
-  búsqueda de la llamada a GetAppInfo, título PS4, idioma, helpers de `shared/`/`host/` y `sigqueue`, con ASan/UBSan
-  en `tests/run.sh`, y `release.sh`).
+  búsqueda de la llamada a GetAppInfo, título PS4, idioma, helpers de
+  `shared/`/`host/` y `sigqueue`, con ASan/UBSan en `tests/run.sh`, y `release.sh`).
 - `cmake/`, `build.sh`, `.github/workflows/build.yml`: compilación.
 - `release.sh` y `changes/`: versión, texto de la release y changelog a partir de
   notas bilingües (ver «Versiones y releases»). `changes/` solo existe si hay
