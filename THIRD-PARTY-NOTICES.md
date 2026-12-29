@@ -12,7 +12,7 @@ copied into this repository. The license of this project is in
 | [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk) | `6dfb63e80473` | GPL-3.0-or-later, with BSD-3-Clause and MIT files | ELF files (startup code and libc) |
 | sigqueue | not versioned | GPL-3.0-or-later | `shared/sigqueue.c`, `shared/sigqueue.h` |
 | [libc++, libc++abi, libunwind](https://github.com/llvm/llvm-project) | 18.1.8 (pacbrew v0.41.1) | Apache-2.0 WITH LLVM-exception | ELF files |
-| [pugixml](https://github.com/zeux/pugixml) | `8b863f56ade6` | MIT | `120hz-force.elf` (submodule) |
+| [pugixml](https://github.com/zeux/pugixml) | `84812a0084aa` | MIT | `120hz-force.elf` (submodule) |
 | [Abseil](https://github.com/abseil/abseil-cpp) | `892f5132899d` | Apache-2.0 | `host/shellcode_parse.hpp` (build tool, not in the ELF files) |
 | [OpenOrbis-PS4-Toolchain](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain), [Orbis-Suite](https://github.com/OSM-Made/Orbis-Suite) | `0a1aaf9dd4a9`, `67be2f38902d` | GPL-3.0 | the 7 state constants in `shared/sys_state.h` |
 
