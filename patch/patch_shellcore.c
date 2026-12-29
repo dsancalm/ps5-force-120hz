@@ -395,6 +395,7 @@ void patchShellcore(const pid_t pid)
     func_ret(stop_r = kill(pid, SIGSTOP));
     if (stop_r != 0)
     {
+        evlog("patch: could not stop SceShellCore (errno %d), NOT patched", errno);
         return;
     }
     dynlib_obj_t temp_obj = {};
