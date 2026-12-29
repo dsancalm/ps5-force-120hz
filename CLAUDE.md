@@ -149,13 +149,15 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   otro proceso va bajo ese mutex. Para cerrar un servidor se manda SIGTERM, y SIGKILL
   solo si sigue vivo tras la espera (`kill_last_marked_pid`, `stop_own_server`).
 - Para escribir en otro proceso se usa siempre `userland_copyin()`
-  (`shared/proc_rw.c`), nunca `kernel_proc_copyin()` del SDK directamente. Si
-  `mdbg_copyin()` falla (por encima de 8.20), la del SDK fijado (6dfb63e,
-  `crt/kernel_procio.c`) escribe de más al cruzar una página de 4 KiB, y
-  `userland_copyin()` la llama página a página. `kernel_proc_copyout()` tiene el mismo
-  fallo. El SDK los arregló después (1af8c2c y d7782fc, 16-12-2026), por lo que al
-  subirlo sobra el troceado. La relectura del final sigue siendo necesaria, porque
-  `mdbg_copyin()` puede devolver 0 sin haberlo escrito todo.
+  (`shared/proc_rw.c`), nunca `kernel_proc_copyin()` del SDK directamente.
+  `userland_copyin()` la llama página a página, porque la del SDK escribía de más al
+  cruzar una página de 4 KiB. El SDK fijado (dfcd88c) ya lo tiene arreglado (1af8c2c y
+  d7782fc), por lo que el troceado sobra y se puede quitar en un cambio aparte. La
+  relectura del final sigue siendo necesaria, porque `mdbg_copyin()` puede devolver 0
+  sin haberlo escrito todo.
+- El tope de firmware de `userland_copyin()` (14.42) es el más nuevo que admite el SDK
+  fijado (`crt/kernel.c`). Con uno que no esté en esa lista el payload no arranca. Los
+  dos se suben a la vez.
 
 ## Hook de los imports de VideoOut (v2.0.0)
 
@@ -210,6 +212,10 @@ en la investigación de la v1.6, y aquí no está ese código para comprobarlos:
   Core: Final Fantasy VII, sin log): la escritura con `kernel_proc_copyin()` del SDK
   (firmware 8.40 a 13.60), que sustituye a código sin licencia, y el firmware que
   `patch.elf` pasa al shellcode de `SceShellCore`. Sin probar en otros firmwares.
+- Sin probar en una PS5: el firmware 14.00 a 14.42 (*issue* 22). El patrón de
+  `getAppInfoFromDB` de la 14.40 viene del PR 55 de ps-patch-system, probado allí en
+  la 14.42. No hay confirmación de que los patrones anteriores encajen en 14.00-14.23,
+  ni de que el atributo siga en 0x214 (`shellcore_attribute.cpp`) en ninguna 14.xx.
 - ps5-vicefx engancha `sceVideoOutRegisterBuffers2` en su juego. Aquí solo se
   enganchan `sceVideoOutOpen` y `sceVideoOutRegisterBuffers`.
 - Hallazgos que se dejaron así en las revisiones de la v1.6.1:

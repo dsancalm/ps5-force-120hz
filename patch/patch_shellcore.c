@@ -13,6 +13,7 @@
 
 #include "../shared/file.h"
 #include "../shared/debug.h"
+#include "../shared/evlog.h"
 
 #include <sys/mman.h>
 #include "../shared/platform_kernel.h"
@@ -40,6 +41,9 @@ bool g_shellcore_needs_reboot = false;
 // v1.6.3: the console's language, read by main() before SceShellCore is stopped
 int g_console_lang = LANG_ID_UNKNOWN;
 static bool patch_failed = false;
+// offsets in SceShellCore of what the patterns found (0 if not found), for the debug log
+static uintptr_t found_getappinfo_call = 0;
+static uintptr_t found_onnewprocess = 0;
 
 struct pattern_entry
 {
@@ -126,6 +130,7 @@ static void patchOnNewProcess(patch_frame_context* frame, const dynlib_info* obj
 
     if (original_newproc)
     {
+        found_onnewprocess = original_newproc - mapbase;
         printf("codebase %lx\n", codebase);
         if (!codebase || frame->frame_size < sizeof(shellcode))
         {
@@ -280,6 +285,7 @@ static uintptr_t patchGetAppInfoSfo(const patch_frame_context* frame, const dynl
         {"48 8b 85 ? ? ? ? 48 8d 75 ? 4c 89 ef 4c 89 ? 48 8b 50 10 e8 ? ? ? ? 41 89 ?", 21, true},   // 9.00-10.60
         {"49 8b 55 10 48 8b bd ? ? ? ? 48 8d 75 ? 4c 89 e1 e8 ? ? ? ? 41 89 c6", 18, true},          // 11.00+
         {"49 8b 55 10 48 8b bd ? ? ? ? 48 8b 8d ? ? ? ? 48 8d 75 ? e8 ? ? ? ? 41 89 c6", 22, true},  // 12.00+
+        {"49 8b 57 10 48 8b bd ? ? ? ? 4c 8d 73 10 48 8d 75 ? 4c 89 f1 e8 ? ? ? ? 41 89 c7", 22, true},  // 14.40+ (from ps-patch-system PR 55)
         {"49 8b 76 10 48 8b bd ? ? ? ? 4c 89 e2 e8 ? ? ? ? 85 c0 0f 89 5d 03 00 00", 14, false}, // 1.00-2.70
     };
 
@@ -336,6 +342,7 @@ static uintptr_t patchGetAppInfoSfo(const patch_frame_context* frame, const dynl
         patch_failed = true;
         return 0;
     }
+    found_getappinfo_call = call_to_getappinfo - mapbase;
     if (getappinfo_already_hooked(pid, call_to_getappinfo, frame))
     {
         return 0;
@@ -432,4 +439,8 @@ void patchShellcore(const pid_t pid)
     }
     g_shellcore_patched = shellcore_okay && mprot_okay && !patch_failed;
     func_ret(kill(pid, SIGCONT));
+    // logged only once SceShellCore is running again
+    evlog("patch: firmware 0x%08x, SceShellCore %s (readable %d, writable %d, getAppInfoFromDB call +0x%lx, onNewProcess +0x%lx)",
+          kernel_get_fw_version(), g_shellcore_patched ? "patched" : "NOT patched", shellcore_okay, mprot_okay,
+          found_getappinfo_call, found_onnewprocess);
 }
