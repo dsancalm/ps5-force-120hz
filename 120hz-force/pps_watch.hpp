@@ -16,6 +16,10 @@ enum check_result
     CHECK_UNKNOWN = -1,
 };
 
+// Process name of our launcher, which stays running as the watcher, and its name in v1.6 to v1.6.2.
+#define OWN_LAUNCHER_NAME "120hz-force.elf"
+#define OLD_WATCH_NAME "ps5120hz.elf"
+
 // The "Patch VideoOut for 120hz" setting of ps-patch-system's web UI.
 enum pps_120hz
 {
@@ -46,10 +50,10 @@ enum own_server_action
  * Decides what to do with the "patch-server.elf" process found after
  * ps-patch-system started. Its own server kills ours on start (same process
  * name), so this only matters if that kill failed. The process is killed only
- * when it is surely ours (it has our OWN_SERVER_MARK thread). Without the mark,
- * or when the check failed, it may be ps-patch-system's server.
+ * when it is surely ours (it has our OWN_SERVER_MARK thread, or our launcher started
+ * it). Otherwise, or when the check failed, it may be ps-patch-system's server.
  **/
-own_server_action pps_own_server_action(pid_t server, check_result has_own_mark);
+own_server_action pps_own_server_action(pid_t server, check_result is_ours);
 
 /**
  * Returns true if tdname (a thread name of n bytes at most) is our server's mark:
@@ -57,3 +61,10 @@ own_server_action pps_own_server_action(pid_t server, check_result has_own_mark)
  * ps5120hz), since a server of those versions is ours too.
  **/
 bool pps_is_own_server_mark(const char* tdname, size_t n);
+
+/**
+ * Returns true if comm (a process name of n bytes at most) is our launcher's. It decides
+ * whose a "patch-server.elf" is when its thread names can't be read, as on firmware
+ * 14.10: ours was started by our launcher, which stays running as the watcher.
+ **/
+bool pps_is_own_launcher(const char* comm, size_t n);

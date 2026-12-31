@@ -103,13 +103,9 @@ static check_result port_in_use(const int port)
     return port_in_use_addr(port, INADDR_LOOPBACK);
 }
 
-/**
- * Returns CHECK_YES if one of pid's threads is named with our server's mark,
- * the current or the old one (pps_is_own_server_mark), and CHECK_UNKNOWN if
- * the listing could not be read or is not valid.
- **/
 static_assert(sizeof(OWN_SERVER_MARK) <= TDNAMLEN + 1, "OWN_SERVER_MARK must fit in ki_tdname");
 static_assert(sizeof(OLD_OWN_SERVER_MARK) <= TDNAMLEN + 1, "OLD_OWN_SERVER_MARK must fit in ki_tdname");
+static_assert(__builtin_strcmp(ELF_NAME, OWN_LAUNCHER_NAME) == 0, "OWN_LAUNCHER_NAME must be the name that set_thread_name() sets");
 
 static bool own_mark_thread_cb(const struct kinfo_proc* ki, void* arg)
 {
@@ -122,14 +118,40 @@ static bool own_mark_thread_cb(const struct kinfo_proc* ki, void* arg)
     return true;
 }
 
-static check_result has_own_mark_thread(const pid_t pid)
+struct comm_ctx
+{
+    pid_t pid;
+    char comm[COMMLEN + 1];
+};
+
+static bool comm_cb(const struct kinfo_proc* ki, void* arg)
+{
+    comm_ctx* c = (comm_ctx*)arg;
+    if (ki->ki_pid != c->pid)
+    {
+        return true;
+    }
+    memcpy(c->comm, ki->ki_comm, sizeof(c->comm));
+    return false;
+}
+
+/**
+ * Returns CHECK_YES if one of the server's threads is named with our mark, the current
+ * or the old one (pps_is_own_server_mark). If the threads can't be read, its parent
+ * process decides (pps_is_own_launcher). CHECK_UNKNOWN means that neither could tell.
+ **/
+static check_result is_own_server(const struct kinfo_proc* server)
 {
     bool matched = false;
-    if (proc_foreach_thread(pid, own_mark_thread_cb, &matched) != 0)
+    if (proc_foreach_thread(server->ki_pid, own_mark_thread_cb, &matched) == 0)
     {
-        return CHECK_UNKNOWN;
+        return matched ? CHECK_YES : CHECK_NO;
     }
-    return matched ? CHECK_YES : CHECK_NO;
+    const int err = errno;
+    comm_ctx parent = {.pid = server->ki_ppid, .comm = ""};
+    proc_foreach(comm_cb, &parent);
+    evlog("could not read the threads of patch-server.elf pid %d (errno %d, process state %d), its parent is pid %d '%s'", server->ki_pid, err, server->ki_stat, parent.pid, parent.comm);
+    return pps_is_own_launcher(parent.comm, sizeof(parent.comm)) ? CHECK_YES : CHECK_UNKNOWN;
 }
 
 // ps-patch-system's settings file, see pps_watch.hpp
@@ -161,7 +183,7 @@ static bool detect_proc_cb(const struct kinfo_proc* ki, void* arg)
     }
     if (strncmp(ki->ki_comm, "patch-server.elf", sizeof(ki->ki_comm)) == 0)
     {
-        switch (has_own_mark_thread(ki->ki_pid))
+        switch (is_own_server(ki))
         {
             case CHECK_YES:
                 c->has_own_server = true;
@@ -170,7 +192,6 @@ static bool detect_proc_cb(const struct kinfo_proc* ki, void* arg)
                 c->has_foreign_server = true;
                 break;
             case CHECK_UNKNOWN:
-                evlog("detect: could not read the threads of patch-server.elf pid %d (errno %d, process state %d)", ki->ki_pid, errno, ki->ki_stat);
                 if (!proc_gone(ki->ki_pid))
                 {
                     c->has_unknown_server = true;
@@ -256,8 +277,7 @@ static const char* detect_ps_patch_system(void)
 // time given to ps-patch-system's server, which kills ours as it starts
 #define OWN_SERVER_GRACE_S 3
 
-// v1.6.3: the watcher of v1.6 to v1.6.2, then called ps5120hz
-#define OLD_WATCH_NAME "ps5120hz.elf"
+// v1.6.3: pid file of OLD_WATCH_NAME (pps_watch.hpp), the watcher of v1.6 to v1.6.2
 #define OLD_WATCH_PID_FILE BACKUP_DATA_PATCH_PATH "/ps5120hz-watch.pid"
 
 /**
@@ -374,7 +394,7 @@ static bool kill_own_cb(const struct kinfo_proc* ki, void* arg)
         return true;
     }
     const pid_t server = ki->ki_pid;
-    const check_result mark = has_own_mark_thread(server);
+    const check_result mark = is_own_server(ki);
     if (pps_own_server_action(server, mark) == OWN_SERVER_KILL)
     {
         // It is ours. After ps-patch-system started this frees the port, and its server retries the bind every second.
@@ -400,10 +420,10 @@ static bool kill_own_cb(const struct kinfo_proc* ki, void* arg)
 
 /**
  * Stops with stop_own_server() every "patch-server.elf" in the process list that
- * is surely ours (it has the OWN_SERVER_MARK or OLD_OWN_SERVER_MARK thread). One
- * without the mark, or that can't be checked, may be ps-patch-system's and is
- * left alone. Returns true only if the list was read cleanly, every live
- * "patch-server.elf" in it was ours and each one got its signal (or exited).
+ * is surely ours (is_own_server()). One that is not, or that can't be checked,
+ * may be ps-patch-system's and is left alone. Returns true only if the list was read
+ * cleanly, every live "patch-server.elf" in it was ours and each one got its signal
+ * (or exited).
  **/
 static bool kill_own_servers(const bool wait)
 {

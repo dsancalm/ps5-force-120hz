@@ -108,6 +108,19 @@ static void test_own_server_mark(void)
            "only the exact mark counts, not a prefix or a longer name");
 }
 
+static void test_own_launcher(void)
+{
+    // ki_comm is COMMLEN + 1 = 20 bytes, NUL-terminated
+    const size_t n = 20;
+    EXPECT(pps_is_own_launcher("120hz-force.elf", n),
+           "a server started by our launcher is ours even if its threads can't be read (firmware 14.10), so a second load asks for a reboot");
+    EXPECT(pps_is_own_launcher("ps5120hz.elf", n), "and so is one started by the launcher of v1.6 to v1.6.2");
+    EXPECT(!pps_is_own_launcher("", n), "a server whose parent is gone may be anyone's");
+    EXPECT(!pps_is_own_launcher("ps-patch-system.elf", n) && !pps_is_own_launcher("payload.elf", n) && !pps_is_own_launcher("elfldr.elf", n),
+           "another program's server is never taken for ours, because the watcher would kill it");
+    EXPECT(!pps_is_own_launcher("120hz-force", n) && !pps_is_own_launcher("120hz-force.elf2", n), "only the exact name counts");
+}
+
 static void test_own_server_action(void)
 {
     EXPECT(pps_own_server_action(1234, CHECK_YES) == OWN_SERVER_KILL,
@@ -131,6 +144,7 @@ int main(void)
     test_read_setting();
     test_notice();
     test_own_server_mark();
+    test_own_launcher();
     test_own_server_action();
     char cmd[300];
     snprintf(cmd, sizeof(cmd), "rm -rf '%s'", dir);
