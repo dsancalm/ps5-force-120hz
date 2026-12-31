@@ -292,20 +292,13 @@ static uintptr_t patchGetAppInfoSfo(const patch_frame_context* frame, const dynl
     const struct sfo_pattern_entry* patterns = ps5_patterns;
     const size_t pattern_count = _countof(ps5_patterns);
 
-    for (size_t idx = 0; idx < pattern_count; idx++)
+    // The cached call site of every pattern is tried before any scan, so that the patterns
+    // of other firmwares are not scanned again on every load (from ps-patch-system PR 45).
+    // Because of this, a pattern added for a firmware where another one already matched
+    // needs a new UPDATE_VER (shared/backup_path.h), or the old cached call site wins.
+    for (size_t idx = 0; idx < pattern_count && !call_to_getappinfo; idx++)
     {
-        const char* patten = patterns[idx].pattern;
-        const size_t patten_offset = patterns[idx].offset;
-
-        if (idx > 0)
-        {
-            // this function changed in some newer firmware
-            debugf("couldn't find first call_to_getappinfo, trying (\"%s\" + %ld)!\n", patten, patten_offset);
-            memset(patch_buf, 0, sizeof(patch_buf));
-            memset(&sfo_backup, 0, sizeof(sfo_backup));
-        }
-
-        gen_backup_path(FUNC_N(0), patten, patten_offset, patch_buf, _countof_1(patch_buf));
+        gen_backup_path(FUNC_N(0), patterns[idx].pattern, patterns[idx].offset, patch_buf, _countof_1(patch_buf));
 
         // v1.6.8: the cached call site is checked before it is restored, because the
         // restore would undo an earlier load's hook and hide it.
@@ -321,17 +314,24 @@ static uintptr_t patchGetAppInfoSfo(const patch_frame_context* frame, const dynl
         if (restore_cached_backup(pid, mapbase, mapsize, patch_buf, &sfo_backup, sizeof(sfo_backup), sizeof(sfo_backup.bytes), &call_to_getappinfo, is_ptr) == 1)
         {
             debugf("call_to_getappinfo cached %lx\n", call_to_getappinfo);
+            is_new_fw_ps5 = patterns[idx].four_args;
         }
-        else
+    }
+
+    for (size_t idx = 0; idx < pattern_count && !call_to_getappinfo; idx++)
+    {
+        const char* patten = patterns[idx].pattern;
+        const size_t patten_offset = patterns[idx].offset;
+
+        if (idx > 0)
         {
-            call_to_getappinfo = pid_chunk_scan(pid, mapbase, mapsize, patten, patten_offset);
+            // this function changed in some newer firmware
+            debugf("couldn't find first call_to_getappinfo, trying (\"%s\" + %ld)!\n", patten, patten_offset);
         }
 
-        if (call_to_getappinfo)
-        {
-            is_new_fw_ps5 = patterns[idx].four_args;
-            break;
-        }
+        gen_backup_path(FUNC_N(0), patten, patten_offset, patch_buf, _countof_1(patch_buf));
+        call_to_getappinfo = pid_chunk_scan(pid, mapbase, mapsize, patten, patten_offset);
+        is_new_fw_ps5 = patterns[idx].four_args;
     }
 
     printf("call_to_getappinfo: %lx is_new_fw_ps5 %d\n", call_to_getappinfo, is_new_fw_ps5);

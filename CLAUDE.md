@@ -44,8 +44,8 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
 - `extern/`: submódulos `prospero-elfldr` y `pugixml`. El primero es GPLv3 y se
   incluye como submódulo para no copiar su fuente, pero se enlaza en el ELF.
 - `tests/`: tests en el PC (detección, escaneo de memoria, tablas de importación,
-  título PS4, idioma, helpers de `shared/`/`host/` y `sigqueue`, con ASan/UBSan
-  en `tests/run.sh`, y `release.sh`).
+  búsqueda de la llamada a GetAppInfo, título PS4, idioma, helpers de
+  `shared/`/`host/` y `sigqueue`, con ASan/UBSan en `tests/run.sh`, y `release.sh`).
 - `cmake/`, `build.sh`, `.github/workflows/build.yml`: compilación.
 - `release.sh` y `changes/`: versión, texto de la release y changelog a partir de
   notas bilingües (ver «Versiones y releases»). `changes/` solo existe si hay
@@ -221,6 +221,10 @@ en la investigación de la v1.6, y aquí no está ese código para comprobarlos:
 - En la 14.10, cargar el ELF dos veces sin reiniciar dio «No se pudo comprobar de quién
   es el proceso patch-server.elf» en vez del aviso de que ya se había cargado, según el
   mismo reporte. La debug guarda el errno en el log.
+- Sin probar en una PS5: que `patch.elf` consulte la caché de todos los patrones de
+  GetAppInfo antes de escanear. Si se añade un patrón para un firmware en el que ya
+  encajaba otro, se debe subir `UPDATE_VER` (`shared/backup_path.h`), porque si no se
+  sigue usando la dirección guardada.
 - ps5-vicefx engancha `sceVideoOutRegisterBuffers2` en su juego. Aquí solo se
   enganchan `sceVideoOutOpen` y `sceVideoOutRegisterBuffers`.
 - Hallazgos que se dejaron así en las revisiones de la v1.6.1:
