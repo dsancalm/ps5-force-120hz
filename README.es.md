@@ -99,8 +99,8 @@ en el proyecto original:
    la tabla de importaciones de cada uno de sus módulos. Antes recorría toda la
    memoria del juego con él parado, lo que en un juego grande era muy lento. Solo
    se escribe donde la tabla y el contenido actual coinciden. Si una tabla no se
-   puede leer, o lo que señala no se puede enganchar, se utiliza una vez la
-   búsqueda anterior.
+   puede leer, o lo que señala no se puede enganchar, se recorre la memoria de ese
+   módulo, con menos lecturas y más grandes que antes.
 
    La versión debug anota en su log cuánto tiempo estuvo parado cada juego
    (`stopped for … ms`). En una PS5 con la v2.0.0, Pragmata (PPSA02530) salió a

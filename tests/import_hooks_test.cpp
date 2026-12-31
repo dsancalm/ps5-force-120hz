@@ -32,6 +32,7 @@ static std::map<uintptr_t, uintptr_t> g_mem;  // the slots of the game
 static int g_table;                           // what import_slots_find() answers
 static uintptr_t g_scan_result;               // where the search finds sceVideoOutOpen
 static int g_scans, g_table_reads;
+static int g_scan_after;  // searches that find nothing, because the game is not linked yet
 static bool g_write_fails;
 static int g_links_after;  // reads until the system links kSlotA and kSlotB, 0 for never
 
@@ -54,7 +55,7 @@ extern "C" int import_slots_scan(const int, const uintptr_t, const size_t, const
     g_scans++;
     for (size_t i = 0; i < kHookedImports; i++)
     {
-        if (g_scan_result && targets[i] == kOpen)
+        if (g_scans > g_scan_after && g_scan_result && g_mem[g_scan_result] == kOpen && targets[i] == kOpen)
         {
             out[0] = {g_scan_result, i};
             return 1;
@@ -95,7 +96,7 @@ static void reset(const int table, const uintptr_t a, const uintptr_t b)
     g_scan_result = 0;
     g_scans = g_table_reads = 0;
     g_write_fails = false;
-    g_links_after = 0;
+    g_links_after = g_scan_after = 0;
 }
 
 int main(void)
@@ -145,8 +146,33 @@ int main(void)
     g_scan_result = 0x800005000;
     g_mem[g_scan_result] = kOpen;
     EXPECT(hook_module(1, kMod, kHooks, s) == 1 && g_mem[0x800005000] == kHookOpen, "without a usable table the old search still finds the slot");
-    hook_module(1, kMod, kHooks, s);
-    EXPECT(g_scans == 1, "once");
+    for (int i = 0; i < 5; i++)
+    {
+        EXPECT(hook_module(1, kMod, kHooks, s) == 1, "and keeps it hooked, counted once");
+    }
+    EXPECT(g_scans == 2, "searching once more on the next load, for a slot linked later, and never again");
+
+    // The search is fast, so it can end before the system links the game. Then the game
+    // would never get 120Hz if it counted as done.
+    for (const int late : {1, 2})
+    {
+        s = {};
+        reset(-1, 0, 0);
+        g_scan_result = 0x800005000;
+        g_mem[g_scan_result] = kOpen;
+        g_scan_after = late;
+        const size_t first = hook_module(1, kMod, kHooks, s);
+        EXPECT(first == (late == 1 ? 1u : 0u), "a game linked just after the search is hooked without another module load");
+        EXPECT(hook_module(1, kMod, kHooks, s) == 1 && g_mem[0x800005000] == kHookOpen, "and one linked later, on the next load");
+    }
+
+    s = {};
+    reset(-1, 0, 0);
+    for (int i = 0; i < 5; i++)
+    {
+        hook_module(1, kMod, kHooks, s);
+    }
+    EXPECT(g_scans == 3, "a module without a usable table or slots is not searched on every load");
 
     s = {};
     reset(2, kForeign, kForeign);

@@ -39,12 +39,12 @@ static size_t write_slots(const pid_t pid, const import_hook (&hooks)[kHookedImp
 
 /**
  * Fallback, and the only method before v2.0.0. Searches the module's whole memory for
- * the functions' addresses, with the game stopped.
+ * the functions' addresses, with the game stopped. Slots that already hold a hook are
+ * not found again.
  **/
 static void scan_slots(const pid_t pid, const module_view& mod, const import_hook (&hooks)[kHookedImports], hfr_module& state)
 {
     notify("no usable import table in %s, searching its memory...", mod.path);
-    state.scanned = true;
     const uintptr_t targets[kHookedImports] = {hooks[0].target, hooks[1].target};
     import_slot found[kMaxSlots] = {};
     const int n = import_slots_scan(pid, mod.mapbase, mod.mapsize, targets, kHookedImports, found, kMaxSlots);
@@ -65,13 +65,21 @@ size_t hook_module(const pid_t pid, const module_view& mod, const import_hook (&
         const char* const nids[kHookedImports] = {hooks[0].nid, hooks[1].nid};
         import_slot found[kMaxSlots] = {};
         const int n = import_slots_find(mod.dynsec, mod.mapbase, mod.mapsize, nids, kHookedImports, found, kMaxSlots);
-        if (n < 0)
+        state.table_ok = n >= 0;
+        state.search_again = n != 0;
+        if (state.table_ok)
         {
-            scan_slots(pid, mod, hooks, state);
+            state.slots.assign(found, found + n);
         }
         else
         {
-            state.slots.assign(found, found + n);
+            scan_slots(pid, mod, hooks, state);
+            if (state.slots.empty())
+            {
+                // it may not be linked yet, and there may not be another module load (see below)
+                usleep(100 * 1000);
+                scan_slots(pid, mod, hooks, state);
+            }
         }
     }
     size_t hooked = write_slots(pid, hooks, state);
@@ -82,9 +90,12 @@ size_t hook_module(const pid_t pid, const module_view& mod, const import_hook (&
         usleep(2000);
         hooked = write_slots(pid, hooks, state);
     }
-    // The slots may not be linked yet. If they still aren't on the next load, the old search is used once.
-    if (!hooked && !first_time && !state.slots.empty() && !state.scanned)
+    // The slots may not be linked yet. If they still aren't on the next load, the memory is
+    // searched once. Without a usable table it is always searched again then, because only
+    // the slots that were linked during the first search could be found.
+    if (!first_time && state.search_again && (!hooked || !state.table_ok))
     {
+        state.search_again = false;
         scan_slots(pid, mod, hooks, state);
         hooked = write_slots(pid, hooks, state);
     }

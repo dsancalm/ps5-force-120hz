@@ -95,7 +95,8 @@ relaunches and is not a log.
    table of each of its modules. It used to search the game's whole memory while the
    game was stopped, which was very slow in a big game. It only writes where the
    table and the current content agree. If a table can't be read, or what it points
-   to can't be hooked, the old search is used once.
+   to can't be hooked, it searches that module's memory, in fewer and bigger reads than
+   before.
 
    The debug build logs how long each game was stopped (`stopped for … ms`). On a PS5
    with v2.0.0, Pragmata (PPSA02530) went to 120 Hz and was stopped for 11 ms at launch
