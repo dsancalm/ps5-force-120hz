@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "evlog.h"
 #include "macro.h"
 #include "proc_rw.h"
 
@@ -55,7 +56,7 @@ static void* read_table(const unsigned long kaddr, const unsigned long size, con
 }
 
 /**
- * Adds the slots of one relocation table to out[count...]. Returns the new count, or -1.
+ * Adds the slots of one relocation table to out[count...]. Returns the new count, or -__LINE__.
  * The table is read in pieces, because that of a big game has tens of MB.
  **/
 static int scan_rela(const unsigned long kaddr, const unsigned long size, const size_t* sym_nid, const size_t nsyms, const uintptr_t mapbase, const size_t mapsize, struct import_slot* out, const size_t max, int count)
@@ -63,7 +64,7 @@ static int scan_rela(const unsigned long kaddr, const unsigned long size, const 
     static const unsigned long piece = 8192 * sizeof(Elf64_Rela);
     if (size && !table_ok(kaddr, size, sizeof(Elf64_Rela)))
     {
-        return -1;
+        return -__LINE__;
     }
     for (unsigned long off = 0; off < size; off += piece)
     {
@@ -71,7 +72,7 @@ static int scan_rela(const unsigned long kaddr, const unsigned long size, const 
         Elf64_Rela* const rela = read_table(kaddr + off, len, sizeof(Elf64_Rela));
         if (!rela)
         {
-            return -1;
+            return -__LINE__;
         }
         for (size_t i = 0; i < len / sizeof(*rela) && count >= 0; i++)
         {
@@ -79,14 +80,14 @@ static int scan_rela(const unsigned long kaddr, const unsigned long size, const 
             const uint32_t type = ELF64_R_TYPE(rela[i].r_info);
             if (sym >= nsyms)
             {
-                count = -1;
+                count = -__LINE__;
             }
             // JUMP_SLOT (called through the PLT), GLOB_DAT and 64 (its address is taken)
             else if (sym_nid[sym] && (type == 7 || type == 6 || type == 1) && rela[i].r_addend == 0)
             {
                 if (mapsize < sizeof(uintptr_t) || rela[i].r_offset > mapsize - sizeof(uintptr_t))
                 {
-                    count = -1;
+                    count = -__LINE__;
                 }
                 else if ((size_t)count < max)
                 {
@@ -99,7 +100,7 @@ static int scan_rela(const unsigned long kaddr, const unsigned long size, const 
         free(rela);
         if (count < 0)
         {
-            return -1;
+            return count;
         }
     }
     return count;
@@ -110,9 +111,9 @@ int import_slots_find(const unsigned long dynsec, const uintptr_t mapbase, const
     struct dynsec_head d = {};
     if (!table_ok(dynsec, sizeof(d), 1) || kernel_copyout(dynsec, &d, sizeof(d)) != 0)
     {
-        return -1;
+        return -__LINE__;
     }
-    int count = -1;
+    int count = -__LINE__;
     Elf64_Sym* const symtab = read_table(d.symtab, d.symtabsize, sizeof(Elf64_Sym));
     char* const strtab = read_table(d.strtab, d.strtabsize, 1);
     const size_t nsyms = d.symtabsize / sizeof(Elf64_Sym);
@@ -143,14 +144,71 @@ int import_slots_find(const unsigned long dynsec, const uintptr_t mapbase, const
             }
             if (count == 0)
             {
-                count = -1;  // imported but without a slot, so this table is not understood either
+                count = -__LINE__;  // imported but without a slot, so this table is not understood either
             }
         }
     }
     free(sym_nid);
     free(strtab);
     free(symtab);
+    if (count < 0)
+    {
+        evlog("import table 0x%lx not usable (error %d): symtab %lu, strtab %lu, pltrela %lu, rela %lu bytes", dynsec, count, d.symtabsize, d.strtabsize, d.pltrelasize, d.relasize);
+    }
     return count;
+}
+
+/**
+ * Reads size bytes (a multiple of 8). mdbg_copyout() can return 0 after reading only a
+ * part, so a value that no slot can hold is left at the end to check that it got there.
+ * What was not read stays at 0 or at that value, never at the bytes of an earlier read.
+ **/
+static bool read_words(const int pid, const uintptr_t addr, uint64_t* buf, const size_t size)
+{
+    static const uint64_t unread = 0xa5a5a5a5a5a5a5a5ul;
+    uint64_t* const last = buf + size / sizeof(*buf) - 1;
+    memset(buf, 0, size);
+    *last = unread;
+    return userland_copyout(pid, addr, buf, size) == 0 && *last != unread;
+}
+
+int import_slots_scan(const int pid, const uintptr_t mapbase, const size_t mapsize, const uintptr_t* targets, const size_t ntargets, struct import_slot* out, const size_t max)
+{
+    // Each read has a high fixed cost (mdbg_copyout() swaps our credentials in the kernel), so pieces are big.
+    static const size_t piece = 1024 * 1024, page = 16 * 1024;
+    uint64_t* const buf = malloc(piece);
+    if (!buf)
+    {
+        return -__LINE__;
+    }
+    size_t count = 0;
+    const size_t end = mapsize & ~(sizeof(*buf) - 1);  // slots are aligned to 8 bytes
+    for (size_t off = 0; off < end; off += piece)
+    {
+        const size_t len = end - off < piece ? end - off : piece;
+        if (!read_words(pid, mapbase + off, buf, len))
+        {
+            // some page can't be read, so they are read one by one and that one is skipped
+            for (size_t i = 0; i < len; i += page)
+            {
+                read_words(pid, mapbase + off + i, buf + i / sizeof(*buf), len - i < page ? len - i : page);
+            }
+        }
+        for (size_t i = 0; i < len / sizeof(*buf); i++)
+        {
+            for (size_t t = 0; t < ntargets; t++)
+            {
+                if (buf[i] == targets[t] && count < max)
+                {
+                    out[count].addr = mapbase + off + i * sizeof(*buf);
+                    out[count].which = t;
+                    count++;
+                }
+            }
+        }
+    }
+    free(buf);
+    return (int)count;
 }
 
 bool import_slot_ready(const int pid, const uintptr_t slot, const uintptr_t value, const uintptr_t target)

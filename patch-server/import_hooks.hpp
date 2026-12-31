@@ -32,7 +32,7 @@ struct module_view
 struct hfr_module
 {
     uintptr_t mapbase;
-    bool scanned;  // its whole memory was already searched (slow, used only as a fallback)
+    bool scanned;  // its whole memory was already searched (used only as a fallback)
     std::vector<import_slot> slots;
 };
 

@@ -1,5 +1,5 @@
 // PC tests for patch-server/import_hooks.cpp (v2.0.0): what is done with a game's
-// sceVideoOut slots on each module load. The slow search of the whole memory, with the
+// sceVideoOut slots on each module load. The search of the whole memory, with the
 // game stopped, must only be used as an exception and never be repeated. A slot that
 // was not ready, or was overwritten, must get its hook on a later load.
 
@@ -30,7 +30,7 @@ static const module_view kMod = {"eboot.bin", 0, 0x800000000, 0x100000};
 
 static std::map<uintptr_t, uintptr_t> g_mem;  // the slots of the game
 static int g_table;                           // what import_slots_find() answers
-static uintptr_t g_scan_result;               // where the slow search finds sceVideoOutOpen
+static uintptr_t g_scan_result;               // where the search finds sceVideoOutOpen
 static int g_scans, g_table_reads;
 static bool g_write_fails;
 static int g_links_after;  // reads until the system links kSlotA and kSlotB, 0 for never
@@ -49,10 +49,18 @@ extern "C" bool import_slot_ready(const int, const uintptr_t, const uintptr_t va
 {
     return value == target;
 }
-extern "C" uintptr_t pid_chunk_scan_data(const int, const uintptr_t, const uintptr_t, const void* data, const size_t, const size_t)
+extern "C" int import_slots_scan(const int, const uintptr_t, const size_t, const uintptr_t* targets, const size_t, struct import_slot* out, const size_t)
 {
     g_scans++;
-    return memcmp(data, &kOpen, sizeof(kOpen)) == 0 ? g_scan_result : 0;
+    for (size_t i = 0; i < kHookedImports; i++)
+    {
+        if (g_scan_result && targets[i] == kOpen)
+        {
+            out[0] = {g_scan_result, i};
+            return 1;
+        }
+    }
+    return 0;
 }
 extern "C" int userland_copyout_(pid_t, intptr_t addr, void* buf, size_t len, const char*)
 {
@@ -74,6 +82,9 @@ extern "C" int userland_copyin_(pid_t, const void* buf, intptr_t addr, size_t le
     return 0;
 }
 extern "C" void notify_(const bool, const char*, const char*, ...)
+{
+}
+extern "C" void evlog(const char*, ...)
 {
 }
 
@@ -126,7 +137,7 @@ int main(void)
     {
         hook_module(1, kMod, kHooks, s);
     }
-    EXPECT(g_scans == 2, "slots that are never ready cost one search (both functions), not one per load");
+    EXPECT(g_scans == 1, "slots that are never ready cost one search, not one per load");
     EXPECT(g_mem[kSlotA] == kForeign && g_mem[kSlotB] == kForeign, "and someone else's hook stays");
 
     s = {};
@@ -135,7 +146,7 @@ int main(void)
     g_mem[g_scan_result] = kOpen;
     EXPECT(hook_module(1, kMod, kHooks, s) == 1 && g_mem[0x800005000] == kHookOpen, "without a usable table the old search still finds the slot");
     hook_module(1, kMod, kHooks, s);
-    EXPECT(g_scans == 2, "once");
+    EXPECT(g_scans == 1, "once");
 
     s = {};
     reset(2, kForeign, kForeign);
@@ -146,7 +157,7 @@ int main(void)
     hook_module(1, moved, kHooks, s);
     hook_module(1, moved, kHooks, s);
     EXPECT(g_table_reads == 2, "another module under the same handle is looked at from scratch");
-    EXPECT(g_scans == 4, "and can be searched, even if the previous one already was");
+    EXPECT(g_scans == 2, "and can be searched, even if the previous one already was");
 
     if (failures)
     {

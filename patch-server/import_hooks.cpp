@@ -3,10 +3,11 @@
 #include <stdio.h>
 #include <unistd.h>
 
-#include "../shared/macro.h"
-#include "../shared/memory.h"
+#include "../shared/evlog.h"
 #include "../shared/notify.h"
 #include "../shared/proc_rw.h"
+
+constexpr size_t kMaxSlots = 16;  // per module and search
 
 /**
  * Points every slot that is ready at its hook. Returns how many slots hold their hook.
@@ -38,20 +39,20 @@ static size_t write_slots(const pid_t pid, const import_hook (&hooks)[kHookedImp
 
 /**
  * Fallback, and the only method before v2.0.0. Searches the module's whole memory for
- * the functions' addresses, which is very slow in a big game.
+ * the functions' addresses, with the game stopped.
  **/
 static void scan_slots(const pid_t pid, const module_view& mod, const import_hook (&hooks)[kHookedImports], hfr_module& state)
 {
-    notify("no usable import table in %s, searching its memory, this will take some time...", mod.path);
+    notify("no usable import table in %s, searching its memory...", mod.path);
     state.scanned = true;
-    for (size_t i = 0; i < kHookedImports; i++)
+    const uintptr_t targets[kHookedImports] = {hooks[0].target, hooks[1].target};
+    import_slot found[kMaxSlots] = {};
+    const int n = import_slots_scan(pid, mod.mapbase, mod.mapsize, targets, kHookedImports, found, kMaxSlots);
+    if (n > 0)
     {
-        const uintptr_t addr = pid_chunk_scan_data(pid, mod.mapbase, mod.mapsize, &hooks[i].target, sizeof(hooks[i].target), 0);
-        if (addr)
-        {
-            state.slots.push_back({addr, i});
-        }
+        state.slots.insert(state.slots.end(), found, found + n);
     }
+    evlog("pid %d: searched the memory of %s (%zu KB), %d slot(s) found", pid, mod.path, mod.mapsize / 1024, n);
 }
 
 size_t hook_module(const pid_t pid, const module_view& mod, const import_hook (&hooks)[kHookedImports], hfr_module& state)
@@ -62,8 +63,8 @@ size_t hook_module(const pid_t pid, const module_view& mod, const import_hook (&
         state = {};
         state.mapbase = mod.mapbase;
         const char* const nids[kHookedImports] = {hooks[0].nid, hooks[1].nid};
-        import_slot found[16] = {};
-        const int n = import_slots_find(mod.dynsec, mod.mapbase, mod.mapsize, nids, kHookedImports, found, _countof(found));
+        import_slot found[kMaxSlots] = {};
+        const int n = import_slots_find(mod.dynsec, mod.mapbase, mod.mapsize, nids, kHookedImports, found, kMaxSlots);
         if (n < 0)
         {
             scan_slots(pid, mod, hooks, state);
