@@ -170,10 +170,12 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   guarda el kernel (`dynlib_dynsec_t`), y casi ningún módulo importa `sceVideoOut`.
 - `import_slots_find()` devuelve un valor negativo (`-__LINE__`, no 0) ante cualquier
   tabla rara, porque 0 significa «no lo importa» y deja el módulo sin hook y sin buscar.
-  En ese caso se busca en la memoria del módulo (`scan_slots`), al cargarlo y otra vez en
-  la carga siguiente. Como la búsqueda es rápida, puede acabar antes de que el sistema
-  enlace el juego: si no encuentra nada, se repite también a los 100 ms. También se usa
-  si en la carga siguiente los huecos siguen sin poder engancharse.
+  En ese caso se busca en la memoria del módulo (`scan_slots`), al cargarlo y, si no se
+  encontraron las dos funciones, otra vez en la carga siguiente. Como la búsqueda es
+  rápida, puede acabar antes de que el sistema enlace el juego: el primer módulo en el que
+  no encuentra nada espera 100 ms y se repite. Es una sola espera por juego (`link_waited`),
+  porque casi ningún módulo importa `sceVideoOut`. También se usa si en la carga
+  siguiente los huecos siguen sin poder engancharse.
 - `import_slots_scan()` lee el módulo una sola vez, en trozos de 1 MiB. Con los 8 KiB
   de antes y una pasada por función, dos juegos estuvieron parados 4 y 16 s en una PS5
   con 14.10. No se sabe por qué la tabla de esos módulos no valía: el log de la debug

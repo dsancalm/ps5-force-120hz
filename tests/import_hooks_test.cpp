@@ -1,6 +1,6 @@
 // PC tests for patch-server/import_hooks.cpp (v2.0.0): what is done with a game's
 // sceVideoOut slots on each module load. The search of the whole memory, with the
-// game stopped, must only be used as an exception and never be repeated. A slot that
+// game stopped, must only be used as an exception and a limited number of times. A slot that
 // was not ready, or was overwritten, must get its hook on a later load.
 
 #include "../patch-server/import_hooks.hpp"
@@ -33,7 +33,9 @@ static int g_table;                           // what import_slots_find() answer
 static uintptr_t g_scan_result;               // where the search finds sceVideoOutOpen
 static int g_scans, g_table_reads;
 static int g_scan_after;  // searches that find nothing, because the game is not linked yet
-static bool g_write_fails;
+static bool g_write_fails, g_waited;
+static long g_slept_us;  // with the game stopped
+static bool g_scan_both;  // the search finds the slot of the other function too
 static int g_links_after;  // reads until the system links kSlotA and kSlotB, 0 for never
 
 extern "C" int import_slots_find(const unsigned long, const uintptr_t, const size_t, const char* const*, const size_t, struct import_slot* out, const size_t)
@@ -58,7 +60,8 @@ extern "C" int import_slots_scan(const int, const uintptr_t, const size_t, const
         if (g_scans > g_scan_after && g_scan_result && g_mem[g_scan_result] == kOpen && targets[i] == kOpen)
         {
             out[0] = {g_scan_result, i};
-            return 1;
+            out[1] = {kSlotB, 1 - i};
+            return g_scan_both ? 2 : 1;
         }
     }
     return 0;
@@ -82,8 +85,10 @@ extern "C" int userland_copyin_(pid_t, const void* buf, intptr_t addr, size_t le
     memcpy(&g_mem[(uintptr_t)addr], buf, len);
     return 0;
 }
-extern "C" void notify_(const bool, const char*, const char*, ...)
+extern "C" int usleep(useconds_t us)
 {
+    g_slept_us += us;
+    return 0;
 }
 extern "C" void evlog(const char*, ...)
 {
@@ -95,7 +100,8 @@ static void reset(const int table, const uintptr_t a, const uintptr_t b)
     g_table = table;
     g_scan_result = 0;
     g_scans = g_table_reads = 0;
-    g_write_fails = false;
+    g_write_fails = g_waited = g_scan_both = false;
+    g_slept_us = 0;
     g_links_after = g_scan_after = 0;
 }
 
@@ -103,40 +109,40 @@ int main(void)
 {
     hfr_module s = {};
     reset(2, kOpen, kRegBuf);
-    EXPECT(hook_module(1, kMod, kHooks, s) == 2 && g_mem[kSlotA] == kHookOpen && g_mem[kSlotB] == kHookRegBuf, "each slot gets its own hook");
-    EXPECT(hook_module(1, kMod, kHooks, s) == 2 && g_scans == 0 && g_table_reads == 1, "a hooked game costs neither a search nor a table read on later loads");
+    EXPECT(hook_module(1, kMod, kHooks, s, g_waited) == 2 && g_mem[kSlotA] == kHookOpen && g_mem[kSlotB] == kHookRegBuf, "each slot gets its own hook");
+    EXPECT(hook_module(1, kMod, kHooks, s, g_waited) == 2 && g_scans == 0 && g_table_reads == 1, "a hooked game costs neither a search nor a table read on later loads");
     g_mem[kSlotA] = kOpen;
-    EXPECT(hook_module(1, kMod, kHooks, s) == 2 && g_mem[kSlotA] == kHookOpen, "a hook the system overwrote is put back");
+    EXPECT(hook_module(1, kMod, kHooks, s, g_waited) == 2 && g_mem[kSlotA] == kHookOpen, "a hook the system overwrote is put back");
 
     s = {};
     reset(0, 0, 0);
-    hook_module(1, kMod, kHooks, s);
-    hook_module(1, kMod, kHooks, s);
+    hook_module(1, kMod, kHooks, s, g_waited);
+    hook_module(1, kMod, kHooks, s, g_waited);
     EXPECT(g_scans == 0 && g_table_reads == 1, "a module that doesn't import them is never searched");
 
     s = {};
     reset(2, kOpen, kRegBuf);
     g_write_fails = true;
-    EXPECT(hook_module(1, kMod, kHooks, s) == 0, "a failed write is not counted as hooked");
+    EXPECT(hook_module(1, kMod, kHooks, s, g_waited) == 0, "a failed write is not counted as hooked");
     g_write_fails = false;
-    EXPECT(hook_module(1, kMod, kHooks, s) == 2, "and it is tried again on the next load");
+    EXPECT(hook_module(1, kMod, kHooks, s, g_waited) == 2, "and it is tried again on the next load");
 
     s = {};
     reset(2, kUnlinked, kUnlinked);
-    EXPECT(hook_module(1, kMod, kHooks, s) == 0 && g_scans == 0 && g_mem[kSlotA] == kUnlinked, "a game not linked yet is left alone, without a search");
+    EXPECT(hook_module(1, kMod, kHooks, s, g_waited) == 0 && g_scans == 0 && g_mem[kSlotA] == kUnlinked, "a game not linked yet is left alone, without a search");
     g_mem = {{kSlotA, kOpen}, {kSlotB, kRegBuf}};
-    EXPECT(hook_module(1, kMod, kHooks, s) == 2 && g_scans == 0, "and hooked once it is linked");
+    EXPECT(hook_module(1, kMod, kHooks, s, g_waited) == 2 && g_scans == 0, "and hooked once it is linked");
 
     s = {};
     reset(2, kUnlinked, kUnlinked);
     g_links_after = 9;
-    EXPECT(hook_module(1, kMod, kHooks, s) == 2 && g_scans == 0, "a game being linked right now is hooked without another module load");
+    EXPECT(hook_module(1, kMod, kHooks, s, g_waited) == 2 && g_scans == 0, "a game being linked right now is hooked without another module load");
 
     s = {};
     reset(2, kForeign, kForeign);
     for (int i = 0; i < 5; i++)
     {
-        hook_module(1, kMod, kHooks, s);
+        hook_module(1, kMod, kHooks, s, g_waited);
     }
     EXPECT(g_scans == 1, "slots that are never ready cost one search, not one per load");
     EXPECT(g_mem[kSlotA] == kForeign && g_mem[kSlotB] == kForeign, "and someone else's hook stays");
@@ -145,10 +151,10 @@ int main(void)
     reset(-1, 0, 0);
     g_scan_result = 0x800005000;
     g_mem[g_scan_result] = kOpen;
-    EXPECT(hook_module(1, kMod, kHooks, s) == 1 && g_mem[0x800005000] == kHookOpen, "without a usable table the old search still finds the slot");
+    EXPECT(hook_module(1, kMod, kHooks, s, g_waited) == 1 && g_mem[0x800005000] == kHookOpen, "without a usable table the old search still finds the slot");
     for (int i = 0; i < 5; i++)
     {
-        EXPECT(hook_module(1, kMod, kHooks, s) == 1, "and keeps it hooked, counted once");
+        EXPECT(hook_module(1, kMod, kHooks, s, g_waited) == 1, "and keeps it hooked, counted once");
     }
     EXPECT(g_scans == 2, "searching once more on the next load, for a slot linked later, and never again");
 
@@ -161,27 +167,44 @@ int main(void)
         g_scan_result = 0x800005000;
         g_mem[g_scan_result] = kOpen;
         g_scan_after = late;
-        const size_t first = hook_module(1, kMod, kHooks, s);
+        const size_t first = hook_module(1, kMod, kHooks, s, g_waited);
         EXPECT(first == (late == 1 ? 1u : 0u), "a game linked just after the search is hooked without another module load");
-        EXPECT(hook_module(1, kMod, kHooks, s) == 1 && g_mem[0x800005000] == kHookOpen, "and one linked later, on the next load");
+        EXPECT(hook_module(1, kMod, kHooks, s, g_waited) == 1 && g_mem[0x800005000] == kHookOpen, "and one linked later, on the next load");
     }
 
     s = {};
     reset(-1, 0, 0);
     for (int i = 0; i < 5; i++)
     {
-        hook_module(1, kMod, kHooks, s);
+        hook_module(1, kMod, kHooks, s, g_waited);
     }
     EXPECT(g_scans == 3, "a module without a usable table or slots is not searched on every load");
+
+    // Most modules don't import sceVideoOut, so one wait each would freeze the game for seconds.
+    reset(-1, 0, 0);
+    for (int i = 0; i < 40; i++)
+    {
+        s = {};
+        hook_module(1, kMod, kHooks, s, g_waited);
+    }
+    EXPECT(g_slept_us == 100 * 1000 && g_scans == 41, "40 modules without a usable table or slots cost one wait in all, not one each");
+
+    s = {};
+    reset(-1, 0, kRegBuf);
+    g_scan_result = kSlotA;
+    g_mem[kSlotA] = kOpen;
+    g_scan_both = true;
+    EXPECT(hook_module(1, kMod, kHooks, s, g_waited) == 2 && hook_module(1, kMod, kHooks, s, g_waited) == 2 && g_scans == 1 && g_slept_us == 0,
+           "a module with both functions hooked is not searched again");
 
     s = {};
     reset(2, kForeign, kForeign);
     module_view moved = kMod;
     moved.mapbase += 0x100000;
-    hook_module(1, kMod, kHooks, s);
-    hook_module(1, kMod, kHooks, s);
-    hook_module(1, moved, kHooks, s);
-    hook_module(1, moved, kHooks, s);
+    hook_module(1, kMod, kHooks, s, g_waited);
+    hook_module(1, kMod, kHooks, s, g_waited);
+    hook_module(1, moved, kHooks, s, g_waited);
+    hook_module(1, moved, kHooks, s, g_waited);
     EXPECT(g_table_reads == 2, "another module under the same handle is looked at from scratch");
     EXPECT(g_scans == 2, "and can be searched, even if the previous one already was");
 
