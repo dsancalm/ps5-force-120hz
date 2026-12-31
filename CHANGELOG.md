@@ -11,6 +11,17 @@ tag. What is not published yet is in `changes/`.
 
 ## Español
 
+### v2.2.1 — 31 dic 2026
+- Commits: `8010c1d` (fix: use the cached GetAppInfo call site before scanning
+  SceShellCore), `9a7b642` (docs: say which firmwares the cached call site
+  helps), `0c82c7b` (docs: changelog of published versions).
+- Al cargar el payload, el menú de la consola queda parado menos tiempo a partir de
+  la segunda carga. Se aplica a los firmwares 9.00 y superiores y a algunos
+  anteriores. Ahora se consulta primero el lugar del parche que guardó una carga
+  anterior. Antes se buscaban en cada carga los patrones de otros firmwares. La idea
+  procede del PR 45 de ps-patch-system, de mario-ttide (sin probar en una PS5; el
+  tiempo que ahorra no está medido).
+
 ### v2.2.0 — 31 dic 2026
 - Commits: `851e47b` (docs: changelog of published versions), `ad03b83` (feat: support
   firmware 14.00 to 14.42), `17b1c0d` (docs: known error on 14.10 in the
@@ -251,6 +262,16 @@ tag. What is not published yet is in `changes/`.
 ---
 
 ## English
+
+### v2.2.1 — Dec 31, 2026
+- Commits: `8010c1d` (fix: use the cached GetAppInfo call site before scanning
+  SceShellCore), `9a7b642` (docs: say which firmwares the cached call site
+  helps), `0c82c7b` (docs: changelog of published versions).
+- Loading the payload stops the console's menu for less time from the second load on.
+  This applies to firmware 9.00 and above and to some older versions. The place to
+  patch that an earlier load saved is now looked up first. Before, the patterns of
+  other firmwares were searched for on every load. The idea comes from ps-patch-system
+  PR 45, by mario-ttide (untested on a PS5; the time saved is not measured).
 
 ### v2.2.0 — Dec 31, 2026
 - Commits: `851e47b` (docs: changelog of published versions), `ad03b83` (feat: support
