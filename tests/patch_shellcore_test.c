@@ -114,6 +114,7 @@ void notify_(const bool display, const char* user, const char* fmt, ...)
 }
 
 // linked by the rest of patch_shellcore.c, not used here
+void evlog(const char* fmt, ...) { (void)fmt; abort(); }
 int kernel_dynlib_obj(int pid, unsigned int handle, dynlib_obj_t* obj) { (void)pid, (void)handle, (void)obj; abort(); }
 int kernel_get_vmem_protection(pid_t pid, intptr_t addr, size_t len) { (void)pid, (void)addr, (void)len; abort(); }
 int kernel_mprotect(pid_t pid, intptr_t addr, size_t len, int prot) { (void)pid, (void)addr, (void)len, (void)prot; abort(); }

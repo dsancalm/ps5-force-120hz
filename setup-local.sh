@@ -26,7 +26,7 @@ GAWK_VER=5.4.2           # host/shellcode_build.sh uses gawk's 3-argument match(
 PS4_PACBREW_TAG=v0.3.2
 PS5_PACBREW_TAG=v0.41.1
 PS4_SDK_SHA=ec404898c2829712d9b774cbf5ee6ad5c388a949
-PS5_SDK_SHA=6dfb63e80473652badecb1bbe56897a884fd0733
+PS5_SDK_SHA=dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0
 KEYSTONE_SHA=caaef8266e67e949b72ae8cbe48735a8247e2adb  # same fork as the CI
 ZYDIS_SHA=4b31c345c9ada8c34d0a7a1d789c0f08f844d851
 
