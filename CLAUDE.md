@@ -132,7 +132,10 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   `OWN_SERVER_MARK` (`"120hz-force-srv"`, máximo 16 caracteres, definido en
   `shared/server_data.h`). Si se cambia, se rompe la detección. El lanzador reconoce
   también `OLD_OWN_SERVER_MARK` (`"ps5120hz-srv"`, v1.4–v1.6.2, cuando se llamaba
-  ps5120hz, también en `shared/server_data.h`), que no se debe cambiar.
+  ps5120hz, también en `shared/server_data.h`), que no se debe cambiar. En la 14.10 el
+  kernel no da los hilos de un proceso (`sysctl` con errno 2, ENOENT). Si no se pueden
+  leer, el servidor es nuestro cuando su proceso padre es `120hz-force.elf` (o
+  `ps5120hz.elf`), que queda en marcha como vigilante (`is_own_server`).
 - Es obligatorio reiniciar la PS5 para actualizar o recargar (decisión del dueño,
   15-12-2026), porque la caché de offsets cambió de nombre y el parche de
   `SceShellCore` de la carga anterior permanece. Si el lanzador ve un servidor con la
@@ -165,10 +168,14 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   retrasa al juego. No se debe recorrer la memoria de los módulos en el camino normal.
   El hueco se obtiene de `import_slots_find()`, que lee la tabla de importaciones que
   guarda el kernel (`dynlib_dynsec_t`), y casi ningún módulo importa `sceVideoOut`.
-- `import_slots_find()` devuelve -1 (no 0) ante cualquier tabla rara, porque 0
-  significa «no lo importa» y deja el módulo sin hook y sin buscar. Con -1 se usa la
-  búsqueda antigua (`scan_slots`), una vez por módulo. También se usa si en la
+- `import_slots_find()` devuelve un valor negativo (`-__LINE__`, no 0) ante cualquier
+  tabla rara, porque 0 significa «no lo importa» y deja el módulo sin hook y sin buscar.
+  En ese caso se busca en la memoria del módulo (`scan_slots`), una vez por módulo. También se usa si en la
   carga siguiente los huecos siguen sin poder engancharse.
+- `import_slots_scan()` lee el módulo una sola vez, en trozos de 1 MiB. Con los 8 KiB
+  de antes y una pasada por función, dos juegos estuvieron parados 4 y 16 s en una PS5
+  con 14.10. No se sabe por qué la tabla de esos módulos no valía: el log de la debug
+  indica ahora el módulo, la línea que la rechazó y sus tamaños.
 - Un hueco solo se escribe si contiene la función real o el salto *lazy* del
   propio módulo (`import_slot_ready`). Un valor sin la base del módulo indica que el
   sistema aún no lo ha enlazado y pisaría el hook. Cualquier otro valor es el hook de
@@ -202,7 +209,7 @@ en la investigación de la v1.6, y aquí no está ese código para comprobarlos:
 
 - Sin probar en una PS5: que `ki_tdname` refleje el nombre que pone
   `pthread_set_name_np` (`OWN_SERVER_MARK`). Si no lo hace, cada recarga de
-  120hz-force se tomaría por ps-patch-system.
+  120hz-force se tomaría por ps-patch-system. En la 14.10 no se llega a leer.
 - Probado en una sola PS5 (v2.0.0, 23-12-2026, Pragmata, PPSA02530): el juego estuvo parado
   11 ms al arrancar y 1-5 ms por módulo, y el televisor pasó a 120 Hz. Es compatible
   con que `pltrela` y `rela` de `dynlib_dynsec_t` estén donde dice el SDK, pero el
@@ -218,9 +225,10 @@ en la investigación de la v1.6, y aquí no está ese código para comprobarlos:
   su autor (31-12-2026, sin indicar el juego). Las demás versiones 14.xx están sin
   probar. El patrón de `getAppInfoFromDB` de la 14.40 viene del PR 55 de
   ps-patch-system, probado allí en la 14.42.
-- En la 14.10, cargar el ELF dos veces sin reiniciar dio «No se pudo comprobar de quién
-  es el proceso patch-server.elf» en vez del aviso de que ya se había cargado, según el
-  mismo reporte. La debug guarda el errno en el log.
+- Sin probar en una PS5: reconocer el servidor propio por su proceso padre y la búsqueda
+  en trozos de 1 MiB. Los dos fallos que arreglan se vieron en la 14.10. Si el
+  lanzador murió por SIGKILL y su servidor sigue vivo, en la 14.10 sigue saliendo «No se
+  pudo comprobar de quién es el proceso patch-server.elf».
 - Sin probar en una PS5: que `patch.elf` consulte la caché de todos los patrones de
   GetAppInfo antes de escanear. Si se añade un patrón para un firmware en el que ya
   encajaba otro, se debe subir `UPDATE_VER` (`shared/backup_path.h`), porque si no se
