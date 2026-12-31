@@ -204,6 +204,7 @@ The table lists only what has been reported on real consoles. To add a result, u
 |------|------|----------|-----------------|--------|-----------|
 | Pragmata | PPSA02530 | 13.60 | v1.0.0, v1.6.2, v2.0.0 (debug), v2.1.0 (debug), v2.2.0 (debug) | ✅ Works without problems, 120 Hz with VRR | [@dsancalm](https://github.com/dsancalm) |
 | Crisis Core: Final Fantasy VII | — | 13.60 | v2.1.0 (debug), v2.2.0 (debug) | ✅ Works without problems | [@dsancalm](https://github.com/dsancalm) |
+| — | — | 14.10 | v2.2.0 (debug) | ✅ Works | [@EvilPanda666](https://github.com/EvilPanda666) |
 
 ## Building
 

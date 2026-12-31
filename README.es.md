@@ -214,6 +214,7 @@ resultado se puede utilizar el
 |-------|------|----------|--------------------|-----------|-------------|
 | Pragmata | PPSA02530 | 13.60 | v1.0.0, v1.6.2, v2.0.0 (debug), v2.1.0 (debug), v2.2.0 (debug) | ✅ Funciona sin problemas, 120 Hz con VRR | [@dsancalm](https://github.com/dsancalm) |
 | Crisis Core: Final Fantasy VII | — | 13.60 | v2.1.0 (debug), v2.2.0 (debug) | ✅ Funciona sin problemas | [@dsancalm](https://github.com/dsancalm) |
+| — | — | 14.10 | v2.2.0 (debug) | ✅ Funciona | [@EvilPanda666](https://github.com/EvilPanda666) |
 
 ## Compilar
 

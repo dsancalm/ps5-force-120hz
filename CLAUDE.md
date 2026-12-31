@@ -214,10 +214,13 @@ en la investigación de la v1.6, y aquí no está ese código para comprobarlos:
   `patch.elf` pasa al shellcode de `SceShellCore`. Sin probar en otros firmwares.
 - Probado en una sola PS5 (debug del PR 24, 29-12-2026, firmware 13.60, Pragmata y
   Crisis Core: Final Fantasy VII, sin log): el SDK dfcd88c.
-- Sin probar en una PS5: el firmware 14.00 a 14.42 (*issue* 22). El patrón de
-  `getAppInfoFromDB` de la 14.40 viene del PR 55 de ps-patch-system, probado allí en
-  la 14.42. No hay confirmación de que los patrones anteriores encajen en 14.00-14.23,
-  ni de que el atributo siga en 0x214 (`shellcore_attribute.cpp`) en ninguna 14.xx.
+- Firmware 14.xx (*issue* 22): la debug del PR 24 funciona en una PS5 con 14.10, según
+  su autor (31-12-2026, sin indicar el juego). Las demás versiones 14.xx están sin
+  probar. El patrón de `getAppInfoFromDB` de la 14.40 viene del PR 55 de
+  ps-patch-system, probado allí en la 14.42.
+- En la 14.10, cargar el ELF dos veces sin reiniciar dio «No se pudo comprobar de quién
+  es el proceso patch-server.elf» en vez del aviso de que ya se había cargado, según el
+  mismo reporte. La debug guarda el errno en el log.
 - ps5-vicefx engancha `sceVideoOutRegisterBuffers2` en su juego. Aquí solo se
   enganchan `sceVideoOutOpen` y `sceVideoOutRegisterBuffers`.
 - Hallazgos que se dejaron así en las revisiones de la v1.6.1:
