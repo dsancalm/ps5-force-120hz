@@ -43,8 +43,8 @@ int userland_copyin_(pid_t pid, const void* buf, intptr_t addr, size_t len, cons
         }
         return r;
     }
-    // Nothing newer than 13.60 has been checked, so it fails there instead of patching.
-    if (get_fw_version() > 0x1360)
+    // 14.42 is the newest firmware the pinned SDK has offsets for. Above it, it fails instead of patching.
+    if (get_fw_version() > 0x1442)
     {
         return -1;
     }
@@ -58,7 +58,7 @@ int userland_copyin_(pid_t pid, const void* buf, intptr_t addr, size_t len, cons
     int res = userland_copyout(pid, addr, tmp, len);
 
     // Each call writes one 4 KiB page at most, because past a page boundary the SDK's
-    // fallback (crt/kernel_procio.c at 6dfb63e) writes beyond len.
+    // fallback (crt/kernel_procio.c) wrote beyond len until its commit 1af8c2c.
     for (size_t i = 0, chk = 0; res == 0 && i < len; i += chk)
     {
         chk = 0x1000 - ((addr + i) & 0xfff);

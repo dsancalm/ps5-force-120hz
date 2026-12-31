@@ -170,6 +170,7 @@ static bool detect_proc_cb(const struct kinfo_proc* ki, void* arg)
                 c->has_foreign_server = true;
                 break;
             case CHECK_UNKNOWN:
+                evlog("detect: could not read the threads of patch-server.elf pid %d (errno %d, process state %d)", ki->ki_pid, errno, ki->ki_stat);
                 if (!proc_gone(ki->ki_pid))
                 {
                     c->has_unknown_server = true;

@@ -9,7 +9,7 @@ copied into this repository. The license of this project is in
 |-----------|---------|----------------|-------|
 | [ps-patch-system](https://github.com/illusionyy/ps-patch-system) | base commit not recorded | Apache-2.0 | most of the source code |
 | [elfldr](https://github.com/ps5-payload-dev/elfldr) | `569a642092ed` | GPL-3.0-or-later | ELF files (submodule) |
-| [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk) | `6dfb63e80473` | GPL-3.0-or-later, with BSD-3-Clause and MIT files | ELF files (startup code and libc) |
+| [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk) | `dfcd88c5b30c` | GPL-3.0-or-later, with BSD-3-Clause and MIT files | ELF files (startup code and libc) |
 | sigqueue | not versioned | GPL-3.0-or-later | `shared/sigqueue.c`, `shared/sigqueue.h` |
 | [libc++, libc++abi, libunwind](https://github.com/llvm/llvm-project) | 18.1.8 (pacbrew v0.41.1) | Apache-2.0 WITH LLVM-exception | ELF files |
 | [pugixml](https://github.com/zeux/pugixml) | `84812a0084aa` | MIT | `120hz-force.elf` (submodule) |
