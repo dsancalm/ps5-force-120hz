@@ -221,10 +221,11 @@ en la investigación de la v1.6, y aquí no está ese código para comprobarlos:
 - En la 14.10, cargar el ELF dos veces sin reiniciar dio «No se pudo comprobar de quién
   es el proceso patch-server.elf» en vez del aviso de que ya se había cargado, según el
   mismo reporte. La debug guarda el errno en el log.
-- Sin probar en una PS5: que `patch.elf` consulte la caché de todos los patrones de
-  GetAppInfo antes de escanear. Si se añade un patrón para un firmware en el que ya
-  encajaba otro, se debe subir `UPDATE_VER` (`shared/backup_path.h`), porque si no se
-  sigue usando la dirección guardada.
+- Probado en una sola PS5 (v2.2.1, 02-01-2027, sin log ni medida): `patch.elf` consulta
+  la caché de todos los patrones de GetAppInfo antes de escanear, y la carga es casi
+  instantánea según el dueño. Sin probar en otros firmwares. Si se añade un patrón para
+  un firmware en el que ya encajaba otro, se debe subir `UPDATE_VER`
+  (`shared/backup_path.h`), porque si no se sigue usando la dirección guardada.
 - Sin probar en una PS5: no activar `kVRR` en los juegos con VRR de tipo B (bit 19 de
   `ATTRIBUTE3`), porque el sistema rechaza los dos a la vez. Viene del PR 61 de
   ps-patch-system, probado allí por su autor con Ghost of Yotei (PPSA26344) en una PS5
