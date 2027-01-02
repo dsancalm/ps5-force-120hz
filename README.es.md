@@ -99,8 +99,8 @@ en el proyecto original:
    la tabla de importaciones de cada uno de sus módulos. Antes recorría toda la
    memoria del juego con él parado, lo que en un juego grande era muy lento. Solo
    se escribe donde la tabla y el contenido actual coinciden. Si una tabla no se
-   puede leer, o lo que señala no se puede enganchar, se utiliza una vez la
-   búsqueda anterior.
+   puede leer, o lo que señala no se puede enganchar, se recorre la memoria de ese
+   módulo, con menos lecturas y más grandes que antes.
 
    La versión debug anota en su log cuánto tiempo estuvo parado cada juego
    (`stopped for … ms`). En una PS5 con la v2.0.0, Pragmata (PPSA02530) salió a
@@ -298,7 +298,7 @@ inglés (ver [Versiones](#versiones-normal-y-debug)), e indica qué se ha encont
 | Qué encuentra | Aviso (tras `120hz-force.elf: `), castellano / inglés |
 |---|---|
 | el proceso `patch-web.elf` (la web de ps-patch-system; 120hz-force no la usa) | el mismo aviso que en [Si ps-patch-system arranca después](#si-ps-patch-system-arranca-después), según su ajuste de 120 Hz (desde la v1.6) |
-| un proceso `patch-server.elf` **sin** la marca propia de 120hz-force (un hilo llamado `120hz-force-srv` desde la v1.6.3, `ps5120hz-srv` de la v1.4 a la v1.6.2) | `ps-patch-system (o ps5120hz <= v1.2) ya está activo (proceso patch-server.elf). No se aplica nada y se cierra.` / `ps-patch-system (or ps5120hz <= v1.2) is already running (process patch-server.elf). Nothing is applied and it closes.` |
+| un proceso `patch-server.elf` **sin** la marca propia de 120hz-force (un hilo llamado `120hz-force-srv` desde la v1.6.3, `ps5120hz-srv` de la v1.4 a la v1.6.2; si no se pueden leer los hilos, como en el firmware 14.10, cuenta como marca que lo haya iniciado un `120hz-force.elf` que sigue en marcha) | `ps-patch-system (o ps5120hz <= v1.2) ya está activo (proceso patch-server.elf). No se aplica nada y se cierra.` / `ps-patch-system (or ps5120hz <= v1.2) is already running (process patch-server.elf). Nothing is applied and it closes.` |
 | algo escuchando en el puerto **23900** (el de la web de ps-patch-system) | `El puerto 23900 (el de la web de ps-patch-system) ya está en uso: puede ser ps-patch-system u otro programa. No se aplica nada y se cierra.` / `Port 23900 (ps-patch-system's web) is already in use: it may be ps-patch-system or another program. Nothing is applied and it closes.` |
 | algo escuchando en el **23916** (su servidor) sin que haya un `patch-server.elf` | igual, con `El puerto 23916 (el del servidor de ps-patch-system)…` / `Port 23916 (ps-patch-system's server)…` |
 | un `patch-server.elf` **con** la marca: 120hz-force ya se cargó en este arranque | `120hz-force ya se cargó desde que se encendió la consola (proceso patch-server.elf). Para cargarlo otra vez o actualizarlo, reinicia la PS5 y carga solo 120hz-force.elf. No se aplica nada y se cierra.` / `120hz-force was already loaded since the console was turned on (process patch-server.elf). To load it again or update it, reboot the PS5 and load only 120hz-force.elf. Nothing is applied and it closes.` |
