@@ -19,8 +19,8 @@ tag. What is not published yet is in `changes/`.
   la segunda carga. Se aplica a los firmwares 9.00 y superiores y a algunos
   anteriores. Ahora se consulta primero el lugar del parche que guardó una carga
   anterior. Antes se buscaban en cada carga los patrones de otros firmwares. La idea
-  procede del PR 45 de ps-patch-system, de mario-ttide (sin probar en una PS5; el
-  tiempo que ahorra no está medido).
+  procede del PR 45 de ps-patch-system, de mario-ttide (probado en una sola PS5, donde
+  la carga es casi instantánea; el tiempo que ahorra no está medido).
 
 ### v2.2.0 — 31 dic 2026
 - Commits: `851e47b` (docs: changelog of published versions), `ad03b83` (feat: support
@@ -271,7 +271,8 @@ tag. What is not published yet is in `changes/`.
   This applies to firmware 9.00 and above and to some older versions. The place to
   patch that an earlier load saved is now looked up first. Before, the patterns of
   other firmwares were searched for on every load. The idea comes from ps-patch-system
-  PR 45, by mario-ttide (untested on a PS5; the time saved is not measured).
+  PR 45, by mario-ttide (tested on a single PS5, where loading is almost instant; the
+  time saved is not measured).
 
 ### v2.2.0 — Dec 31, 2026
 - Commits: `851e47b` (docs: changelog of published versions), `ad03b83` (feat: support

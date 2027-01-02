@@ -86,7 +86,8 @@ en el proyecto original:
 1. **Desbloqueo del atributo HFR en `SceShellCore`.**
    Se instala un hook sobre `GetAppInfo` que, por cada juego de PS5 que se lanza,
    activa los bits `kHFR` y `kVRR` de sus atributos de aplicación. Con ello el
-   sistema acepta alta tasa de refresco / VRR para ese título.
+   sistema acepta alta tasa de refresco / VRR para ese título. Si el juego ya pide el
+   otro tipo de VRR (tipo B), `kVRR` se deja como está.
 
 2. **Reconfiguración de la salida de vídeo dentro del juego.**
    `SceShellCore` avisa al payload residente cada vez que arranca un juego. El
