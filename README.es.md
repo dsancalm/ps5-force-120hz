@@ -182,9 +182,16 @@ continuación se indican los mensajes, en castellano / inglés:
   vez por juego, cuando el juego registra sus buffers de vídeo
   (`sceVideoOutRegisterBuffers`), los 120 Hz siguen sin activarse y el sistema
   responde que esa salida de vídeo no los admite. Si más tarde se activan, se
-  muestra también el aviso de «120Hz activado». Si no se muestra ninguno de los
-  dos, no se pudo activar por otro motivo (un error del sistema al consultarlo o al
-  aplicarlo), que la versión debug indica.
+  muestra también el aviso de «120Hz activado».
+- `No se pudo activar 120Hz: la consola lo ha rechazado en este juego.` /
+  `Could not turn on 120Hz: the console rejected it in this game.`: en el mismo caso
+  que el aviso anterior, pero cuando la salida admite los 120 Hz y el sistema devuelve
+  un error al aplicarlos. Solo se muestra uno de los dos por juego. La versión debug
+  indica el código de error.
+
+  Si no se muestra ni el aviso de «120Hz activado» ni uno de los de «No se pudo activar
+  120Hz», el sistema devolvió un error al consultar si la salida admite los 120 Hz. La
+  versión debug también lo indica.
 - `Detenido. El parche de 120 Hz ya no se aplicará a los juegos que abras.` /
   `Stopped. The 120 Hz patch will no longer be applied to games you open.`: al
   pararlo (ver [Cómo pararlo](#cómo-pararlo)).

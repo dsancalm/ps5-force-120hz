@@ -174,9 +174,16 @@ Spanish / English:
   not allow it now in this game (check TV, cable and video settings).`: only once per
   game, when the game registers its video buffers (`sceVideoOutRegisterBuffers`),
   120 Hz is still off and the system answers that this video output does not support
-  it. If it turns on later, the "120Hz on" notice is shown too. If neither notice is
-  shown, 120 Hz could not be turned on for another reason (a system error while
-  checking or applying it), which the debug build shows.
+  it. If it turns on later, the "120Hz on" notice is shown too.
+- `No se pudo activar 120Hz: la consola lo ha rechazado en este juego.` /
+  `Could not turn on 120Hz: the console rejected it in this game.`: in the same case
+  as the previous notice, but when the output supports 120 Hz and the system returns an
+  error on applying it. Only one of the two is shown per game. The debug build shows the
+  error code.
+
+  If none of the "120Hz on" and "Could not turn on 120Hz" notices is shown, the system
+  returned an error while checking whether the output supports 120 Hz. The debug build
+  shows that one too.
 - `Detenido. El parche de 120 Hz ya no se aplicará a los juegos que abras.` /
   `Stopped. The 120 Hz patch will no longer be applied to games you open.`: when it is
   stopped (see [Stopping it](#stopping-it)).

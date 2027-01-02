@@ -44,8 +44,9 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
 - `extern/`: submódulos `prospero-elfldr` y `pugixml`. El primero es GPLv3 y se
   incluye como submódulo para no copiar su fuente, pero se enlaza en el ELF.
 - `tests/`: tests en el PC (detección, escaneo de memoria, tablas de importación,
-  búsqueda de la llamada a GetAppInfo, título PS4, idioma, helpers de
-  `shared/`/`host/` y `sigqueue`, con ASan/UBSan en `tests/run.sh`, y `release.sh`).
+  búsqueda de la llamada a GetAppInfo, título PS4, idioma, avisos de VideoOut,
+  helpers de `shared/`/`host/` y `sigqueue`, con ASan/UBSan en `tests/run.sh`, y
+  `release.sh`).
 - `cmake/`, `build.sh`, `.github/workflows/build.yml`: compilación.
 - `release.sh` y `changes/`: versión, texto de la release y changelog a partir de
   notas bilingües (ver «Versiones y releases»). `changes/` solo existe si hay
@@ -118,8 +119,11 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
 - `PAYLOAD_NAME` (CMake raíz) es el nombre del ELF. `shared/notify.c` prefija
   `"<PAYLOAD_NAME>: "` solo cuando está definido. El shellcode no lo define, y sus
   avisos llevan `120hz-force.elf: ` escrito en el propio texto.
-- La versión normal solo avisa cuando los 120 Hz están activos de verdad. No se
-  deben añadir avisos que puedan salir en falso.
+- La versión normal solo avisa cuando los 120 Hz están activos de verdad, o cuando el
+  sistema responde que la salida no los admite o los rechaza con un error
+  (`sceVideoOutConfigureOutput`). Un error al consultarlo
+  (`sceVideoOutIsOutputSupported`) no se avisa. No se deben añadir avisos que puedan
+  salir en falso.
 
 ## Reglas de seguridad
 
