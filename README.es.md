@@ -191,8 +191,8 @@ continuación se indican los mensajes, en castellano / inglés:
   indica el código de error.
 
   Si no se muestra ni el aviso de «120Hz activado» ni uno de los de «No se pudo activar
-  120Hz», el sistema devolvió un error al consultar si la salida admite los 120 Hz. La
-  versión debug también lo indica.
+  120Hz», el sistema devolvió un error al consultar si la salida admite los 120 Hz, o
+  bien el parche no llegó al juego. El log de la versión debug ayuda a distinguirlo.
 - `Detenido. El parche de 120 Hz ya no se aplicará a los juegos que abras.` /
   `Stopped. The 120 Hz patch will no longer be applied to games you open.`: al
   pararlo (ver [Cómo pararlo](#cómo-pararlo)).
@@ -220,8 +220,8 @@ resultado se puede utilizar el
 
 | Juego | PPSA | Firmware | Versiones probadas | Resultado | Probado por |
 |-------|------|----------|--------------------|-----------|-------------|
-| Pragmata | PPSA02530 | 13.60 | v1.0.0, v1.6.2, v2.0.0 (debug), v2.1.0 (debug), v2.2.0 (debug) | ✅ Funciona sin problemas, 120 Hz con VRR | [@dsancalm](https://github.com/dsancalm) |
-| Crisis Core: Final Fantasy VII | — | 13.60 | v2.1.0 (debug), v2.2.0 (debug) | ✅ Funciona sin problemas | [@dsancalm](https://github.com/dsancalm) |
+| Pragmata | PPSA02530 | 13.60 | v1.0.0, v1.6.2, v2.0.0 (debug), v2.1.0 (debug), v2.2.0 (debug), v2.2.2 (debug) | ✅ Funciona sin problemas, 120 Hz con VRR | [@dsancalm](https://github.com/dsancalm) |
+| Crisis Core: Final Fantasy VII | PPSA07810 | 13.60 | v2.1.0 (debug), v2.2.0 (debug), v2.2.2 (debug) | ✅ Funciona sin problemas | [@dsancalm](https://github.com/dsancalm) |
 | — | — | 14.10 | v2.2.0 (debug) | ✅ Funciona | [@EvilPanda666](https://github.com/EvilPanda666) |
 
 ## Compilar
@@ -299,7 +299,7 @@ inglés (ver [Versiones](#versiones-normal-y-debug)), e indica qué se ha encont
 | Qué encuentra | Aviso (tras `120hz-force.elf: `), castellano / inglés |
 |---|---|
 | el proceso `patch-web.elf` (la web de ps-patch-system; 120hz-force no la usa) | el mismo aviso que en [Si ps-patch-system arranca después](#si-ps-patch-system-arranca-después), según su ajuste de 120 Hz (desde la v1.6) |
-| un proceso `patch-server.elf` **sin** la marca propia de 120hz-force (un hilo llamado `120hz-force-srv` desde la v1.6.3, `ps5120hz-srv` de la v1.4 a la v1.6.2; si no se pueden leer los hilos, como en el firmware 14.10, cuenta como marca que lo haya iniciado un `120hz-force.elf` que sigue en marcha) | `ps-patch-system (o ps5120hz <= v1.2) ya está activo (proceso patch-server.elf). No se aplica nada y se cierra.` / `ps-patch-system (or ps5120hz <= v1.2) is already running (process patch-server.elf). Nothing is applied and it closes.` |
+| un proceso `patch-server.elf` **sin** la marca propia de 120hz-force (un hilo llamado `120hz-force-srv` desde la v1.6.3, `ps5120hz-srv` de la v1.4 a la v1.6.2; si no se pueden leer los hilos, como en los firmwares 13.60 y 14.10, cuenta como marca que lo haya iniciado un `120hz-force.elf` que sigue en marcha) | `ps-patch-system (o ps5120hz <= v1.2) ya está activo (proceso patch-server.elf). No se aplica nada y se cierra.` / `ps-patch-system (or ps5120hz <= v1.2) is already running (process patch-server.elf). Nothing is applied and it closes.` |
 | algo escuchando en el puerto **23900** (el de la web de ps-patch-system) | `El puerto 23900 (el de la web de ps-patch-system) ya está en uso: puede ser ps-patch-system u otro programa. No se aplica nada y se cierra.` / `Port 23900 (ps-patch-system's web) is already in use: it may be ps-patch-system or another program. Nothing is applied and it closes.` |
 | algo escuchando en el **23916** (su servidor) sin que haya un `patch-server.elf` | igual, con `El puerto 23916 (el del servidor de ps-patch-system)…` / `Port 23916 (ps-patch-system's server)…` |
 | un `patch-server.elf` **con** la marca: 120hz-force ya se cargó en este arranque | `120hz-force ya se cargó desde que se encendió la consola (proceso patch-server.elf). Para cargarlo otra vez o actualizarlo, reinicia la PS5 y carga solo 120hz-force.elf. No se aplica nada y se cierra.` / `120hz-force was already loaded since the console was turned on (process patch-server.elf). To load it again or update it, reboot the PS5 and load only 120hz-force.elf. Nothing is applied and it closes.` |

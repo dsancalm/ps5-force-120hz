@@ -136,9 +136,9 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   `OWN_SERVER_MARK` (`"120hz-force-srv"`, máximo 16 caracteres, definido en
   `shared/server_data.h`). Si se cambia, se rompe la detección. El lanzador reconoce
   también `OLD_OWN_SERVER_MARK` (`"ps5120hz-srv"`, v1.4–v1.6.2, cuando se llamaba
-  ps5120hz, también en `shared/server_data.h`), que no se debe cambiar. En la 14.10 el
-  kernel no da los hilos de un proceso (`sysctl` con errno 2, ENOENT). Si no se pueden
-  leer, el servidor es nuestro cuando su proceso padre es `120hz-force.elf` (o
+  ps5120hz, también en `shared/server_data.h`), que no se debe cambiar. En la 13.60 y la
+  14.10 el kernel no da los hilos de un proceso (`sysctl` con errno 2, ENOENT). Si no se
+  pueden leer, el servidor es nuestro cuando su proceso padre es `120hz-force.elf` (o
   `ps5120hz.elf`), que queda en marcha como vigilante (`is_own_server`).
 - Es obligatorio reiniciar la PS5 para actualizar o recargar (decisión del dueño,
   15-12-2026), porque la caché de offsets cambió de nombre y el parche de
@@ -216,13 +216,13 @@ en la investigación de la v1.6, y aquí no está ese código para comprobarlos:
 ## Sin probar o sin arreglar a propósito
 
 - Sin probar en una PS5: que `ki_tdname` refleje el nombre que pone
-  `pthread_set_name_np` (`OWN_SERVER_MARK`). Si no lo hace, cada recarga de
-  120hz-force se tomaría por ps-patch-system. En la 14.10 no se llega a leer.
+  `pthread_set_name_np` (`OWN_SERVER_MARK`). Si no lo hace, cada recarga de 120hz-force
+  se tomaría por ps-patch-system. En la 13.60 y la 14.10 no se llega a leer.
 - Probado en una sola PS5 (v2.0.0, 23-12-2026, Pragmata, PPSA02530): el juego estuvo parado
   11 ms al arrancar y 1-5 ms por módulo, y el televisor pasó a 120 Hz. Es compatible
-  con que `pltrela` y `rela` de `dynlib_dynsec_t` estén donde dice el SDK, pero el
-  log no dice si se usó la tabla o la búsqueda antigua. Sin probar en otros
-  firmwares.
+  con que `pltrela` y `rela` de `dynlib_dynsec_t` estén donde dice el SDK. El log de la
+  prueba de la v2.2.2 lo confirma en la 13.60: no hay ninguna búsqueda en memoria.
+  Sin probar en otros firmwares.
 - Probado en una sola PS5 (v2.1.0, 25-12-2026, firmware 13.60, Pragmata y Crisis
   Core: Final Fantasy VII, sin log): la escritura con `kernel_proc_copyin()` del SDK
   (firmware 8.40 a 13.60), que sustituye a código sin licencia, y el firmware que
@@ -233,19 +233,26 @@ en la investigación de la v1.6, y aquí no está ese código para comprobarlos:
   su autor (31-12-2026, sin indicar el juego). Las demás versiones 14.xx están sin
   probar. El patrón de `getAppInfoFromDB` de la 14.40 viene del PR 55 de
   ps-patch-system, probado allí en la 14.42.
-- Sin probar en una PS5: reconocer el servidor propio por su proceso padre y la búsqueda
-  en trozos de 1 MiB. Los dos fallos que arreglan se vieron en la 14.10. Si el
-  lanzador murió por SIGKILL y su servidor sigue vivo, en la 14.10 sigue saliendo «No se
-  pudo comprobar de quién es el proceso patch-server.elf».
-- Probado en una sola PS5 (v2.2.1, 02-01-2027, sin log ni medida): `patch.elf` consulta
-  la caché de todos los patrones de GetAppInfo antes de escanear, y la carga es casi
-  instantánea según el dueño. Sin probar en otros firmwares. Si se añade un patrón para
-  un firmware en el que ya encajaba otro, se debe subir `UPDATE_VER`
-  (`shared/backup_path.h`), porque si no se sigue usando la dirección guardada.
-- Sin probar en una PS5: no activar `kVRR` en los juegos con VRR de tipo B (bit 19 de
-  `ATTRIBUTE3`), porque el sistema rechaza los dos a la vez. Viene del PR 61 de
-  ps-patch-system, probado allí por su autor con Ghost of Yotei (PPSA26344) en una PS5
-  Pro con 14.00.
+- Probado en una sola PS5 (debug de los PR 26, 29 y 30 juntos, 02-01-2027, firmware
+  13.60, Pragmata y Crisis Core: Final Fantasy VII, con log): los juegos siguen
+  funcionando, Pragmata a 120 Hz con VRR, y el servidor propio se reconoce por su proceso
+  padre al cargar dos veces. El log no confirma los 120 Hz en Crisis Core, porque acaba
+  con el juego abierto.
+- Sin probar en una PS5: la búsqueda en trozos de 1 MiB (el fallo se vio en la 14.10), el
+  aviso de que la consola rechaza los 120 Hz (*issue* 28, 14.23) y cerrar el servidor
+  propio si arranca ps-patch-system en la 13.60 o la 14.10. Si el lanzador murió por
+  SIGKILL y su servidor sigue vivo, en esos firmwares sigue saliendo «No se pudo comprobar
+  de quién es el proceso patch-server.elf».
+- Probado en una sola PS5 (v2.2.1, 02-01-2027, firmware 13.60, sin log ni medida):
+  `patch.elf` consulta la caché de todos los patrones de GetAppInfo antes de escanear, y
+  la carga es casi instantánea según el dueño. Sin probar en otros firmwares. Si se
+  añade un patrón para un firmware en el que ya encajaba otro, se debe subir
+  `UPDATE_VER` (`shared/backup_path.h`), porque si no se sigue usando la dirección
+  guardada.
+- Sin probar aquí con un juego de ese tipo: no activar `kVRR` en los juegos con VRR de
+  tipo B (bit 19 de `ATTRIBUTE3`), porque el sistema rechaza los dos a la vez. Viene del
+  PR 61 de ps-patch-system, probado allí por su autor con Ghost of Yotei (PPSA26344) en
+  una PS5 Pro con 14.00.
 - ps5-vicefx engancha `sceVideoOutRegisterBuffers2` en su juego. Aquí solo se
   enganchan `sceVideoOutOpen` y `sceVideoOutRegisterBuffers`.
 - Hallazgos que se dejaron así en las revisiones de la v1.6.1:
