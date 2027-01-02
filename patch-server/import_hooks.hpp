@@ -32,13 +32,17 @@ struct module_view
 struct hfr_module
 {
     uintptr_t mapbase;
-    bool scanned;  // its whole memory was already searched (slow, used only as a fallback)
+    bool table_ok;      // its import table could be used
+    bool search_again;  // its whole memory can still be searched on a later load (a fallback)
     std::vector<import_slot> slots;
 };
 
 /**
  * Hooks the module's imports. It is called again on every module load, at the cost of
  * one read per slot, to retry a failed write and to restore a hook that the system
- * overwrote when it linked a slot later. Returns how many slots hold their hook.
+ * overwrote when it linked a slot later. waited belongs to the game: only its first
+ * module that is searched in vain waits for the system to link the game. A module where
+ * only one function is found waits too, apart from that one. Returns how many slots hold
+ * their hook.
  **/
-size_t hook_module(const pid_t pid, const module_view& mod, const import_hook (&hooks)[kHookedImports], hfr_module& state);
+size_t hook_module(const pid_t pid, const module_view& mod, const import_hook (&hooks)[kHookedImports], hfr_module& state, bool& waited);

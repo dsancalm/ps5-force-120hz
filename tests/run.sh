@@ -40,9 +40,19 @@ g++ -std=c++17 -Wall -Wextra -Werror $san \
     tests/ps4_title_test.cpp -o "$tmp/ps4_title_test"
 "$tmp/ps4_title_test"
 
+g++ -std=c++20 -Wall -Wextra -Werror $san '-D__FUNCSIG__="test"' \
+    tests/shellcore_attribute_test.cpp host/shellcode/shellcore_attribute.cpp \
+    -o "$tmp/shellcore_attribute_test"
+"$tmp/shellcore_attribute_test"
+
 g++ -std=c++17 -Wall -Wextra -Werror $san \
     tests/lang_test.cpp -o "$tmp/lang_test"
 "$tmp/lang_test"
+
+# without -Werror: g++ warns about the initialized extern "C" flag, which clang accepts
+g++ -std=c++20 -Wall -Wextra $san -DFORCE120HZ_RELEASE '-D__FUNCSIG__="test"' \
+    tests/videoout_notice_test.cpp -o "$tmp/videoout_notice_test"
+"$tmp/videoout_notice_test"
 
 gcc -std=gnu2x -Wall -Wextra -Werror $san \
     -c shared/sys_state.c -o "$tmp/sys_state.o"

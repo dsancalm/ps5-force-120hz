@@ -86,7 +86,8 @@ en el proyecto original:
 1. **Desbloqueo del atributo HFR en `SceShellCore`.**
    Se instala un hook sobre `GetAppInfo` que, por cada juego de PS5 que se lanza,
    activa los bits `kHFR` y `kVRR` de sus atributos de aplicación. Con ello el
-   sistema acepta alta tasa de refresco / VRR para ese título.
+   sistema acepta alta tasa de refresco / VRR para ese título. Si el juego ya pide el
+   otro tipo de VRR (tipo B), `kVRR` se deja como está.
 
 2. **Reconfiguración de la salida de vídeo dentro del juego.**
    `SceShellCore` avisa al payload residente cada vez que arranca un juego. El
@@ -99,8 +100,8 @@ en el proyecto original:
    la tabla de importaciones de cada uno de sus módulos. Antes recorría toda la
    memoria del juego con él parado, lo que en un juego grande era muy lento. Solo
    se escribe donde la tabla y el contenido actual coinciden. Si una tabla no se
-   puede leer, o lo que señala no se puede enganchar, se utiliza una vez la
-   búsqueda anterior.
+   puede leer, o lo que señala no se puede enganchar, se recorre la memoria de ese
+   módulo, con menos lecturas y más grandes que antes.
 
    La versión debug anota en su log cuánto tiempo estuvo parado cada juego
    (`stopped for … ms`). En una PS5 con la v2.0.0, Pragmata (PPSA02530) salió a
@@ -182,9 +183,19 @@ continuación se indican los mensajes, en castellano / inglés:
   vez por juego, cuando el juego registra sus buffers de vídeo
   (`sceVideoOutRegisterBuffers`), los 120 Hz siguen sin activarse y el sistema
   responde que esa salida de vídeo no los admite. Si más tarde se activan, se
-  muestra también el aviso de «120Hz activado». Si no se muestra ninguno de los
-  dos, no se pudo activar por otro motivo (un error del sistema al consultarlo o al
-  aplicarlo), que la versión debug indica.
+  muestra también el aviso de «120Hz activado».
+- `No se pudo activar 120Hz: la consola lo ha rechazado en este juego.` /
+  `Could not turn on 120Hz: the console rejected it in this game.`: en el mismo caso
+  que el aviso anterior, pero cuando la salida admite los 120 Hz y el sistema devuelve
+  un error al aplicarlos. Solo se muestra uno de los dos por juego. La versión debug
+  indica el código de error.
+
+  Los dos avisos de «No se pudo activar 120Hz» necesitan que el juego llame a
+  `sceVideoOutRegisterBuffers`. Un juego que registra sus buffers de otra forma, por
+  ejemplo con `sceVideoOutRegisterBuffers2`, no los muestra. Por tanto, si no se muestra
+  ninguno de ellos ni el de «120Hz activado», los 120 Hz no se activaron por uno de estos
+  motivos: el juego es de ese tipo, el sistema devolvió un error al consultar la salida o
+  el parche no llegó al juego. La versión debug muestra el código del error del sistema.
 - `Detenido. El parche de 120 Hz ya no se aplicará a los juegos que abras.` /
   `Stopped. The 120 Hz patch will no longer be applied to games you open.`: al
   pararlo (ver [Cómo pararlo](#cómo-pararlo)).
@@ -212,8 +223,8 @@ resultado se puede utilizar el
 
 | Juego | PPSA | Firmware | Versiones probadas | Resultado | Probado por |
 |-------|------|----------|--------------------|-----------|-------------|
-| Pragmata | PPSA02530 | 13.60 | v1.0.0, v1.6.2, v2.0.0 (debug), v2.1.0 (debug), v2.2.0 (debug) | ✅ Funciona sin problemas, 120 Hz con VRR | [@dsancalm](https://github.com/dsancalm) |
-| Crisis Core: Final Fantasy VII | — | 13.60 | v2.1.0 (debug), v2.2.0 (debug) | ✅ Funciona sin problemas | [@dsancalm](https://github.com/dsancalm) |
+| Pragmata | PPSA02530 | 13.60 | v1.0.0, v1.6.2, v2.0.0 (debug), v2.1.0 (debug), v2.2.0 (debug), v2.2.2 (debug) | ✅ Funciona sin problemas, 120 Hz con VRR | [@dsancalm](https://github.com/dsancalm) |
+| Crisis Core: Final Fantasy VII | PPSA07810 | 13.60 | v2.1.0 (debug), v2.2.0 (debug), v2.2.2 (debug) | ✅ Funciona sin problemas | [@dsancalm](https://github.com/dsancalm) |
 | — | — | 14.10 | v2.2.0 (debug) | ✅ Funciona | [@EvilPanda666](https://github.com/EvilPanda666) |
 
 ## Compilar
@@ -291,7 +302,7 @@ inglés (ver [Versiones](#versiones-normal-y-debug)), e indica qué se ha encont
 | Qué encuentra | Aviso (tras `120hz-force.elf: `), castellano / inglés |
 |---|---|
 | el proceso `patch-web.elf` (la web de ps-patch-system; 120hz-force no la usa) | el mismo aviso que en [Si ps-patch-system arranca después](#si-ps-patch-system-arranca-después), según su ajuste de 120 Hz (desde la v1.6) |
-| un proceso `patch-server.elf` **sin** la marca propia de 120hz-force (un hilo llamado `120hz-force-srv` desde la v1.6.3, `ps5120hz-srv` de la v1.4 a la v1.6.2) | `ps-patch-system (o ps5120hz <= v1.2) ya está activo (proceso patch-server.elf). No se aplica nada y se cierra.` / `ps-patch-system (or ps5120hz <= v1.2) is already running (process patch-server.elf). Nothing is applied and it closes.` |
+| un proceso `patch-server.elf` **sin** la marca propia de 120hz-force (un hilo llamado `120hz-force-srv` desde la v1.6.3, `ps5120hz-srv` de la v1.4 a la v1.6.2; si no se pueden leer los hilos, como en los firmwares 13.60 y 14.10, cuenta como marca que lo haya iniciado un `120hz-force.elf` que sigue en marcha) | `ps-patch-system (o ps5120hz <= v1.2) ya está activo (proceso patch-server.elf). No se aplica nada y se cierra.` / `ps-patch-system (or ps5120hz <= v1.2) is already running (process patch-server.elf). Nothing is applied and it closes.` |
 | algo escuchando en el puerto **23900** (el de la web de ps-patch-system) | `El puerto 23900 (el de la web de ps-patch-system) ya está en uso: puede ser ps-patch-system u otro programa. No se aplica nada y se cierra.` / `Port 23900 (ps-patch-system's web) is already in use: it may be ps-patch-system or another program. Nothing is applied and it closes.` |
 | algo escuchando en el **23916** (su servidor) sin que haya un `patch-server.elf` | igual, con `El puerto 23916 (el del servidor de ps-patch-system)…` / `Port 23916 (ps-patch-system's server)…` |
 | un `patch-server.elf` **con** la marca: 120hz-force ya se cargó en este arranque | `120hz-force ya se cargó desde que se encendió la consola (proceso patch-server.elf). Para cargarlo otra vez o actualizarlo, reinicia la PS5 y carga solo 120hz-force.elf. No se aplica nada y se cierra.` / `120hz-force was already loaded since the console was turned on (process patch-server.elf). To load it again or update it, reboot the PS5 and load only 120hz-force.elf. Nothing is applied and it closes.` |

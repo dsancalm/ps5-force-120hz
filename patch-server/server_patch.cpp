@@ -104,6 +104,7 @@ struct hfr_game
     import_hook hooks[kHookedImports];
     uintptr_t on_addr;
     bool on;
+    bool link_waited;  // hook_module() already waited for the system to link the game
     // sceVideoOut import slots of each module, by handle
     std::unordered_map<uint32_t, hfr_module> modules;
 };
@@ -183,7 +184,7 @@ static size_t do_120hz_patch(const pid_t pid, std::vector<dynlib_info>& infos)
         if (module_handle != game.vo_handle)
         {
             const module_view mod = {info.path, info.obj.dynsec, info.obj.mapbase, info.obj.mapsize};
-            hooked += hook_module(pid, mod, game.hooks, game.modules[module_handle]);
+            hooked += hook_module(pid, mod, game.hooks, game.modules[module_handle], game.link_waited);
         }
     }
     return hooked;

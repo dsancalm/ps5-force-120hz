@@ -34,9 +34,9 @@ const char* pps_notice(pps_120hz setting, int lang_id)
                    "If you want 120 Hz, turn it on in ps-patch-system (setting \"Patch VideoOut for 120hz\").");
 }
 
-own_server_action pps_own_server_action(pid_t server, check_result has_own_mark)
+own_server_action pps_own_server_action(pid_t server, check_result is_ours)
 {
-    if (server > 0 && has_own_mark == CHECK_YES)
+    if (server > 0 && is_ours == CHECK_YES)
     {
         return OWN_SERVER_KILL;
     }
@@ -46,4 +46,9 @@ own_server_action pps_own_server_action(pid_t server, check_result has_own_mark)
 bool pps_is_own_server_mark(const char* tdname, size_t n)
 {
     return strncmp(tdname, OWN_SERVER_MARK, n) == 0 || strncmp(tdname, OLD_OWN_SERVER_MARK, n) == 0;
+}
+
+bool pps_is_own_launcher(const char* comm, size_t n)
+{
+    return strncmp(comm, OWN_LAUNCHER_NAME, n) == 0 || strncmp(comm, OLD_WATCH_NAME, n) == 0;
 }

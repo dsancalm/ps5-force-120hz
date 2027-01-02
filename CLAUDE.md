@@ -44,8 +44,9 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
 - `extern/`: submódulos `prospero-elfldr` y `pugixml`. El primero es GPLv3 y se
   incluye como submódulo para no copiar su fuente, pero se enlaza en el ELF.
 - `tests/`: tests en el PC (detección, escaneo de memoria, tablas de importación,
-  búsqueda de la llamada a GetAppInfo, título PS4, idioma, helpers de
-  `shared/`/`host/` y `sigqueue`, con ASan/UBSan en `tests/run.sh`, y `release.sh`).
+  búsqueda de la llamada a GetAppInfo, atributos HFR/VRR, título PS4, idioma, avisos de
+  VideoOut, helpers de `shared/`/`host/` y `sigqueue`, con ASan/UBSan en
+  `tests/run.sh`, y `release.sh`).
 - `cmake/`, `build.sh`, `.github/workflows/build.yml`: compilación.
 - `release.sh` y `changes/`: versión, texto de la release y changelog a partir de
   notas bilingües (ver «Versiones y releases»). `changes/` solo existe si hay
@@ -118,8 +119,11 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
 - `PAYLOAD_NAME` (CMake raíz) es el nombre del ELF. `shared/notify.c` prefija
   `"<PAYLOAD_NAME>: "` solo cuando está definido. El shellcode no lo define, y sus
   avisos llevan `120hz-force.elf: ` escrito en el propio texto.
-- La versión normal solo avisa cuando los 120 Hz están activos de verdad. No se
-  deben añadir avisos que puedan salir en falso.
+- La versión normal solo avisa cuando los 120 Hz están activos de verdad, o cuando el
+  sistema responde que la salida no los admite o los rechaza con un error
+  (`sceVideoOutConfigureOutput`). Un error al consultarlo
+  (`sceVideoOutIsOutputSupported`) no se avisa. No se deben añadir avisos que puedan
+  salir en falso.
 
 ## Reglas de seguridad
 
@@ -132,7 +136,10 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   `OWN_SERVER_MARK` (`"120hz-force-srv"`, máximo 16 caracteres, definido en
   `shared/server_data.h`). Si se cambia, se rompe la detección. El lanzador reconoce
   también `OLD_OWN_SERVER_MARK` (`"ps5120hz-srv"`, v1.4–v1.6.2, cuando se llamaba
-  ps5120hz, también en `shared/server_data.h`), que no se debe cambiar.
+  ps5120hz, también en `shared/server_data.h`), que no se debe cambiar. En la 13.60 y la
+  14.10 el kernel no da los hilos de un proceso (`sysctl` con errno 2, ENOENT). Si no se
+  pueden leer, el servidor es nuestro cuando su proceso padre es `120hz-force.elf` (o
+  `ps5120hz.elf`), que queda en marcha como vigilante (`is_own_server`).
 - Es obligatorio reiniciar la PS5 para actualizar o recargar (decisión del dueño,
   15-12-2026), porque la caché de offsets cambió de nombre y el parche de
   `SceShellCore` de la carga anterior permanece. Si el lanzador ve un servidor con la
@@ -165,10 +172,19 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   retrasa al juego. No se debe recorrer la memoria de los módulos en el camino normal.
   El hueco se obtiene de `import_slots_find()`, que lee la tabla de importaciones que
   guarda el kernel (`dynlib_dynsec_t`), y casi ningún módulo importa `sceVideoOut`.
-- `import_slots_find()` devuelve -1 (no 0) ante cualquier tabla rara, porque 0
-  significa «no lo importa» y deja el módulo sin hook y sin buscar. Con -1 se usa la
-  búsqueda antigua (`scan_slots`), una vez por módulo. También se usa si en la
-  carga siguiente los huecos siguen sin poder engancharse.
+- `import_slots_find()` devuelve un valor negativo (`-__LINE__`, no 0) ante cualquier
+  tabla rara, porque 0 significa «no lo importa» y deja el módulo sin hook y sin buscar.
+  En ese caso se busca en la memoria del módulo (`scan_slots`), al cargarlo y, si no se
+  encontraron las dos funciones, otra vez en la carga siguiente. Como la búsqueda es
+  rápida, puede acabar antes de que el sistema enlace el juego: el primer módulo en el
+  que no encuentra nada espera 100 ms y se repite. Es una sola espera por juego
+  (`link_waited`), porque casi ningún módulo importa `sceVideoOut`. Un módulo en el que
+  solo encuentra una de las dos funciones espera aparte, sin gastar la del juego. También
+  se usa si en la carga siguiente los huecos siguen sin poder engancharse.
+- `import_slots_scan()` lee el módulo una sola vez, en trozos de 1 MiB. Con los 8 KiB
+  de antes y una pasada por función, dos juegos estuvieron parados 4 y 16 s en una PS5
+  con 14.10. No se sabe por qué la tabla de esos módulos no valía: el log de la debug
+  indica ahora el módulo, la línea que la rechazó y sus tamaños.
 - Un hueco solo se escribe si contiene la función real o el salto *lazy* del
   propio módulo (`import_slot_ready`). Un valor sin la base del módulo indica que el
   sistema aún no lo ha enlazado y pisaría el hook. Cualquier otro valor es el hook de
@@ -201,13 +217,13 @@ en la investigación de la v1.6, y aquí no está ese código para comprobarlos:
 ## Sin probar o sin arreglar a propósito
 
 - Sin probar en una PS5: que `ki_tdname` refleje el nombre que pone
-  `pthread_set_name_np` (`OWN_SERVER_MARK`). Si no lo hace, cada recarga de
-  120hz-force se tomaría por ps-patch-system.
+  `pthread_set_name_np` (`OWN_SERVER_MARK`). Si no lo hace, cada recarga de 120hz-force
+  se tomaría por ps-patch-system. En la 13.60 y la 14.10 no se llega a leer.
 - Probado en una sola PS5 (v2.0.0, 23-12-2026, Pragmata, PPSA02530): el juego estuvo parado
   11 ms al arrancar y 1-5 ms por módulo, y el televisor pasó a 120 Hz. Es compatible
-  con que `pltrela` y `rela` de `dynlib_dynsec_t` estén donde dice el SDK, pero el
-  log no dice si se usó la tabla o la búsqueda antigua. Sin probar en otros
-  firmwares.
+  con que `pltrela` y `rela` de `dynlib_dynsec_t` estén donde dice el SDK. El log de la
+  prueba de la v2.2.2 lo confirma en la 13.60: no hay ninguna búsqueda en memoria.
+  Sin probar en otros firmwares.
 - Probado en una sola PS5 (v2.1.0, 25-12-2026, firmware 13.60, Pragmata y Crisis
   Core: Final Fantasy VII, sin log): la escritura con `kernel_proc_copyin()` del SDK
   (firmware 8.40 a 13.60), que sustituye a código sin licencia, y el firmware que
@@ -218,15 +234,31 @@ en la investigación de la v1.6, y aquí no está ese código para comprobarlos:
   su autor (31-12-2026, sin indicar el juego). Las demás versiones 14.xx están sin
   probar. El patrón de `getAppInfoFromDB` de la 14.40 viene del PR 55 de
   ps-patch-system, probado allí en la 14.42.
-- En la 14.10, cargar el ELF dos veces sin reiniciar dio «No se pudo comprobar de quién
-  es el proceso patch-server.elf» en vez del aviso de que ya se había cargado, según el
-  mismo reporte. La debug guarda el errno en el log.
-- Sin probar en una PS5: que `patch.elf` consulte la caché de todos los patrones de
-  GetAppInfo antes de escanear. Si se añade un patrón para un firmware en el que ya
-  encajaba otro, se debe subir `UPDATE_VER` (`shared/backup_path.h`), porque si no se
-  sigue usando la dirección guardada.
+- Probado en una sola PS5 (debug de los PR 26, 29 y 30 juntos, 02-01-2027, firmware
+  13.60, Pragmata y Crisis Core: Final Fantasy VII, con log): los juegos siguen
+  funcionando, Pragmata a 120 Hz con VRR, y el servidor propio se reconoce por su proceso
+  padre al cargar dos veces. El log no confirma los 120 Hz en Crisis Core, porque acaba
+  con el juego abierto.
+- Sin probar en una PS5: la búsqueda en trozos de 1 MiB (el fallo se vio en la 14.10),
+  su espera cuando solo se encuentra una de las dos funciones (posterior a esa prueba),
+  el aviso de que la consola rechaza los 120 Hz (*issue* 28, 14.23) y cerrar el servidor
+  propio si arranca ps-patch-system en la 13.60 o la 14.10. Si el lanzador murió por
+  SIGKILL y su servidor sigue vivo, en esos firmwares sigue saliendo «No se pudo
+  comprobar de quién es el proceso patch-server.elf».
+- Probado en una sola PS5 (v2.2.1, 02-01-2027, firmware 13.60, sin log ni medida):
+  `patch.elf` consulta la caché de todos los patrones de GetAppInfo antes de escanear, y
+  la carga es casi instantánea según el dueño. Sin probar en otros firmwares. Si se
+  añade un patrón para un firmware en el que ya encajaba otro, se debe subir
+  `UPDATE_VER` (`shared/backup_path.h`), porque si no se sigue usando la dirección
+  guardada.
+- Sin probar aquí con un juego de ese tipo: no activar `kVRR` en los juegos con VRR de
+  tipo B (bit 19 de `ATTRIBUTE3`), porque el sistema rechaza los dos a la vez. Viene del
+  PR 61 de ps-patch-system, probado allí por su autor con Ghost of Yotei (PPSA26344) en
+  una PS5 Pro con 14.00.
 - ps5-vicefx engancha `sceVideoOutRegisterBuffers2` en su juego. Aquí solo se
-  enganchan `sceVideoOutOpen` y `sceVideoOutRegisterBuffers`.
+  enganchan `sceVideoOutOpen` y `sceVideoOutRegisterBuffers`. Los avisos de que no se
+  pudo activar salen del segundo, por lo que un juego que solo importa el primero no los
+  muestra.
 - Hallazgos que se dejaron así en las revisiones de la v1.6.1:
   - **resuelto**: el servidor escucha ahora en `INADDR_LOOPBACK` (`127.0.0.1`).
     Sigue sin `SO_RCVTIMEO` a propósito, para no cortar a un `SceShellCore`

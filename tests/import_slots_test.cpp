@@ -1,7 +1,7 @@
 // PC tests for shared/import_slots.c (v2.0.0), which finds in the import table where a
 // game keeps the address of sceVideoOutOpen. A wrong answer writes a hook over the
 // game's memory, and answering "none" for a misread table leaves the game without
-// 120Hz and no warning, so unreadable or odd tables must return -1 (search the memory).
+// 120Hz and no warning, so unreadable or odd tables must return a negative value (search the memory).
 
 #include "../shared/import_slots.h"
 
@@ -28,7 +28,9 @@ static int failures = 0;
 
 // memory by start address: the kernel's tables and the game's
 static std::map<uintptr_t, std::vector<uint8_t>> g_kernel, g_game;
-static size_t g_kernel_bytes = 0;
+static size_t g_kernel_bytes = 0, g_game_reads = 0;
+static uintptr_t g_hole = 0;    // unreadable 16 KB page of the game, if any
+static bool g_hole_silent = false;  // a read into the hole returns 0, like mdbg_copyout() after a partial read
 
 static int read_from(const std::map<uintptr_t, std::vector<uint8_t>>& mem, const uintptr_t addr, void* buf, const size_t len)
 {
@@ -55,7 +57,21 @@ extern "C" int kernel_copyout(unsigned long kaddr, void* buf, unsigned long len)
 
 extern "C" int userland_copyout_(pid_t, intptr_t addr, void* buf, size_t len, const char*)
 {
-    return read_from(g_game, (uintptr_t)addr, buf, len);
+    g_game_reads++;
+    const uintptr_t a = (uintptr_t)addr;
+    if (g_hole && a < g_hole + 0x4000 && a + len > g_hole)
+    {
+        if (a < g_hole)
+        {
+            read_from(g_game, a, buf, g_hole - a);
+        }
+        return g_hole_silent ? 0 : -1;
+    }
+    return read_from(g_game, a, buf, len);
+}
+
+extern "C" void evlog(const char*, ...)
+{
 }
 
 static const uintptr_t kBase = 0x800000000ul;
@@ -199,8 +215,8 @@ static void test_find(void)
 static void test_bad_tables(void)
 {
     g_kernel.clear();
-    EXPECT(find() == -1, "an unreadable dynsec is not 'no imports'");
-    EXPECT(import_slots_find(0, kBase, kSize, kNids, 2, g_out, 8) == -1, "nor is a missing one");
+    EXPECT(find() < 0, "an unreadable dynsec is not 'no imports'");
+    EXPECT(import_slots_find(0, kBase, kSize, kNids, 2, g_out, 8) < 0, "nor is a missing one");
 
     for (const int field : {kFieldSymtab, kFieldStrtab, kFieldPltrela, kFieldRela})
     {
@@ -209,7 +225,7 @@ static void test_bad_tables(void)
         d[field] = 0x800001000ul;
         g_kernel[d[field]] = table;
         put(kDynsec, d);
-        EXPECT(find() == -1, "a table outside the kernel means another layout");
+        EXPECT(find() < 0, "a table outside the kernel means another layout");
     }
     for (const int field : {kFieldSymtabSize, kFieldPltrelaSize, kFieldRelaSize})
     {
@@ -217,32 +233,32 @@ static void test_bad_tables(void)
         d[field] += 1;
         g_kernel[d[field - 1]].resize(d[field]);
         put(kDynsec, d);
-        EXPECT(find() == -1, "a size that is not a whole number of entries means another layout");
+        EXPECT(find() < 0, "a size that is not a whole number of entries means another layout");
     }
     std::vector<uint64_t> d = load(game());
     d[kFieldPltrelaSize] = d[kFieldRelaSize] = 0;
     put(kDynsec, d);
-    EXPECT(find() == -1, "imported by a module without a single relocation means another layout");
+    EXPECT(find() < 0, "imported by a module without a single relocation means another layout");
 
     Module m = game();
     m.rela.assign(64ul * 1024 * 1024 / sizeof(Elf64_Rela) + 1, reloc(0x2000, 0, 8));
     load(m);
-    EXPECT(find() == -1, "an absurd size is refused, not read");
+    EXPECT(find() < 0, "an absurd size is refused, not read");
 
     m = game();
     m.plt[0] = reloc(0x1000, m.sym.size(), 7);
     load(m);
-    EXPECT(find() == -1, "a relocation to a symbol that doesn't exist means another layout");
+    EXPECT(find() < 0, "a relocation to a symbol that doesn't exist means another layout");
 
     m = game();
     m.plt[1] = reloc(kSize - 7, 2, 7);
     load(m);
-    EXPECT(find() == -1, "a slot that ends outside the module is never returned");
+    EXPECT(find() < 0, "a slot that ends outside the module is never returned");
 
     m = game();
     m.plt.resize(1);
     load(m);
-    EXPECT(find() == -1, "imported but without a slot: search the memory instead of giving up");
+    EXPECT(find() < 0, "imported but without a slot: search the memory instead of giving up");
 
     m = game();
     m.str.resize(m.str.size() - 10);  // the last name is cut short
@@ -276,11 +292,54 @@ static void test_ready(void)
     }
 }
 
+static void test_scan(void)
+{
+    static const uintptr_t targets[] = {0x900001230ul, 0x900004560ul};
+    static const size_t kMB = 1024 * 1024, size = 3 * kMB + 0x4000;
+    const auto put_slot = [](const size_t off, const uintptr_t value) { memcpy(&g_game[kBase][off], &value, sizeof(value)); };
+    import_slot out[4] = {};
+    const auto scan = [&](const size_t mapsize) {
+        g_game_reads = 0;
+        return import_slots_scan(1, kBase, mapsize, targets, 2, out, 4);
+    };
+
+    g_game.clear();
+    g_game[kBase].resize(size);
+    EXPECT(scan(size) == 0, "a module without them has no slots");
+    // The game is stopped during the search. With 8 KB reads, one PS5 game waited 16 s.
+    EXPECT(g_game_reads == 4, "the module is read once for both functions, in 1 MB pieces");
+
+    put_slot(8, targets[1]);
+    put_slot(kMB - 8, targets[0]);
+    put_slot(size - 8, targets[0]);
+    EXPECT(scan(size) == 3 && out[0].addr == kBase + 8 && out[0].which == 1 && out[1].addr == kBase + kMB - 8 && out[1].which == 0 && out[2].addr == kBase + size - 8,
+           "every slot is found, up to the last one, each with its own function");
+    EXPECT(scan(size - 1) == 2, "a slot that ends outside the module is never returned");
+    put_slot(16, targets[0]);
+    put_slot(24, targets[0]);
+    EXPECT(scan(size) == 4, "more slots than fit are dropped, not written past the end");
+
+    g_game[kBase].assign(size, 0);
+    for (const bool silent : {false, true})
+    {
+        g_hole_silent = silent;
+        // the first piece leaves a slot in the buffer at the same place as the hole of the second one
+        put_slot(0x8000, targets[0]);
+        put_slot(kMB + 0x7ff8, targets[0]);
+        put_slot(kMB + 0xc000, targets[1]);
+        g_hole = kBase + kMB + 0x8000;
+        EXPECT(scan(size) == 3 && out[0].addr == kBase + 0x8000 && out[1].addr == kBase + kMB + 0x7ff8 && out[2].addr == kBase + kMB + 0xc000,
+               "a page that can't be read hides only its own slots, and no slot is made up from an earlier read");
+    }
+    g_hole = 0;
+}
+
 int main(void)
 {
     test_find();
     test_bad_tables();
     test_ready();
+    test_scan();
     if (failures)
     {
         fprintf(stderr, "%d failure(s)\n", failures);
