@@ -182,6 +182,14 @@ int main(void)
         EXPECT(hook_module(1, kMod, kHooks, s, g_waited) == 1 && g_mem[0x800005000] == kHookOpen, "and one linked later, on the next load");
     }
 
+    // The game itself may import only sceVideoOutOpen, and another module may be linked later.
+    s = {};
+    reset(-1, kOpen, 0);
+    hook_module(1, kMod, kHooks, s, g_waited);
+    s = {};
+    g_links_on_sleep = true;
+    EXPECT(hook_module(1, kMod, kHooks, s, g_waited) == 1 && g_mem[kSlotB] == kHookRegBuf, "a module that imports one function does not use up the wait of the others");
+
     s = {};
     reset(-1, 0, 0);
     for (int i = 0; i < 5; i++)

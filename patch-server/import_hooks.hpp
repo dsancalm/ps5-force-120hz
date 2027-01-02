@@ -41,7 +41,8 @@ struct hfr_module
  * Hooks the module's imports. It is called again on every module load, at the cost of
  * one read per slot, to retry a failed write and to restore a hook that the system
  * overwrote when it linked a slot later. waited belongs to the game: only its first
- * module where a search misses a function waits for the system to link the game. Returns how
- * many slots hold their hook.
+ * module that is searched in vain waits for the system to link the game. A module where
+ * only one function is found waits too, apart from that one. Returns how many slots hold
+ * their hook.
  **/
 size_t hook_module(const pid_t pid, const module_view& mod, const import_hook (&hooks)[kHookedImports], hfr_module& state, bool& waited);

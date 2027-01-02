@@ -188,7 +188,7 @@ Spanish / English:
   with `sceVideoOutRegisterBuffers2`, does not show them. So, if neither they nor "120Hz
   on" are shown, 120 Hz is off for one of these reasons: the game is of that kind, the
   system returned an error while checking the output, or the patch did not reach the game.
-  The debug build shows the error codes.
+  The debug build shows the code of the system error.
 - `Detenido. El parche de 120 Hz ya no se aplicará a los juegos que abras.` /
   `Stopped. The 120 Hz patch will no longer be applied to games you open.`: when it is
   stopped (see [Stopping it](#stopping-it)).
