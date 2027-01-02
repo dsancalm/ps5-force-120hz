@@ -190,9 +190,12 @@ continuación se indican los mensajes, en castellano / inglés:
   un error al aplicarlos. Solo se muestra uno de los dos por juego. La versión debug
   indica el código de error.
 
-  Si no se muestra ni el aviso de «120Hz activado» ni uno de los de «No se pudo activar
-  120Hz», el sistema devolvió un error al consultar si la salida admite los 120 Hz, o
-  bien el parche no llegó al juego. El log de la versión debug ayuda a distinguirlo.
+  Los dos avisos de «No se pudo activar 120Hz» necesitan que el juego llame a
+  `sceVideoOutRegisterBuffers`. Un juego que registra sus buffers de otra forma, por
+  ejemplo con `sceVideoOutRegisterBuffers2`, no los muestra. Por tanto, si no se muestra
+  ninguno de ellos ni el de «120Hz activado», los 120 Hz no se activaron por uno de estos
+  motivos: el juego es de ese tipo, el sistema devolvió un error al consultar la salida o
+  el parche no llegó al juego. La versión debug muestra los códigos de error.
 - `Detenido. El parche de 120 Hz ya no se aplicará a los juegos que abras.` /
   `Stopped. The 120 Hz patch will no longer be applied to games you open.`: al
   pararlo (ver [Cómo pararlo](#cómo-pararlo)).

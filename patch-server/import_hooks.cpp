@@ -83,10 +83,12 @@ size_t hook_module(const pid_t pid, const module_view& mod, const import_hook (&
         else
         {
             scan_slots(pid, mod, hooks, state);
-            if (state.slots.empty() && !waited)
+            if (!found_both(state) && !waited)
             {
-                // The game may not be linked yet, and there may not be another module load (see below).
+                // The game may not be linked yet, or only in part, and there may not be another
+                // module load (see below). A slot that is already hooked is not found again.
                 waited = true;
+                write_slots(pid, hooks, state);
                 usleep(100 * 1000);
                 scan_slots(pid, mod, hooks, state);
             }

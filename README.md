@@ -183,9 +183,12 @@ Spanish / English:
   error on applying it. Only one of the two is shown per game. The debug build shows the
   error code.
 
-  If none of the "120Hz on" and "Could not turn on 120Hz" notices is shown, either the
-  system returned an error while checking whether the output supports 120 Hz or the
-  patch did not reach the game. The log of the debug build helps to tell them apart.
+  The two "Could not turn on 120Hz" notices need the game to call
+  `sceVideoOutRegisterBuffers`. A game that registers its buffers in another way, such as
+  with `sceVideoOutRegisterBuffers2`, does not show them. So, if neither they nor "120Hz
+  on" are shown, 120 Hz is off for one of these reasons: the game is of that kind, the
+  system returned an error while checking the output, or the patch did not reach the game.
+  The debug build shows the error codes.
 - `Detenido. El parche de 120 Hz ya no se aplicará a los juegos que abras.` /
   `Stopped. The 120 Hz patch will no longer be applied to games you open.`: when it is
   stopped (see [Stopping it](#stopping-it)).

@@ -176,10 +176,10 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
   tabla rara, porque 0 significa «no lo importa» y deja el módulo sin hook y sin buscar.
   En ese caso se busca en la memoria del módulo (`scan_slots`), al cargarlo y, si no se
   encontraron las dos funciones, otra vez en la carga siguiente. Como la búsqueda es
-  rápida, puede acabar antes de que el sistema enlace el juego: el primer módulo en el que
-  no encuentra nada espera 100 ms y se repite. Es una sola espera por juego (`link_waited`),
-  porque casi ningún módulo importa `sceVideoOut`. También se usa si en la carga
-  siguiente los huecos siguen sin poder engancharse.
+  rápida, puede acabar antes de que el sistema enlace el juego: el primer módulo en el
+  que no encuentra las dos funciones espera 100 ms y se repite. Es una sola espera por
+  juego (`link_waited`), porque casi ningún módulo importa `sceVideoOut`. También se usa
+  si en la carga siguiente los huecos siguen sin poder engancharse.
 - `import_slots_scan()` lee el módulo una sola vez, en trozos de 1 MiB. Con los 8 KiB
   de antes y una pasada por función, dos juegos estuvieron parados 4 y 16 s en una PS5
   con 14.10. No se sabe por qué la tabla de esos módulos no valía: el log de la debug
@@ -238,11 +238,12 @@ en la investigación de la v1.6, y aquí no está ese código para comprobarlos:
   funcionando, Pragmata a 120 Hz con VRR, y el servidor propio se reconoce por su proceso
   padre al cargar dos veces. El log no confirma los 120 Hz en Crisis Core, porque acaba
   con el juego abierto.
-- Sin probar en una PS5: la búsqueda en trozos de 1 MiB (el fallo se vio en la 14.10), el
-  aviso de que la consola rechaza los 120 Hz (*issue* 28, 14.23) y cerrar el servidor
+- Sin probar en una PS5: la búsqueda en trozos de 1 MiB (el fallo se vio en la 14.10),
+  su espera cuando solo se encuentra una de las dos funciones (posterior a esa prueba),
+  el aviso de que la consola rechaza los 120 Hz (*issue* 28, 14.23) y cerrar el servidor
   propio si arranca ps-patch-system en la 13.60 o la 14.10. Si el lanzador murió por
-  SIGKILL y su servidor sigue vivo, en esos firmwares sigue saliendo «No se pudo comprobar
-  de quién es el proceso patch-server.elf».
+  SIGKILL y su servidor sigue vivo, en esos firmwares sigue saliendo «No se pudo
+  comprobar de quién es el proceso patch-server.elf».
 - Probado en una sola PS5 (v2.2.1, 02-01-2027, firmware 13.60, sin log ni medida):
   `patch.elf` consulta la caché de todos los patrones de GetAppInfo antes de escanear, y
   la carga es casi instantánea según el dueño. Sin probar en otros firmwares. Si se
@@ -254,7 +255,9 @@ en la investigación de la v1.6, y aquí no está ese código para comprobarlos:
   PR 61 de ps-patch-system, probado allí por su autor con Ghost of Yotei (PPSA26344) en
   una PS5 Pro con 14.00.
 - ps5-vicefx engancha `sceVideoOutRegisterBuffers2` en su juego. Aquí solo se
-  enganchan `sceVideoOutOpen` y `sceVideoOutRegisterBuffers`.
+  enganchan `sceVideoOutOpen` y `sceVideoOutRegisterBuffers`. Los avisos de que no se
+  pudo activar salen del segundo, por lo que un juego que solo importa el primero no los
+  muestra.
 - Hallazgos que se dejaron así en las revisiones de la v1.6.1:
   - **resuelto**: el servidor escucha ahora en `INADDR_LOOPBACK` (`127.0.0.1`).
     Sigue sin `SO_RCVTIMEO` a propósito, para no cortar a un `SceShellCore`
