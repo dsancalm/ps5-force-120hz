@@ -11,6 +11,46 @@ tag. What is not published yet is in `changes/`.
 
 ## Español
 
+### v2.2.2 — 2 ene 2027
+- Commits: `a08ab10` (docs: changelog of published versions), `e086d55` (fix:
+  recognize our own server when its threads can't be read), `96ed1d8` (fix:
+  search a game's memory in one pass of 1 MB reads), `19b3ab1` (docs: thread
+  list on 14.10 and the memory search in CLAUDE.md), `29af8c8` (fix: search
+  again for slots that were not linked during the first search), `b3218f6`
+  (fix: wait for the game to be linked once per game, not once per module),
+  `1d26721` (docs: reword the release notes of the double load and slow start
+  fixes), `6b6cf6a` (fix: keep VRR type B in the games that ask for it),
+  `a1c30a5` (fix: tell the user when the console rejects 120 Hz), `f5940e4`
+  (docs: v2.2.1 loading change tested on a PS5), `2ce1d65` (docs: PS5 test of
+  the joint debug build on firmware 13.60), `2792f3b` (fix: wait for a game
+  that is linked only in part), `57fe9f3` (fix: a partly linked module does
+  not use up the game's wait).
+- Al cargar el payload dos veces sin reiniciar, el aviso indica ahora que ya se había
+  cargado, también en los firmwares 13.60 y 14.10. Antes podía indicar que no se pudo
+  comprobar de quién era el proceso `patch-server.elf` (probado en una PS5 con firmware
+  13.60; sin probar en la 14.10). Con el mismo arreglo, 120hz-force ya puede cerrar su
+  servidor en esos firmwares si ps-patch-system arranca después (sin probar en una PS5).
+- Si la consola rechaza los 120 Hz con un error, ahora se muestra un aviso: `No se pudo
+  activar 120Hz: la consola lo ha rechazado en este juego.` Antes no se mostraba nada y
+  el juego se quedaba a 60 Hz. Se muestra una vez por juego, y solo en los juegos que
+  registran sus buffers con `sceVideoOutRegisterBuffers`. La falta del aviso la reportó
+  v0idwalker-ai855 en la issue 28 (el aviso en sí está sin probar en una PS5; en una con
+  firmware 13.60, Pragmata sigue pasando a 120 Hz).
+- Algunos juegos y aplicaciones ya no deberían quedarse parados varios segundos al
+  arrancar (esto está sin probar en una PS5 y el tiempo que ahorra no está medido; en una
+  con firmware 13.60, los juegos que no tenían el problema arrancan igual). En el firmware
+  14.10, dos de ellos esperaron 4 y 16 segundos, porque no se pudo leer la lista de
+  funciones que usan y se recorrió toda su memoria. Esa búsqueda hace ahora muchas menos
+  lecturas. El PR 56 de ps-patch-system, de edgar1016, también lee en trozos más grandes,
+  una sola vez para todas las funciones.
+- La versión debug anota en su log qué parte de un juego hubo que recorrer y por qué.
+- Los juegos que piden el otro tipo de VRR (tipo B), como Ghost of Yotei, lo conservan.
+  Hasta ahora 120hz-force activaba también el habitual, y el sistema no reconocía los
+  dos a la vez. Los demás juegos no cambian. El arreglo procede del PR 61 de
+  ps-patch-system, de yogesh1239, que lo probó allí en una PS5 Pro con firmware 14.00. En
+  este proyecto está sin probar con un juego de tipo B; en una PS5 con firmware 13.60,
+  Pragmata sigue a 120 Hz con VRR.
+
 ### v2.2.1 — 31 dic 2026
 - Commits: `8010c1d` (fix: use the cached GetAppInfo call site before scanning
   SceShellCore), `9a7b642` (docs: say which firmwares the cached call site
@@ -263,6 +303,45 @@ tag. What is not published yet is in `changes/`.
 ---
 
 ## English
+
+### v2.2.2 — Jan 2, 2027
+- Commits: `a08ab10` (docs: changelog of published versions), `e086d55` (fix:
+  recognize our own server when its threads can't be read), `96ed1d8` (fix:
+  search a game's memory in one pass of 1 MB reads), `19b3ab1` (docs: thread
+  list on 14.10 and the memory search in CLAUDE.md), `29af8c8` (fix: search
+  again for slots that were not linked during the first search), `b3218f6`
+  (fix: wait for the game to be linked once per game, not once per module),
+  `1d26721` (docs: reword the release notes of the double load and slow start
+  fixes), `6b6cf6a` (fix: keep VRR type B in the games that ask for it),
+  `a1c30a5` (fix: tell the user when the console rejects 120 Hz), `f5940e4`
+  (docs: v2.2.1 loading change tested on a PS5), `2ce1d65` (docs: PS5 test of
+  the joint debug build on firmware 13.60), `2792f3b` (fix: wait for a game
+  that is linked only in part), `57fe9f3` (fix: a partly linked module does
+  not use up the game's wait).
+- Loading the payload twice without a reboot now says that it was already loaded, also on
+  firmware 13.60 and 14.10. Before, it could say that it was not possible to check whose
+  process `patch-server.elf` was (tested on one PS5 with firmware 13.60; untested on
+  14.10). The same fix lets 120hz-force stop its own server on those firmwares if
+  ps-patch-system starts later (untested on a PS5).
+- If the console rejects 120 Hz with an error, a notice now says so: `Could not turn on
+  120Hz: the console rejected it in this game.` Before, nothing was shown and the game
+  stayed at 60 Hz. It is shown once per game, and only in games that register their
+  buffers with `sceVideoOutRegisterBuffers`. The missing notice was reported by
+  v0idwalker-ai855 in issue 28 (the notice itself is untested on a PS5; on one with
+  firmware 13.60, Pragmata still goes to 120 Hz).
+- Some games and apps should no longer stay frozen for several seconds on start-up (this
+  is untested on a PS5 and the time saved is not measured; on one with firmware 13.60,
+  games that did not have the problem still start as before). On firmware 14.10, two of them
+  waited 4 and 16 seconds, because the list of functions they use could not be read and
+  their whole memory was searched. That search now makes far fewer reads. ps-patch-system
+  PR 56, by edgar1016, also reads in bigger pieces, once for all functions.
+- The debug build logs which part of a game had to be searched and why.
+- Games that ask for the other kind of VRR (type B), such as Ghost of Yotei, keep it.
+  120hz-force used to turn on the usual kind as well, and the system did not recognize
+  the two together. Other games are not affected. The fix comes from ps-patch-system
+  PR 61, by yogesh1239, who tested it there on a PS5 Pro with firmware 14.00. In this
+  project it is untested with a type B game; on one PS5 with firmware 13.60, Pragmata
+  still runs at 120 Hz with VRR.
 
 ### v2.2.1 — Dec 31, 2026
 - Commits: `8010c1d` (fix: use the cached GetAppInfo call site before scanning
