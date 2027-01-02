@@ -83,7 +83,8 @@ relaunches and is not a log.
 1. **Unlocking the HFR app attribute in `SceShellCore`.**
    A hook is installed on `GetAppInfo`. For every PS5 game that launches, it turns on
    the `kHFR` and `kVRR` bits of its application attributes, so that the system
-   accepts high refresh rate / VRR for that title.
+   accepts high refresh rate / VRR for that title. If the game already asks for the
+   other kind of VRR (type B), `kVRR` is left as it is.
 
 2. **Reconfiguring video output inside the game.**
    `SceShellCore` notifies the resident payload each time a game starts. The

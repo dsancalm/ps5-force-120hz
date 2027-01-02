@@ -57,7 +57,13 @@ static void enableHFR(const char* title_id, ATTRIBUTE3& a3)
     dprintf("before (%s) pInfo->ps5.ATTRIBUTE3.all 0x%08x\n", title_id, a3.v);
     dprintf("before (%s) pInfo->ps5.ATTRIBUTE3.kHFR %d\n", title_id, a3.kHFR);
     dprintf("before (%s) pInfo->ps5.ATTRIBUTE3.kVRR %d\n", title_id, a3.kVRR);
-    a3.kHFR = a3.kVRR = true;
+    a3.kHFR = true;
+    // The system rejects a game with both VRR types, so a game with type B (Ghost of Yotei,
+    // PPSA26344) keeps only its own (from ps-patch-system PR 61).
+    if (!a3.kVRRTypeB)
+    {
+        a3.kVRR = true;
+    }
     dprintf("after (%s) pInfo->ps5.ATTRIBUTE3.kHFR %d\n", title_id, a3.kHFR);
     dprintf("after (%s) pInfo->ps5.ATTRIBUTE3.kVRR %d\n", title_id, a3.kVRR);
     dprintf("after (%s) pInfo->ps5.ATTRIBUTE3.all 0x%08x\n", title_id, a3.v);

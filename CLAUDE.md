@@ -44,8 +44,8 @@ Los juegos de PS4 se ignoran (`shared/ps4_title.h`).
 - `extern/`: submódulos `prospero-elfldr` y `pugixml`. El primero es GPLv3 y se
   incluye como submódulo para no copiar su fuente, pero se enlaza en el ELF.
 - `tests/`: tests en el PC (detección, escaneo de memoria, tablas de importación,
-  búsqueda de la llamada a GetAppInfo, título PS4, idioma, helpers de
-  `shared/`/`host/` y `sigqueue`, con ASan/UBSan en `tests/run.sh`, y `release.sh`).
+  búsqueda de la llamada a GetAppInfo, atributos HFR/VRR, título PS4, idioma, helpers
+  de `shared/`/`host/` y `sigqueue`, con ASan/UBSan en `tests/run.sh`, y `release.sh`).
 - `cmake/`, `build.sh`, `.github/workflows/build.yml`: compilación.
 - `release.sh` y `changes/`: versión, texto de la release y changelog a partir de
   notas bilingües (ver «Versiones y releases»). `changes/` solo existe si hay
@@ -225,6 +225,10 @@ en la investigación de la v1.6, y aquí no está ese código para comprobarlos:
   GetAppInfo antes de escanear. Si se añade un patrón para un firmware en el que ya
   encajaba otro, se debe subir `UPDATE_VER` (`shared/backup_path.h`), porque si no se
   sigue usando la dirección guardada.
+- Sin probar en una PS5: no activar `kVRR` en los juegos con VRR de tipo B (bit 19 de
+  `ATTRIBUTE3`), porque el sistema rechaza los dos a la vez. Viene del PR 61 de
+  ps-patch-system, probado allí por su autor con Ghost of Yotei (PPSA26344) en una PS5
+  Pro con 14.00.
 - ps5-vicefx engancha `sceVideoOutRegisterBuffers2` en su juego. Aquí solo se
   enganchan `sceVideoOutOpen` y `sceVideoOutRegisterBuffers`.
 - Hallazgos que se dejaron así en las revisiones de la v1.6.1:

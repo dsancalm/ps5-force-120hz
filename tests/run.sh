@@ -40,6 +40,11 @@ g++ -std=c++17 -Wall -Wextra -Werror $san \
     tests/ps4_title_test.cpp -o "$tmp/ps4_title_test"
 "$tmp/ps4_title_test"
 
+g++ -std=c++20 -Wall -Wextra -Werror $san '-D__FUNCSIG__="test"' \
+    tests/shellcore_attribute_test.cpp host/shellcode/shellcore_attribute.cpp \
+    -o "$tmp/shellcore_attribute_test"
+"$tmp/shellcore_attribute_test"
+
 g++ -std=c++17 -Wall -Wextra -Werror $san \
     tests/lang_test.cpp -o "$tmp/lang_test"
 "$tmp/lang_test"
